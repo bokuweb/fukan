@@ -86,7 +86,7 @@ export function resolveProject(inputs: Input[], entry?: string) {
     }
   }
   const range = sourceRanges(source, sourceMap);
-  const graph = moduleGraph([...modules.values()], range, paths);
+  const graph = moduleGraph([...modules.values()], range, paths, source);
   const byName = new Map(graph.map((info) => [info.name, info]));
   const available = new Map<string, boolean>();
   const sorted: QuintModule[] = [];
@@ -132,10 +132,30 @@ export function resolveProject(inputs: Input[], entry?: string) {
   }
   check(parsed.errors);
   const { table } = parsed;
-  const views = sorted.map((module) => ({
-    ...structure(source, range, module, table),
-    data: dependencies(module, sorted, table, range),
-  }));
+  const views = sorted.flatMap((module) => {
+    const instances = byName.get(module.name)!.links.flatMap((link) => {
+      if (!link.instanceName) return [];
+      const template = modules.get(link.name)!;
+      return [
+        {
+          ...structure(source, range, template, table),
+          name: link.instanceName,
+          template: template.name,
+          instance: link.start,
+          data: dependencies(template, sorted, table, range, link.start),
+        },
+      ];
+    });
+    return [
+      ...instances,
+      {
+        ...structure(source, range, module, table),
+        template: module.name,
+        instance: undefined,
+        data: dependencies(module, sorted, table, range),
+      },
+    ];
+  });
   const project = {
     source,
     files: files.map(({ path, start, end }) => ({ path, start, end })),

@@ -1,3 +1,4 @@
+import { siteKey, bindingAt } from "./instances";
 import {
   createElement,
   Variable,
@@ -28,11 +29,11 @@ export function relations(
   modules: ModuleInfo[],
   filter: { action?: string },
   pane: SourcePane,
-  references: (start: number) => void,
+  references: (start: string) => void,
   chooseModule: (name: string) => void,
   data?: Dependencies,
-  initial?: number,
-  observation?: { values?: Map<number, string>; caption?: string },
+  initial?: string,
+  observation?: { values?: Map<string, string>; caption?: string },
 ) {
   const multi = !pane.picker.hidden;
   const bar = document.getElementById("actions")!;
@@ -88,7 +89,7 @@ export function relations(
     pane.jump.hidden = true;
     const target = modules.find((m) => m.name === node.name);
     if (view === "Modules" && target && !node.warning)
-      chooseModule(target.name);
+      chooseModule(bindingAt(modules, node.start)?.instanceName ?? target.name);
     if (
       view === "Modules" &&
       target &&
@@ -96,14 +97,31 @@ export function relations(
       node.start !== target.start
     ) {
       pane.jump.hidden = false;
+      const instance = bindingAt(modules, node.start);
       pane.jump.textContent = reverse ? "Importer ↗" : "Definition ↗";
-      pane.jump.onclick = () =>
+      pane.jump.onclick = () => {
         select([...cards.keys()].find((c) => c.start === target.start)!);
+        if (!reverse && instance?.instanceName)
+          chooseModule(instance.instanceName);
+      };
     }
     if (data?.variables.some((v) => v.start === node.start)) {
       pane.jump.hidden = false;
       pane.jump.textContent = "References ↗";
-      pane.jump.onclick = () => references(node.start);
+      pane.jump.onclick = () => references(siteKey(node));
+    }
+    const twins = new Map<string, Node>();
+    for (const other of cards.keys())
+      if (other.start === node.start && other.instance !== undefined)
+        twins.set(siteKey(other), other);
+    const which = document.querySelector<HTMLSelectElement>("#spec-instance")!;
+    which.hidden = twins.size < 2;
+    if (!which.hidden) {
+      which.replaceChildren(
+        ...[...twins].map(([key, other]) => new Option(other.name, key)),
+      );
+      which.value = siteKey(node);
+      which.onchange = () => select(twins.get(which.value)!, true);
     }
     const related = new Set<number>();
     if (view !== "Modules")
@@ -128,6 +146,7 @@ export function relations(
   }
   pane.picker.onchange = () => {
     pane.open(pane.fileAtIndex(pane.picker.selectedIndex));
+    document.getElementById("spec-instance")!.hidden = true;
     selected = undefined;
     highlight();
     renderSource();
@@ -163,12 +182,14 @@ export function relations(
       }
       const span = element("span", value);
       span.dataset.offset = String(start);
-      span.onclick = () => select(node, true);
+      span.onclick = () =>
+        select(selected?.start === node.start ? selected : node, true);
       code.append(span);
     }
     code.scrollTop = 0;
   }
   function draw(labels: string[], left: Node[], right: Target[], hint: string) {
+    document.getElementById("spec-instance")!.hidden = true;
     selected = undefined;
     observer.disconnect();
     cards.clear();
@@ -185,11 +206,11 @@ export function relations(
           element("code", node.name),
           element("small", node.detail),
         );
-        const value = observation?.values?.get(node.start);
+        const value = observation?.values?.get(siteKey(node));
         if (value !== undefined) {
           const state = element("em", value);
           state.className = "dep-value";
-          if (node.start === initial) state.dataset.result = value;
+          if (siteKey(node) === initial) state.dataset.result = value;
           caption.append(state);
         }
         card.append(createElement(node.icon), caption);
@@ -198,6 +219,7 @@ export function relations(
         card.onclick = () => {
           if (selected !== node) return select(node);
           pane.jump.hidden = true;
+          document.getElementById("spec-instance")!.hidden = true;
           selected = undefined;
           highlight();
           location.textContent = "";
@@ -264,6 +286,7 @@ export function relations(
         detail: l.resolved
           ? l.kind +
             (l.alias ? " as " + l.alias : "") +
+            (l.parameters ? " · " + l.parameters : "") +
             (multi ? " · " + l.path : "")
           : "Unresolved" + (l.path ? " · " + l.path : ""),
       })),
@@ -315,7 +338,9 @@ export function relations(
     const variables = data.variables.map((v) => ({
       ...v,
       icon: Variable,
-      detail: multi ? pane.fileAt(v.start).path : "State variable",
+      detail:
+        bindingAt(modules, v.instance)?.parameters ||
+        (multi ? pane.fileAt(v.start).path : "State variable"),
     }));
     if (view === "Invariants") {
       const right = data.checks.map((c) => ({
@@ -385,7 +410,7 @@ export function relations(
     }
   }
   if (initial !== undefined) {
-    const target = [...cards.keys()].find((n) => n.start === initial);
+    const target = [...cards.keys()].find((n) => siteKey(n) === initial);
     if (target) {
       select(target);
       cards.get(target)?.scrollIntoView({ block: "nearest" });

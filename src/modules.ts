@@ -10,6 +10,8 @@ export type ModuleInfo = Range & {
     Target & {
       kind: "import" | "instance" | "export";
       alias?: string;
+      instanceName?: string;
+      parameters?: string;
       resolved: boolean;
     })[];
 };
@@ -31,6 +33,7 @@ export function moduleGraph(
   modules: QuintModule[],
   range: (node: { id: bigint }) => Range,
   paths: Map<string, string>,
+  source: string,
 ): ModuleInfo[] {
   return modules.map((module) => {
     const path = paths.get(module.name)!;
@@ -56,6 +59,16 @@ export function moduleGraph(
         name: target.name,
         path: resolved ? expected : target.path,
         ...(alias && { alias }),
+        ...(kind === "instance" &&
+          alias && {
+            instanceName: module.name + "::" + alias,
+            parameters: decl.overrides
+              .map(([param, expr]) => {
+                const { start, end } = range(expr);
+                return param.name + " = " + source.slice(start, end);
+              })
+              .join(", "),
+          }),
         resolved,
         ...range(decl),
       });

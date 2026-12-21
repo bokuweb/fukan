@@ -867,7 +867,7 @@ el("cancel").onclick = () => {
 const form = dialog.querySelector("form")!;
 el("sample").onclick = () => demo();
 function demo(mode = "") {
-  if (mode === "?flow") return fulfillment();
+  if (mode === "?flow" || mode === "?instances") return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?source": () => el("source-toggle").click(),
     "?guide": (session) => {
@@ -1022,30 +1022,32 @@ function execute(
 switchView("trace");
 draw();
 
-function fulfillment() {
-  const files = import.meta.glob<string>("../examples/fulfillment/**/*.qnt", {
-    query: "?raw",
-    import: "default",
-    eager: true,
-  });
-  const project = Object.entries(files).map(([name, source]) => ({
-    path: name.slice("../examples/fulfillment/".length),
-    source,
-  }));
+function projectDemo(mode: string) {
+  const files = import.meta.glob<string>(
+    "../examples/{instances,fulfillment}/**/*.qnt",
+    { query: "?raw", import: "default", eager: true },
+  );
+  const queues = mode === "?instances";
+  const folder = queues ? "../examples/instances/" : "../examples/fulfillment/";
+  const project = Object.entries(files)
+    .filter(([path]) => path.startsWith(folder))
+    .map(([path, source]) => ({ path: path.slice(folder.length), source }));
+  const check = queues ? "bothSafe" : "stockSafe";
   if (!documents.length && [order, checkout, dispatch].includes(source.value)) {
     loadFiles(project);
-    invariant.value = "stockSafe";
+    invariant.value = check;
   }
   dialog.showModal();
-  execute(project, "main.qnt", 5, {
-    invariant: "stockSafe",
+  execute(project, "main.qnt", queues ? 3 : 5, {
+    invariant: check,
     onExplore: (session) => {
-      session.followLabel("reserve");
+      session.followLabel(queues ? "east" : "reserve");
       el("flow-toggle").click();
     },
   });
 }
-if (location.search === "?flow") fulfillment();
+if (location.search === "?flow" || location.search === "?instances")
+  projectDemo(location.search);
 else if (location.search === "?project") {
   const files = import.meta.glob<string>("../examples/project/**/*.qnt", {
     query: "?raw",
