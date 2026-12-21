@@ -121,3 +121,24 @@ test("compound goals evaluate all clauses on the same state, including failures"
   );
   assert.throws(() => run("all", []), /at least one/);
 });
+
+test("grouping changes the match on the same state", () => {
+  const space = { nodes: [{ state: { n: 1 }, depth: 0 }] };
+  const run = (goal) =>
+    search(space, { goal, budget: 1, order: "breadth" }, assert.fail);
+  const a = { kind: "field", field: "n", op: "=", value: "0" };
+  const b = { ...a, op: ">" };
+  const c = { ...a, value: "1" };
+  const all = (...conditions) => ({ kind: "all", conditions });
+  const any = (...conditions) => ({ kind: "any", conditions });
+  assert.equal(run(all(a, any(b, c))).reason, "exhausted");
+  const hit = run(any(all(a, b), c));
+  assert.equal(hit.match, 0);
+  assert.deepEqual(hit.satisfied, [
+    { met: false, children: [false, true] },
+    true,
+  ]);
+  assert.throws(() => run(any(c, all())), /at least one/);
+  assert.throws(() => run(any(c, all({ kind: "violation" }))), /invariant/);
+  assert.throws(() => run(any(c, all({ ...b, value: "x" }))), /integer/);
+});
