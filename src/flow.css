@@ -1,0 +1,292 @@
+#entry-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+#entry-file {
+  font:
+    12px ui-monospace,
+    monospace;
+  min-height: 31px;
+  max-width: 72%;
+}
+#entry-row span,
+.flow-entry small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 450;
+}
+#flow-toggle {
+  background: var(--control);
+  border-color: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 28px;
+}
+#flow-toggle[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+aside nav:has(#flow-toggle:not([hidden])) {
+  padding-inline: 14px;
+  gap: 6px;
+}
+#flow {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  min-height: 0;
+  font-size: 12px;
+  --fail: light-dark(#b42c3d, #ffa7a7);
+}
+#flow svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.flow-entry,
+.flow-step,
+.flow-values span,
+.flow-choices button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.flow-entry {
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.flow-entry small {
+  font-family: ui-monospace, monospace;
+  max-width: 60%;
+}
+.flow-choices:not(:empty) {
+  margin-top: 17px;
+  display: grid;
+  gap: 5px;
+}
+.flow-choices b {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 550;
+  margin-bottom: 3px;
+}
+.flow-choices button {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 12px;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.flow-choices button svg,
+.flow-choices button code {
+  color: var(--muted);
+}
+.flow-choices button code {
+  margin-left: auto;
+}
+.flow-choices [aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--active-line);
+}
+.flow-choices small,
+.flow-check b,
+.flow-values small {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  padding: 3px 5px;
+  border-radius: 5px;
+  font:
+    550 10px Inter,
+    sans-serif;
+}
+.flow-choices small {
+  color: var(--fail);
+}
+.flow-step {
+  margin: 20px 0 10px;
+  color: var(--muted);
+}
+.flow-step code {
+  background: var(--control);
+  color: var(--text);
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.flow-step strong {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.flow-values {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+.flow-values button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 10px;
+  font-size: 12px;
+  text-align: left;
+  gap: 8px;
+  border: none;
+  border-radius: 0;
+}
+.flow-values button + button {
+  border-top: 1px solid var(--line);
+}
+.flow-values span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.flow-values span:last-child {
+  margin-left: auto;
+}
+.flow-values svg {
+  color: var(--muted);
+}
+.flow-values small,
+.flow-values .changed span:last-child code {
+  color: var(--accent);
+}
+.flow-values del {
+  text-decoration: none;
+  color: var(--muted);
+}
+.flow-values .changed span:last-child code {
+  font-weight: 650;
+}
+.flow-check {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr auto;
+  margin-top: 12px;
+  padding: 11px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--positive);
+  background: color-mix(in srgb, currentColor 5%, var(--surface));
+  border-color: color-mix(in srgb, currentColor 25%, var(--line));
+}
+.flow-check[data-valid="false"] {
+  color: var(--fail);
+}
+.flow-check code {
+  grid-column: 1/-1;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.flow-check :is(strong, code) {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.flow-take {
+  width: 100%;
+  margin-top: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow-values .changed span:last-child code,
+  .flow-step code:last-of-type,
+  .flow-check b {
+    animation: flow-in 0.32s ease-out;
+  }
+  .flow-values .changed span:last-child svg {
+    animation: flow-arrow 0.4s ease-out;
+  }
+}
+@keyframes flow-in {
+  from {
+    transform: translateY(5px);
+    opacity: 0.25;
+  }
+}
+@keyframes flow-arrow {
+  from {
+    transform: translateX(-5px);
+    opacity: 0.25;
+  }
+}
+@media (max-width: 1020px) {
+  #flow {
+    flex: none;
+  }
+}
+@media (max-width: 380px) {
+  aside nav:has(#flow-toggle:not([hidden])) #panel-icon {
+    display: none;
+  }
+}
+#map .map-scene button[data-node] b.map-fields {
+  font-size: 12px;
+  letter-spacing: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.map-fields span {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-weight: 500;
+  overflow: hidden;
+}
+.map-fields span code {
+  font-weight: 650;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#map .map-scene button[data-node]:has(.map-fields) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  padding: 9px 12px;
+}
+#map .map-scene.compact button[data-node]:has(.map-fields) {
+  gap: 1px;
+  padding: 4px 9px;
+}
+#map .map-scene button[data-node]:has(.card-value) b.map-fields span + span {
+  display: none;
+}
+#body-tree .dep-value {
+  display: inline-block;
+  margin-top: 7px;
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font:
+    600 12px ui-monospace,
+    monospace;
+}
+#body-tree .dep-value[data-result] {
+  color: var(--positive);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+#body-tree .dep-value[data-result="Fail"] {
+  color: light-dark(#b42c3d, #ffa7a7);
+}
+
+#body-tree .dep-sheet button:has([data-result="Fail"]) {
+  --tone: light-dark(#b42c3d, #ffa7a7);
+}
+#run-source > div:first-child {
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+#run-source > div:first-child code {
+  flex: none;
+}

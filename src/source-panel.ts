@@ -23,7 +23,8 @@ export function sourcePanel(
   toggle.ariaPressed = "false";
   toggle.onclick = null;
   if (!data) return;
-  const { source, branches, byState, byEdge } = data;
+  const { branches, byState, byEdge } = data;
+  const { source, files } = data.project;
   if (
     !branches.length ||
     branches.some(
@@ -37,7 +38,13 @@ export function sourcePanel(
   )
     return;
   toggle.hidden = false;
-  const header = element("div", "Run source");
+  const file = files.find(
+    (f) => branches[0].start >= f.start && branches.at(-1)!.end <= f.end,
+  );
+  const header = element(
+    "div",
+    file && files.length > 1 ? file.path : "Run source",
+  );
   const line = element("code");
   header.append(line);
   const listing = element("pre");
@@ -50,7 +57,7 @@ export function sourcePanel(
   root.append(header, listing, matches, heading, guards);
   let state = 0;
   let active: number[] = [];
-  let offset = 0;
+  let offset = file?.start ?? 0;
   let number = 1;
   const lines: number[] = [];
   const edges = branches.map((): number[] => []);
@@ -78,7 +85,7 @@ export function sourcePanel(
     offset = end;
     return code;
   });
-  listing.append(source.slice(offset));
+  listing.append(source.slice(offset, file?.end));
 
   function mark(indices: number[], manual = false) {
     if (root.hidden) return;
@@ -144,6 +151,8 @@ export function sourcePanel(
     mark(active);
   }
   toggle.onclick = () => {
+    if (!document.getElementById("flow")!.hidden)
+      document.getElementById("flow-toggle")!.click();
     root.hidden = !root.hidden;
     inspector.hidden = !root.hidden;
     toggle.ariaPressed = String(!root.hidden);

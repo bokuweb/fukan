@@ -62,8 +62,8 @@
       <form>
         <h2 id="quint-title">Run Quint</h2>
         <p>
-          Select Quint files or a folder for Structure. Run and Explore use only
-          the current file and require
+          Select Quint files or a folder for Structure. Run and Explore start
+          from the entry file and require
           <code>init</code> and <code>step</code> actions.
         </p>
         <div class="sourcebar">
@@ -81,6 +81,11 @@
           accept=".qnt"
           aria-label="Open Quint file"
         />
+        <label hidden id="entry-row"
+          >Entry file
+          <select id="entry-file" aria-label="Entry file"></select
+          ><span>Run and Explore follow imports from this file.</span></label
+        >
         <div class="editor">
           <pre id="lines" aria-hidden="true"></pre>
           <textarea
@@ -96,11 +101,13 @@
           >Invariant
           <input
             id="invariant"
-            placeholder="Optional val name"
+            placeholder="Optional check name"
             spellcheck="false"
             autocomplete="off"
           />
-          <span>Explore checks this boolean val in each state.</span>
+          <span
+            >Explore checks this invariant or Boolean value in each state.</span
+          >
         </label>
         <div id="quint-error" role="alert" hidden></div>
         <div class="controls">
@@ -286,9 +293,18 @@
           >
             Source
           </button>
+          <button
+            id="flow-toggle"
+            hidden
+            aria-pressed="false"
+            aria-controls="flow"
+          >
+            Flow
+          </button>
           <code id="step"></code>
         </nav>
         <div id="run-source" hidden></div>
+        <div id="flow" hidden></div>
         <div id="inspect">
           <div id="branch" hidden>
             <div class="state-heading">

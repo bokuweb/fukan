@@ -21,6 +21,8 @@ import {
   type Route,
 } from "./routes";
 import { fields, show, title, type State } from "./trace";
+import { flowPanel } from "./flow";
+import type { Project } from "./structure";
 import { sourcePanel } from "./source-panel";
 import type { Provenance } from "./provenance";
 import { guide } from "./guide";
@@ -241,6 +243,18 @@ export function mount(
   }
   const map = drawMap(space, visit, take, highlight, taken);
   const panel = sourcePanel(space, provenance, map.locate);
+  const flow = flowPanel(
+    provenance,
+    space.nodes.map((n) => n.state),
+    {
+      space,
+      take,
+      highlight: (edge) => {
+        map.highlight(edge);
+        diagram.highlight(edge);
+      },
+    },
+  );
   const diagram = guide(space, taken, take, highlight);
   let watched: string | undefined;
   let highlighted: number | undefined;
@@ -251,6 +265,7 @@ export function mount(
     map.highlight(edge);
     diagram.highlight(edge);
     panel?.preview(edge);
+    flow?.preview(edge);
     for (const choice of choices.querySelectorAll("button"))
       choice.classList.toggle("preview", Number(choice.dataset.edge) === edge);
     inspect(to === undefined ? undefined : space.nodes[to].state, to);
@@ -331,6 +346,14 @@ export function mount(
     updateProgress();
     map.focus(prefix, edges, move);
     panel?.select(id, move?.edge ?? edges.at(-1));
+    const crossedEdge = move?.edge ?? edges.at(-1);
+    const transition =
+      crossedEdge === undefined ? undefined : space.edges[crossedEdge];
+    flow?.select(
+      id,
+      move?.reverse ? transition?.to : transition?.from,
+      move?.reverse ? "Undo " + transition?.label : transition?.label,
+    );
     if (!byId("guide").hidden) {
       diagram.render(id, outgoing[id], watched, move);
       diagram.history(ids, route.edges, cursor, seek);
@@ -427,11 +450,24 @@ export function mount(
       const id = ids[cursor];
       if (!byId("guide").hidden) diagram.render(id, outgoing[id], key);
     },
-    context(source: string) {
-      if (!provenance || source !== provenance.source) return;
+    context(project: Project, file: string) {
+      if (!provenance) return;
+      const original = provenance.project;
+      if (
+        project.source !== original.source ||
+        project.files.length !== original.files.length ||
+        project.files.some(
+          (f, i) =>
+            f.path !== original.files[i].path ||
+            f.end !== original.files[i].end,
+        ) ||
+        original.graph.find((m) => m.name === provenance.entry)?.path !== file
+      )
+        return;
       const id = ids[cursor];
       return {
         id,
+        entry: provenance.entry,
         branches: provenance.branches,
         guards: provenance.byState[id],
         path: new Set(

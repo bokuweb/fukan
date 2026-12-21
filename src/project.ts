@@ -7,11 +7,16 @@ import {
   type SourceMap,
 } from "@informalsystems/quint/dist/src/parsing/quintParserFrontend";
 import { dependencies } from "./dependencies";
-import { moduleGraph } from "./modules";
+import { importPath, moduleGraph } from "./modules";
 import { sourceRanges } from "./provenance";
 import { structure } from "./spec";
 
-export function parseProject(inputs: { path: string; source: string }[]) {
+type Input = { path: string; source: string };
+export function parseProject(inputs: Input[]) {
+  return resolveProject(inputs).project;
+}
+
+export function resolveProject(inputs: Input[], entry?: string) {
   const ids = newIdGenerator();
   const sourceMap: SourceMap = new Map();
   const modules = new Map<string, QuintModule>();
@@ -34,9 +39,36 @@ export function parseProject(inputs: { path: string; source: string }[]) {
       "Duplicate file paths. Open the containing folder to preserve subdirectories.",
     );
   const files = inputs.map(({ path, source: text }) => {
+    const file = {
+      path,
+      start: offset,
+      end: offset + text.length,
+      index,
+      text,
+    };
+    offset = file.end + 1;
+    index += Array.from(text).length + 1;
+    return file;
+  });
+  const pending = new Set(
+    files.filter((file) => !entry || file.path === entry),
+  );
+  let root: QuintModule | undefined;
+  for (const { path, text, index } of pending) {
     const parsed = parsePhase1fromText(ids, text, path);
     if (parsed.errors.length)
       throw Error(diagnostic(parsed.errors[0], parsed.sourceMap));
+    if (path === entry) root = parsed.modules.at(-1);
+    if (entry)
+      for (const module of parsed.modules) {
+        for (const declaration of module.declarations) {
+          if (!("fromSource" in declaration) || !declaration.fromSource)
+            continue;
+          const target = importPath(path, declaration.fromSource);
+          const file = files.find((f) => f.path === target);
+          if (file) pending.add(file);
+        }
+      }
     for (const module of parsed.modules) {
       if (paths.has(module.name))
         throw Error(
@@ -52,11 +84,7 @@ export function parseProject(inputs: { path: string; source: string }[]) {
         end: end && { ...end, index: end.index + index },
       });
     }
-    const file = { path, start: offset, end: offset + text.length };
-    offset = file.end + 1;
-    index += Array.from(text).length + 1;
-    return file;
-  });
+  }
   const range = sourceRanges(source, sourceMap);
   const graph = moduleGraph([...modules.values()], range, paths);
   const byName = new Map(graph.map((info) => [info.name, info]));
@@ -66,7 +94,8 @@ export function parseProject(inputs: { path: string; source: string }[]) {
     if (available.has(name)) return available.get(name)!;
     if (ancestors.includes(name)) {
       issues.push(
-        "Import cycle · " +
+        paths.get(name) +
+          " · Import cycle · " +
           [...ancestors.slice(ancestors.indexOf(name)), name].join(" → "),
       );
       return false;
@@ -86,18 +115,33 @@ export function parseProject(inputs: { path: string; source: string }[]) {
     if (ok) sorted.push(modules.get(name)!);
     return ok;
   }
-  for (const module of graph) visit(module.name, []);
-  if (inputs.length === 1 && issues.length)
-    return { source, files, graph, views: [], issues };
-  const { table, errors } = parsePhase3importAndNameResolution({
+  if (entry) {
+    if (!root) throw Error("No module in " + entry);
+    if (!visit(root.name, [])) throw Error(issues.join(" · "));
+  } else {
+    for (const module of graph) visit(module.name, []);
+    if (inputs.length === 1 && issues.length) sorted.length = 0;
+  }
+  const parsed = parsePhase3importAndNameResolution({
     sourceMap,
     modules: sorted,
     errors: [],
   });
-  if (errors.length) throw Error(diagnostic(errors[0], sourceMap));
+  function check([error]: QuintError[]) {
+    if (error) throw Error(diagnostic(error, sourceMap));
+  }
+  check(parsed.errors);
+  const { table } = parsed;
   const views = sorted.map((module) => ({
     ...structure(source, range, module, table),
     data: dependencies(module, sorted, table, range),
   }));
-  return { source, files, graph, views, issues };
+  const project = {
+    source,
+    files: files.map(({ path, start, end }) => ({ path, start, end })),
+    graph,
+    views,
+    issues,
+  };
+  return { project, ids, parsed, range, check };
 }

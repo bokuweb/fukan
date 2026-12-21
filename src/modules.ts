@@ -14,7 +14,7 @@ export type ModuleInfo = Range & {
     })[];
 };
 
-function importPath(file: string, from: string) {
+export function importPath(file: string, from: string) {
   if (!from || from.startsWith("/")) return;
   const parts = file.split("/").slice(0, -1);
   for (const segment of from.split("/")) {

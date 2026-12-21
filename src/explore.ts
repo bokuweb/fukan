@@ -50,7 +50,12 @@ export function explore({
   check,
 }: Model) {
   const steps = alternatives(step);
-  const { data: provenance, guards } = evidence(source, sourceMap, steps);
+  const { data: provenance, guards } = evidence(
+    source,
+    sourceMap,
+    steps,
+    table,
+  );
   const space: Space = {
     vars,
     nodes: [],

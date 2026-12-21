@@ -1,4 +1,5 @@
 import "./style.css";
+import { flowPanel } from "./flow";
 import { watch, showValue } from "./watch";
 import "./motion.css";
 import "./session.css";
@@ -9,7 +10,7 @@ import checkout from "../examples/checkout.qnt?raw";
 import { showStructure } from "./structure";
 import type { Project } from "./structure";
 import warehouse from "../examples/warehouse.qnt?raw";
-import type { Provenance } from "./provenance";
+import type { Provenance, Runtime } from "./provenance";
 import type { Space } from "./space";
 import { mount } from "./explorer";
 import order from "../examples/order.qnt?raw";
@@ -301,6 +302,7 @@ el("examples").onclick = () => {
   stop();
   library.showModal();
 };
+let simulation: ReturnType<typeof flowPanel>;
 let displayedState: State | undefined;
 function select(i: number, playing = false) {
   if (!playing || stops.has(i) || i >= states.length - 1) stop();
@@ -319,6 +321,11 @@ function select(i: number, playing = false) {
     guideControls();
   }
   if (!explorer) {
+    simulation?.select(
+      index,
+      index ? index - 1 : undefined,
+      action(state, index),
+    );
     el("trace-state").textContent = title(state, index);
     el("command").textContent = action(state, index);
   }
@@ -492,7 +499,14 @@ outcomes.onclick = () => {
   explorer?.outcomes();
 };
 document.onkeydown = (e) => {
-  if (finder.open || progressDialog.open || library.open || fork.open) return;
+  if (
+    el("spec").hasAttribute("open") ||
+    finder.open ||
+    progressDialog.open ||
+    library.open ||
+    fork.open
+  )
+    return;
   if (
     explorer &&
     !dialog.open &&
@@ -547,6 +561,7 @@ function openSpace(
   saved?: Session,
   provenance?: Provenance,
 ) {
+  simulation = undefined;
   switchView("space");
   el("file").title = saved ? "Saved exploration · " + filename : filename;
   watched = saved?.watched;
@@ -569,7 +584,12 @@ function openSpace(
   }
   return explorer;
 }
-function load(data: unknown, filename: string, cursor?: number) {
+function load(
+  data: unknown,
+  filename: string,
+  cursor?: number,
+  runtime?: Runtime,
+) {
   const parsed = trace(data);
   if (fork.open) fork.close();
   el("session-notice").hidden = true;
@@ -578,6 +598,7 @@ function load(data: unknown, filename: string, cursor?: number) {
   stops.clear();
   if (cursor === undefined) {
     explorer = undefined;
+    simulation = flowPanel(runtime, parsed);
     el("source-toggle").hidden = true;
     el("source-toggle").onclick = null;
     el("run-source").hidden = true;
@@ -710,7 +731,7 @@ el("attach").onclick = () => {
 type QuintResult =
   | { spec: Project }
   | { space: Space; provenance: Provenance }
-  | { trace: unknown }
+  | { trace: unknown; runtime?: Runtime }
   | { error: string };
 const dialog = document.querySelector("dialog")!;
 const source = el("source") as HTMLTextAreaElement;
@@ -725,23 +746,37 @@ const lines = el("lines");
 const browse = document.querySelector<HTMLButtonElement>("#browse")!;
 const structure = el("structure") as HTMLButtonElement;
 structure.onclick = () =>
-  execute(source.value, filename, steps.valueAsNumber, "structure");
+  execute(currentFiles(), filename, steps.valueAsNumber, "structure");
+const entry = document.querySelector<HTMLSelectElement>("#entry-file")!;
 const editFile = document.querySelector<HTMLSelectElement>("#edit-file")!;
 const folder = document.querySelector<HTMLInputElement>("#folder")!;
 let documents: { path: string; source: string }[] = [];
+function currentFiles() {
+  return documents.length > 1
+    ? documents
+    : [{ path: filename, source: source.value }];
+}
 function loadFiles(files: typeof documents) {
   documents = files;
+  el("entry-row").hidden = files.length < 2;
+  entry.replaceChildren(...files.map((f) => new Option(f.path, f.path)));
+  const main =
+    files.find((f) => f.path === "main.qnt") ??
+    files.find((f) => f.path.endsWith("/main.qnt"));
+  if (main) entry.value = main.path;
   editFile.replaceChildren(...files.map((f) => new Option(f.path, f.path)));
   editFile.hidden = files.length < 2;
   el("source-name").hidden = !editFile.hidden;
-  loadModule(files[0].source, files[0].path);
+  invariant.value = "";
+  editFile.value = entry.value;
+  const initial = files[entry.selectedIndex];
+  loadModule(initial.source, initial.path);
 }
 editFile.onchange = () => {
   const doc = documents[editFile.selectedIndex];
   loadModule(doc.source, doc.path);
 };
 function loadModule(contents: string, file: string) {
-  invariant.value = "";
   source.value = contents;
   source.scrollTop = source.scrollLeft = 0;
   lineNumbers();
@@ -774,6 +809,7 @@ function busy(label?: string) {
     model,
     browse,
     editFile,
+    entry,
     document.querySelector<HTMLButtonElement>("#browse-folder")!,
     structure,
     steps,
@@ -831,6 +867,7 @@ el("cancel").onclick = () => {
 const form = dialog.querySelector("form")!;
 el("sample").onclick = () => demo();
 function demo(mode = "") {
+  if (mode === "?flow") return fulfillment();
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?source": () => el("source-toggle").click(),
     "?guide": (session) => {
@@ -870,7 +907,7 @@ function demo(mode = "") {
     steps.value = String(depth);
     lineNumbers();
   }
-  execute(modelSource, file, depth, {
+  execute([{ source: modelSource, path: file }], file, depth, {
     invariant: checkName,
     onExplore: demos[mode],
   });
@@ -892,8 +929,8 @@ function compareCheckout(session: ReturnType<typeof mount>) {
 form.onsubmit = (event) => {
   event.preventDefault();
   execute(
-    source.value,
-    filename,
+    currentFiles(),
+    documents.length > 1 ? entry.value : filename,
     steps.valueAsNumber,
     event.submitter === explore
       ? { invariant: invariant.value.trim() }
@@ -901,7 +938,7 @@ form.onsubmit = (event) => {
   );
 };
 function execute(
-  src: string,
+  files: typeof documents,
   file: string,
   maxSteps: number,
   exploration?:
@@ -932,8 +969,14 @@ function execute(
         if ("spec" in result)
           return showStructure(
             result.spec,
-            result.spec.files.length === 1 ? explorer?.context(src) : undefined,
-            location.search === "?dependencies" && src === warehouse,
+            explorer?.context(
+              result.spec,
+              documents.length > 1 ? entry.value : file,
+            ),
+            location.search === "?dependencies" &&
+              result.spec.source === warehouse
+              ? { view: "Variables" }
+              : undefined,
           );
         if ("space" in result) {
           const session = openSpace(
@@ -943,7 +986,7 @@ function execute(
             result.provenance,
           );
           if (discover) exploration.onExplore?.(session);
-        } else load(result.trace, file);
+        } else load(result.trace, file, undefined, result.runtime);
         dialog.close();
       } catch (error) {
         fail(String(error));
@@ -959,19 +1002,18 @@ function execute(
     worker.onerror = (e) =>
       complete({ error: e.message || "Quint failed to start." });
     worker.onmessage = ({ data }: MessageEvent<QuintResult>) => complete(data);
-    worker.postMessage({
-      source: src,
-      maxSteps,
-      explore: discover,
-      structure: exploration === "structure",
-      files:
-        exploration === "structure"
-          ? documents.length > 1
-            ? documents
-            : [{ path: file, source: src }]
-          : undefined,
-      invariant: discover ? exploration.invariant : undefined,
-    });
+
+    worker.postMessage(
+      exploration === "structure"
+        ? { structure: true, files }
+        : {
+            files,
+            entry: file,
+            maxSteps,
+            explore: discover,
+            invariant: discover ? exploration.invariant : undefined,
+          },
+    );
   } catch (error) {
     finish();
     fail(String(error));
@@ -980,7 +1022,31 @@ function execute(
 switchView("trace");
 draw();
 
-if (location.search === "?project") {
+function fulfillment() {
+  const files = import.meta.glob<string>("../examples/fulfillment/**/*.qnt", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  const project = Object.entries(files).map(([name, source]) => ({
+    path: name.slice("../examples/fulfillment/".length),
+    source,
+  }));
+  if (!documents.length && [order, checkout, dispatch].includes(source.value)) {
+    loadFiles(project);
+    invariant.value = "stockSafe";
+  }
+  dialog.showModal();
+  execute(project, "main.qnt", 5, {
+    invariant: "stockSafe",
+    onExplore: (session) => {
+      session.followLabel("reserve");
+      el("flow-toggle").click();
+    },
+  });
+}
+if (location.search === "?flow") fulfillment();
+else if (location.search === "?project") {
   const files = import.meta.glob<string>("../examples/project/**/*.qnt", {
     query: "?raw",
     import: "default",
