@@ -6,6 +6,7 @@ import { parseSession, type Session } from "./session";
 import dispatch from "../examples/dispatch.qnt?raw";
 import type { RunPlan } from "./guide-run";
 import checkout from "../examples/checkout.qnt?raw";
+import type { Provenance } from "./provenance";
 import type { Space } from "./space";
 import { mount } from "./explorer";
 import order from "../examples/order.qnt?raw";
@@ -106,6 +107,7 @@ for (const [id, icon] of Object.entries({
   sample: GitBranch,
   "space-view": Network,
   "guide-view": Split,
+  "source-toggle": FileCode2,
   "trace-view": Route,
   "values-view": ChartNoAxesCombined,
 }))
@@ -535,7 +537,12 @@ document.onkeydown = (e) => {
     else select(index + direction);
   }
 };
-function openSpace(space: Space, filename: string, saved?: Session) {
+function openSpace(
+  space: Space,
+  filename: string,
+  saved?: Session,
+  provenance?: Provenance,
+) {
   switchView("space");
   el("file").title = saved ? "Saved exploration · " + filename : filename;
   watched = saved?.watched;
@@ -549,6 +556,7 @@ function openSpace(space: Space, filename: string, saved?: Session) {
     (i) => select(i),
     inspect,
     saved,
+    provenance,
   );
   explorer.begin();
   if (saved && saved.view !== "space") {
@@ -566,6 +574,11 @@ function load(data: unknown, filename: string, cursor?: number) {
   stops.clear();
   if (cursor === undefined) {
     explorer = undefined;
+    el("source-toggle").hidden = true;
+    el("source-toggle").onclick = null;
+    el("run-source").hidden = true;
+    el("run-source").replaceChildren();
+    el("inspect").hidden = false;
     el("file").title = filename;
     switchView("trace");
     filter.ariaPressed = "false";
@@ -665,7 +678,10 @@ el("attach").onclick = () => {
   } else choose(true);
 };
 
-type QuintResult = { space: Space } | { trace: unknown } | { error: string };
+type QuintResult =
+  | { space: Space; provenance: Provenance }
+  | { trace: unknown }
+  | { error: string };
 const dialog = document.querySelector("dialog")!;
 const source = el("source") as HTMLTextAreaElement;
 const model = el("model") as HTMLInputElement;
@@ -754,6 +770,7 @@ const form = dialog.querySelector("form")!;
 el("sample").onclick = () => demo();
 function demo(mode = "") {
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
+    "?source": () => el("source-toggle").click(),
     "?guide": (session) => {
       showWatch("observation.fee");
       el("guide-view").click();
@@ -840,7 +857,12 @@ function execute(
       if ("error" in result) return fail(result.error);
       try {
         if ("space" in result) {
-          const session = openSpace(result.space, file);
+          const session = openSpace(
+            result.space,
+            file,
+            undefined,
+            result.provenance,
+          );
           exploration?.onExplore?.(session);
         } else load(result.trace, file);
         dialog.close();
@@ -875,6 +897,7 @@ draw();
 if (
   [
     "?explore",
+    "?source",
     "?guide",
     "?compare",
     "?check",

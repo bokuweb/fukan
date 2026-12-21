@@ -21,6 +21,8 @@ import {
   type Route,
 } from "./routes";
 import { fields, show, title, type State } from "./trace";
+import { sourcePanel } from "./source-panel";
+import type { Provenance } from "./provenance";
 import { guide } from "./guide";
 import { planRun } from "./guide-run";
 import { showFork } from "./fork";
@@ -65,6 +67,7 @@ export function mount(
   seek: (index: number) => void,
   inspect: (preview?: State, target?: number) => void,
   saved?: Session,
+  provenance?: Provenance,
 ) {
   let route: Route = saved?.route ?? { root: space.roots[0], edges: [] };
   let cursor = saved?.cursor ?? 0;
@@ -237,6 +240,7 @@ export function mount(
     }
   }
   const map = drawMap(space, visit, take, highlight, taken);
+  const panel = sourcePanel(space, provenance, map.locate);
   const diagram = guide(space, taken, take, highlight);
   let watched: string | undefined;
   let highlighted: number | undefined;
@@ -246,6 +250,7 @@ export function mount(
     const to = edge === undefined ? undefined : space.edges[edge].to;
     map.highlight(edge);
     diagram.highlight(edge);
+    panel?.preview(edge);
     for (const choice of choices.querySelectorAll("button"))
       choice.classList.toggle("preview", Number(choice.dataset.edge) === edge);
     inspect(to === undefined ? undefined : space.nodes[to].state, to);
@@ -325,6 +330,7 @@ export function mount(
     for (const edge of edges) taken.add(edge);
     updateProgress();
     map.focus(prefix, edges, move);
+    panel?.select(id, move?.edge ?? edges.at(-1));
     if (!byId("guide").hidden) {
       diagram.render(id, outgoing[id], watched, move);
       diagram.history(ids, route.edges, cursor, seek);

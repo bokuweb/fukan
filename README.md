@@ -59,6 +59,16 @@ Open `?workspace` and press **C** or select **Outcomes**. At **Paid**, compare t
 
 Choose an action in the column header to take it. **Esc** closes the table without changing your route. The fork icons along the path mark visits with multiple outgoing transitions. Use **Shift + ←** or **Shift + →** to jump between these visits. Taking a different branch replaces the rest of the route.
 
+## Trace a branch to Quint
+
+Open `?source` or select **Source** in the inspector after exploring a Quint model. Preview **pay** from **Cart**, then choose **decline** and preview **pay** again. Each transition highlights its own range in the read-only source used for that exploration. Stepping back highlights the edge you crossed in reverse. Select a branch in the source or the guard list to locate matching edges on the map without taking a transition.
+
+![The refund rule requires Paid while the selected state is Cart](docs/source.png)
+
+The guard list describes the selected state. **Enabled** means exploration recorded a transition from this state. **Blocked** means a supported guard failed. Fukan explains leading equality and inequality comparisons between a state field and a literal string, boolean or integer. A passing guard alone does not establish that the whole action succeeds. **Unknown** means the expression is unsupported. **Unevaluated** means the explorer did not attempt that alternative.
+
+The source panel uses the original run even if you edit the module. Simulations, imported ITF files and saved sessions lack branch locations and omit the panel.
+
 ## Find untried transitions
 
 Append `?progress` to the local URL to see a checkout with four of six transitions tried. Select **cancel** to take the shortest path ending in that transition. Undo returns to the previous route and keeps the visit recorded.
