@@ -25,6 +25,7 @@ function alternatives(expr: QuintEx): QuintEx[] {
 type Model = {
   evaluator: Evaluator;
   init: QuintEx;
+  invariant?: { name: string; expr: QuintEx };
   step: QuintEx;
   vars: string[];
   table: LookupTable;
@@ -35,6 +36,7 @@ type Model = {
 export function explore({
   evaluator,
   init,
+  invariant,
   step,
   vars,
   table,
@@ -141,6 +143,19 @@ export function explore({
   for (const [from, node] of space.nodes.entries()) {
     const limit = node.depth === maxSteps ? "depth" : expand(steps, from);
     if (limit) node.limit = limit;
+  }
+  if (invariant) {
+    const violations: number[] = [];
+    for (const [id, record] of queue.entries()) {
+      evaluator.trace.reset();
+      evaluator.ctx.varStorage.fromRecord(record);
+      const result = evaluator.evaluate(invariant.expr);
+      if (result.isLeft()) check([result.value]);
+      else if (result.value.kind !== "bool")
+        throw Error(`Invariant "${invariant.name}" must return a Boolean.`);
+      else if (!result.value.value) violations.push(id);
+    }
+    space.check = { name: invariant.name, violations };
   }
   return space;
 }

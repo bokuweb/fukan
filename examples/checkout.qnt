@@ -7,6 +7,7 @@ module checkout {
     observation' = { status: status, paid: paid, shipped: shipped },
   }
 
+  val noRefund = observation.status != "Refunded"
   action init = move("start", "Cart", false, false)
   action step = any {
     all { observation.status == "Cart", move("pay", "Paid", true, false) },
