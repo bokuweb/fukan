@@ -4,6 +4,8 @@ import {
   ArrowUpRight,
   Check,
   GitBranch,
+  Columns2,
+  Network,
   ShieldAlert,
   X,
   createElement,
@@ -11,7 +13,12 @@ import {
 import { invariantInfo } from "./flow";
 import { siteKey } from "./instances";
 import type { Guard, Provenance } from "./provenance";
-import type { Route } from "./routes";
+import { path as routeIds, type Route } from "./routes";
+import { valueOrigin } from "./origins";
+import { failureRoutes } from "./failure-routes";
+import { failureEvidence } from "./failure-evidence";
+import { compareFailures } from "./failure-compare";
+import { valueGraph } from "./value-graph";
 import type { Space } from "./space";
 import { showStructure } from "./structure";
 import { fields, show } from "./trace";
@@ -86,23 +93,6 @@ function clause(test: Guard, previous: Guard | undefined, inputs: Set<string>) {
   return row;
 }
 
-function valueOrigin(
-  data: Provenance,
-  route: Route,
-  key: string,
-  step: number,
-) {
-  while (step > 0) {
-    const edge = route.edges[step - 1];
-    const branches = data.byEdge[edge];
-    if (branches.length !== 1) return { step };
-    const assignment = data.assignments?.[edge]?.find((a) => a.target === key);
-    if (!assignment?.copy) return { step, assignment, branch: branches[0] };
-    step--;
-  }
-  return { step };
-}
-
 export function explainViolation(
   space: Space,
   route: Route,
@@ -111,6 +101,8 @@ export function explainViolation(
   data: Provenance | undefined,
   seek: (index: number) => void,
   take: (index: number, edge: number) => void,
+  pinned: Route | undefined,
+  replace: (route: Route) => void,
 ) {
   const dialog = document.querySelector<HTMLDialogElement>("#counterexample")!;
   const check = space.check!;
@@ -144,6 +136,8 @@ export function explainViolation(
     if (!dialog.open) dialog.replaceChildren();
   };
   function render(at: number) {
+    picker.hidden = false;
+    dialog.scrollTop = 0;
     const id = ids[at],
       from = ids[at - 1];
     const edge = space.edges[route.edges[at - 1]];
@@ -225,6 +219,79 @@ export function explainViolation(
     const changed = (key: string) =>
       show(before.get(key)) !== show(after.get(key));
     const observed = keys.filter((k) => inputs.has(k));
+    const cases = failureRoutes(space, route, incidents, at, pinned);
+    const tools = el("div", "", "analysis-actions");
+    function wide(
+      title: string,
+      back: () => void,
+      label = "Back to violation",
+    ) {
+      picker.hidden = true;
+      const heading = el("h3", title, "analysis-heading");
+      const button = el("button", label, "failure-link");
+      button.prepend(icon(ArrowLeft));
+      button.onclick = back;
+      heading.append(button);
+      body.replaceChildren(heading);
+      dialog.scrollTop = 0;
+      button.focus({ preventScroll: true });
+    }
+    function restore(control: string) {
+      render(at);
+      document.getElementById(control)?.focus({ preventScroll: true });
+    }
+    function graph(selected: Route, inputs: string[], back?: () => void) {
+      const points = routeIds(space, selected);
+      const step = selected.edges.length;
+      wide(
+        "Dependencies · S" + points[step],
+        back ?? (() => restore("dependency-graph")),
+        back ? "Back to comparison" : undefined,
+      );
+      body.append(
+        valueGraph(space, selected, points, step, data!, inputs, (index) => {
+          dialog.close();
+          if (back) replace(selected);
+          seek(index);
+        }),
+      );
+    }
+    if (cases.length > 1) {
+      const compare = el("button", "Compare failures");
+      compare.prepend(icon(Columns2));
+      compare.id = "compare-failures";
+      compare.onclick = () => {
+        const view = compareFailures(
+          space,
+          cases,
+          data,
+          (selected) => {
+            dialog.close();
+            replace(selected);
+          },
+          (selected, inputs) => graph(selected, inputs, showComparison),
+        );
+        function showComparison() {
+          wide("Compare failures", () => restore("compare-failures"));
+          body.append(view);
+        }
+        showComparison();
+      };
+      tools.append(compare);
+    }
+    if (data?.assignments && observed.length) {
+      const button = el("button", "Dependency graph");
+      button.id = "dependency-graph";
+      button.prepend(icon(Network));
+      button.onclick = () => {
+        const selected = cases[0].route;
+        graph(selected, [
+          ...failureEvidence(space, selected, data).values.keys(),
+        ]);
+      };
+      tools.append(button);
+    }
+    if (tools.childElementCount) path.after(tools);
     const others = keys.filter((k) => !inputs.has(k) && changed(k));
     const rows = el("div", "", "failure-values");
     function row(key: string) {

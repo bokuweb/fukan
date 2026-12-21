@@ -266,6 +266,24 @@ Open **Examples → Explain a decision** or append `?causes` to the local URL. T
 
 Fukan follows individual fields through record literals and nested `.with` updates. It uses the state before each transition to resolve supported conditions. A guard can have several true alternatives. Their displayed values do not identify a unique cause. If the assignment is unsupported or several actions produced the same transition, the history stops there. A known branch decision or guard remains available even when the value inputs are unknown.
 
+### Compare failures
+
+Open `?failures` or choose **Compare failures** in a violation with another recorded failure path. The two carts have different subtotals (16 and 19). Both use the rush branch, add a fee of 6 and exceed the limit of 20.
+
+![Two paths showing the same failed check and the inputs to the shared assignment](docs/failure-comparison.png)
+
+Expand a row in **Shared evidence** for each path's values. Highlighted cells differ. **Add path** includes a retry that breaks the attempt limit instead. No failed clause is common to all three. Expand **Evidence that differs** to see which paths share each finding.
+
+The choices include failures on the current and pinned paths, failing initial states and a shortest recorded prefix to each transition from a passing state into a failure. Repeated visits after recovery stay separate. The comparison uses two or three paths at a time. It traces up to 256 field and step pairs per path and flags incomplete results. Shared observations alone cannot establish a unique cause.
+
+### Animate dependencies
+
+Open `?graph` or choose **Dependency graph** from a violation with known inputs. **Graph** on a comparison card opens that path without replacing the current one. Select a node to highlight its connections and inspect the assignment. Use the step link to visit that state. **Open path** loads a compared route and **Undo** returns to your previous route.
+
+![Input values, decisions and guards connected to a failed invoice check](docs/value-graph.png)
+
+Solid arrows show value inputs, dashed arrows show branch decisions and dotted arrows show guard references. A guard can reference several alternatives. **Replay** animates the flow toward the failed check. Reduced motion keeps the diagram static. On small screens, scroll or use **Fit graph** for an overview. The graph marks partial results when it reaches 40 nodes or 80 connections.
+
 ## Run a Quint model
 
 1. Choose **Run Quint**. Edit the example, choose **Open .qnt** for files in one directory or choose **Folder** for nested imports.

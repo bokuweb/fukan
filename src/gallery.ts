@@ -3,6 +3,18 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?failures",
+    title: "Compare failures",
+    description: "Find the shared fee behind two different overcharges.",
+    diagram: `<g class="blue"><path d="M34 36H64Q76 36 76 23T88 10H128M64 36Q76 36 76 49T88 62H128"/><circle cx="24" cy="36" r="10"/><circle cx="76" cy="36" r="6"/></g><g class="red"><rect x="128" y="2" width="32" height="18" rx="5"/><rect x="128" y="52" width="32" height="18" rx="5"/><path d="M144 7V15M144 57V65"/></g>`,
+  },
+  {
+    mode: "?graph",
+    title: "Animate dependencies",
+    description: "Watch pricing and approval inputs converge on a charge.",
+    diagram: `<path d="M26 12L88 36L26 60M26 36H88M88 36H152"/><g class="blue"><circle cx="26" cy="12" r="8"/><circle cx="26" cy="60" r="8"/><circle cx="88" cy="36" r="12"/></g><g class="green"><circle cx="26" cy="36" r="8"/></g><g class="red"><circle cx="152" cy="36" r="15"/></g>`,
+  },
+  {
     mode: "?causes",
     title: "Explain a decision",
     description:

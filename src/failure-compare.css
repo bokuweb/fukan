@@ -1,0 +1,240 @@
+#counterexample {
+  &:has(.analysis-heading) {
+    width: min(840px, 96vw);
+  }
+  .analysis-heading {
+    margin: 0 0 12px;
+    font-size: 16px;
+    flex-wrap: wrap;
+  }
+  .analysis-actions {
+    display: flex;
+    margin: 12px 0 4px;
+    gap: 8px;
+    flex-wrap: wrap;
+    button {
+      flex: 1 1 auto;
+      color: var(--accent);
+      background: var(--tint);
+      border-color: var(--active-line);
+    }
+    button:hover {
+      border-color: var(--accent);
+    }
+  }
+  .case-panel {
+    font-size: 12px;
+  }
+  .case-panel h3 {
+    margin: 17px 0 7px;
+  }
+  .case-controls,
+  .case-card > div,
+  .case-shared summary,
+  .case-other div {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .case-controls {
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .case-controls button {
+    flex: none;
+    color: var(--accent);
+  }
+  .case-cards {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(var(--cases), minmax(0, 1fr));
+  }
+  .case-card {
+    padding: 11px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--canvas);
+    min-width: 0;
+    b {
+      flex: none;
+      color: var(--accent);
+      font-weight: 650;
+      background: var(--tint);
+      border-radius: 7px;
+      padding: 6px 8px;
+    }
+    select {
+      flex: 1;
+      padding-inline: 5px;
+      width: 100%;
+      background: var(--surface);
+    }
+    .case-trail {
+      overflow: auto;
+      white-space: nowrap;
+      font-size: 11px;
+      padding: 12px 0;
+      color: var(--muted);
+    }
+    .case-trail code:last-child {
+      color: var(--failure);
+      font-weight: 650;
+    }
+    button {
+      min-height: 27px;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+    button:last-child {
+      color: var(--accent);
+    }
+  }
+  .case-shared {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 13px 15px 6px;
+    margin-top: 14px;
+    h3 {
+      margin: 0 0 3px;
+    }
+    > small {
+      display: block;
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
+    summary {
+      margin: 0;
+      padding: 9px 0;
+      color: inherit;
+    }
+    summary::after {
+      content: "";
+      flex: none;
+      width: 6px;
+      height: 6px;
+      margin: 0 5px 3px auto;
+      border: solid var(--muted);
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+    }
+    details[open] summary::after {
+      transform: rotate(225deg);
+      margin-bottom: -2px;
+    }
+    summary:hover {
+      color: var(--accent);
+    }
+    details {
+      border-top: 1px solid var(--line);
+    }
+    details small {
+      display: block;
+      margin-bottom: 6px;
+    }
+    .case-note {
+      margin-top: 10px;
+    }
+    p {
+      font-size: 12px;
+      margin: 10px 0;
+    }
+  }
+  .case-panel b {
+    font-size: 11px;
+  }
+  .case-shared b,
+  .case-other b {
+    flex: none;
+    width: 82px;
+    color: var(--muted);
+    font-weight: 550;
+  }
+  .case-shared [data-kind="clause"] b {
+    color: var(--failure);
+  }
+  .case-shared [data-kind="decision"] b {
+    color: var(--accent);
+  }
+  .case-shared [data-kind="guard"] b {
+    color: var(--positive);
+  }
+  .case-shared table {
+    margin: 4px 0 12px;
+  }
+  .case-panel table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 12px;
+  }
+  .case-panel th,
+  .case-panel td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .case-panel thead th {
+    font-size: 11px;
+    font-weight: 550;
+    color: var(--muted);
+  }
+  .case-panel th:first-child {
+    width: 40%;
+  }
+  .case-panel tbody {
+    font:
+      12px ui-monospace,
+      monospace;
+  }
+  .case-panel tbody th {
+    font-weight: 500;
+  }
+  .case-panel tr.different {
+    background: var(--tint);
+  }
+  .case-panel tr.different td {
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .case-other div {
+    padding: 6px 0;
+  }
+  @media (max-width: 700px) {
+    .case-cards {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    .case-card {
+      padding: 8px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px;
+    }
+    .case-card > div {
+      gap: 4px;
+    }
+    .case-card > div:first-child {
+      grid-column: 1/-1;
+    }
+    .case-card .case-trail {
+      flex-wrap: wrap;
+      padding: 4px 0;
+    }
+    .case-shared {
+      padding: 10px;
+    }
+    .case-shared b,
+    .case-other b {
+      width: 70px;
+    }
+    .case-panel th,
+    .case-panel td {
+      padding: 7px 5px;
+    }
+    .analysis-actions button {
+      font-size: 11px;
+      padding-inline: 4px;
+      gap: 4px;
+    }
+  }
+}

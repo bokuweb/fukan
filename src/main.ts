@@ -1,3 +1,4 @@
+import invoices from "../examples/failures.qnt?raw";
 import approval from "../examples/approval.qnt?raw";
 import billing from "../examples/billing.qnt?raw";
 import release from "../examples/release.qnt?raw";
@@ -687,6 +688,7 @@ const exampleModels = [
   release,
   billing,
   approval,
+  invoices,
 ];
 el("demo").onclick = () => {
   if (documents.length < 2 && exampleModels.includes(source.value)) {
@@ -943,6 +945,18 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?failures": (session) => {
+      session.followLabel("smallCart");
+      session.followLabel("charge");
+      el("explain").click();
+      el("compare-failures").click();
+    },
+    "?graph": (session) => {
+      session.followLabel("expedite");
+      session.followLabel("charge");
+      el("explain").click();
+      el("dependency-graph").click();
+    },
     "?causes": (session) => {
       session.followLabel("expedite");
       session.followLabel("charge");
@@ -1018,6 +1032,8 @@ function demo(mode = "") {
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
+      "?failures": [invoices, "failures.qnt", 3, "safeInvoice"],
+      "?graph": [approval, "approval.qnt", 3, "withinLimit"],
       "?causes": [approval, "approval.qnt", 3, "withinLimit"],
       "?lineage": [billing, "billing.qnt", 4, "withinLimit"],
       "?groups": [release, "release.qnt", 1, "safeRelease"],
@@ -1341,6 +1357,8 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?failures",
+    "?graph",
     "?causes",
     "?lineage",
     "?groups",

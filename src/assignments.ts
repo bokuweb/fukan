@@ -48,7 +48,7 @@ export function assignments(
     name: string,
     right: QuintEx,
     bindings: Bindings,
-    expression: string,
+    site: { start: number; end: number },
     conditions: Guard[],
     suffix: string[] = [],
     current: unknown = state[name],
@@ -60,7 +60,7 @@ export function assignments(
           name,
           right,
           bindings,
-          expression,
+          site,
           conditions,
           [...suffix, key],
           current[key],
@@ -130,7 +130,8 @@ export function assignments(
     result.push({
       target,
       inputs: known ? [...inputs] : null,
-      expression,
+      start: site.start,
+      expression: source.slice(site.start, site.end),
       ...(decisions.length ? { decisions } : copy && { copy }),
     });
   }
@@ -155,8 +156,7 @@ export function assignments(
     const variable = table.get(left.id);
     if (variable?.kind !== "var" || !Object.hasOwn(state, variable.name))
       return;
-    const { start, end } = range(expr);
-    write(variable.name, right, bindings, source.slice(start, end), decisions);
+    write(variable.name, right, bindings, range(expr), decisions);
   }
 
   visit(step, new Map(), []);
