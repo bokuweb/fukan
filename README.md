@@ -31,6 +31,14 @@ The theme selector in the header follows the system by default and remembers **L
 
 For your own model, choose **Run Quint**, load a standalone module and choose **Explore**. Fukan searches breadth first from the initial states. **Max steps** bounds the depth. The worker also caps each search at 128 states, 256 transitions, 128 attempts per alternative per expansion and 8,192 evaluations overall. **Partial** means some branches may remain unexplored. A cutoff does not establish that a state is terminal. Exploration does not prove invariants.
 
+## Follow a transition
+
+Append `?motion` to the local URL to replay a declined payment, a successful retry and shipment. If your system prefers reduced motion, press **Play** to start.
+
+- In **Map**, dashed arrows show available choices and solid violet arrows show the path taken. Hover or focus a branch, an outgoing edge or its destination to preview the changes. The preview leaves your path and watched value untouched.
+- Step forward or back in **Map** or **Path** to follow the moving marker. A jump to a distant step skips the animation. Playback speed controls the transition timing.
+- Select a variable name in the inspector to watch its value. Each segment covers consecutive steps with the same value. Click a segment to go to its start or use **Previous change** and **Next change** to skip repeats. The watch follows branch changes and clears when you load another trace or exploration.
+
 ## Compare two paths
 
 Append `?compare` to the local URL for a checkout that branches after a successful retry. To build your own comparison, select **Pin path**, return to an earlier step and choose another transition. Open **Compare** to see where the paths first differ and which final values changed. Click a shared or current step to inspect it.
