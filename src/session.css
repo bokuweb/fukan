@@ -1,0 +1,94 @@
+#save-session {
+  padding: 0 10px;
+  white-space: nowrap;
+  min-height: 32px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#spacebar #progress {
+  margin-left: auto;
+}
+#spacebar #find {
+  margin-left: 0;
+}
+#choices code.tried {
+  color: var(--positive);
+  font-size: 11px;
+  white-space: nowrap;
+}
+:root #map .map-scene button[data-tried]:not(.taken, .highlight) {
+  color: var(--positive);
+  background: color-mix(in srgb, var(--positive) 9%, var(--surface, white));
+  border-color: color-mix(in srgb, var(--positive) 38%, var(--line));
+}
+:root #map .map-scene path[data-tried]:not(.taken, .highlight) {
+  stroke: var(--positive);
+  stroke-dasharray: none;
+}
+@media (max-width: 1190px) {
+  #save-session {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    width: 32px;
+    flex: none;
+  }
+}
+@media (max-width: 640px) {
+  #spacebar #summary {
+    display: none;
+  }
+  #spacebar #find kbd {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  #spacebar #find {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    width: 32px;
+  }
+  #spacebar #find svg {
+    display: block;
+  }
+  #spacebar {
+    padding-inline: 10px;
+  }
+}
+#drop-zone {
+  position: fixed;
+  inset: 14px;
+  display: grid;
+  place-items: center;
+  z-index: 10;
+  border: 2px dashed var(--accent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface, white) 88%, transparent);
+  backdrop-filter: blur(5px);
+  color: var(--accent);
+  pointer-events: none;
+  font-size: clamp(15px, 2vw, 24px);
+  font-weight: 620;
+  text-align: center;
+}
+#session-notice {
+  pointer-events: none;
+  position: fixed;
+  inset: auto auto 22px 50%;
+  translate: -50% 0;
+  padding: 11px 16px;
+  color: var(--surface, white);
+  background: var(--text, #222534);
+  box-shadow: 0 6px 20px #16142722;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  z-index: 5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #session-notice {
+    animation: appear 0.18s ease-out;
+  }
+}

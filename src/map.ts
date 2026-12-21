@@ -58,6 +58,7 @@ export function drawMap(
   visit: (id: number) => void,
   take: (i: number) => void,
   preview: (edge?: number) => void,
+  tried: ReadonlySet<number>,
 ) {
   const map = document.getElementById("map")!;
   observer?.disconnect();
@@ -338,6 +339,8 @@ export function drawMap(
           ? "possible"
           : "";
       path.setAttribute("class", tag.className);
+      tag.toggleAttribute("data-tried", tried.has(i));
+      path.toggleAttribute("data-tried", tried.has(i));
     });
     buttons.forEach((button, i) => {
       const active = i === current;

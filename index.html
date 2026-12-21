@@ -27,7 +27,8 @@
         >Fukan</strong
       ><span class="sub">Model explorer</span>
       <button id="demo" title="Trace demo">Trace demo</button>
-      <button id="open">Open ITF</button
+      <button id="open" title="Open an ITF trace or Fukan session">
+        Open file</button
       ><button id="quint" class="primary">Run Quint</button>
       <label class="theme">
         <select id="theme" aria-label="Color theme">
@@ -38,6 +39,8 @@
       </label>
       <input type="file" hidden accept=".json,.itf" />
     </header>
+    <div id="session-notice" role="status" hidden></div>
+    <div id="drop-zone" hidden>Drop an ITF trace or Fukan session</div>
     <div id="error" role="alert" hidden></div>
     <dialog aria-labelledby="quint-title">
       <form>
@@ -116,6 +119,7 @@
       <div id="results"></div>
       <p>Choose a state to trace a shortest path from an initial state.</p>
     </dialog>
+    <dialog id="progress-dialog" aria-label="Exploration progress"></dialog>
     <main>
       <section>
         <nav>
@@ -126,15 +130,24 @@
             ><button id="values-view">Values</button>
             <button id="compare-view" hidden>Compare</button>
           </div>
-          <button id="sample">Explore demo</button><span id="count"></span
-          ><button
-            id="download"
-            title="Save ITF"
-            aria-label="Save ITF"
-          ></button>
+          <button id="sample">Explore demo</button><span id="count"></span>
+          <button
+            id="save-session"
+            title="Save session · All discovered states, paths and watch"
+            aria-label="Save session"
+            hidden
+          >
+            Save session
+          </button>
+          <button id="download" title="Save ITF" aria-label="Save ITF"></button>
         </nav>
         <div id="spacebar" hidden>
           <div><span id="coverage"></span><span id="summary"></span></div>
+          <button
+            id="progress"
+            aria-haspopup="dialog"
+            aria-controls="progress-dialog"
+          ></button>
           <button id="find" aria-label="Find a state">
             Find state <kbd>⌘ K</kbd>
           </button>
