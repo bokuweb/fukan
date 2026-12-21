@@ -3,17 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <script>
+      {
+        const root = document.documentElement;
+        let saved;
+        try {
+          saved = localStorage.getItem("fukan.theme");
+        } catch {}
+        const system = matchMedia("(prefers-color-scheme: dark)").matches;
+        if (saved === "dark" || saved === "light")
+          root.dataset.preference = saved;
+        root.dataset.theme =
+          root.dataset.preference ?? (system ? "dark" : "light");
+        root.style.colorScheme = root.dataset.theme;
+      }
+    </script>
     <link rel="icon" href="/fukan.svg" />
-    <title>Fukan · Trace explorer</title>
+    <title>Fukan · Model explorer</title>
   </head>
   <body>
     <header>
       <img src="/fukan.svg" width="30" height="30" alt="" /><strong
         >Fukan</strong
-      ><span class="sub">Trace explorer</span>
-      <button id="demo">Example</button>
+      ><span class="sub">Model explorer</span>
+      <button id="demo" title="Trace demo">Trace demo</button>
       <button id="open">Open ITF</button
       ><button id="quint" class="primary">Run Quint</button>
+      <label class="theme">
+        <select id="theme" aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
       <input type="file" hidden accept=".json,.itf" />
     </header>
     <div id="error" role="alert" hidden></div>
@@ -59,24 +81,67 @@
               required
           /></label>
           <button id="cancel" type="button">Cancel</button>
-          <button id="run" title="Run (Ctrl or ⌘ + Enter)" class="primary">
-            Run
+          <button id="run" title="Run (Ctrl or ⌘ + Enter)">Run</button>
+          <button
+            class="primary"
+            id="explore"
+            title="Find reachable states up to Max steps"
+          >
+            Explore
           </button>
         </div>
       </form>
     </dialog>
+    <dialog id="finder" aria-label="Find a state">
+      <form method="dialog" class="search-bar">
+        <input
+          autofocus
+          type="search"
+          aria-label="Search states"
+          placeholder="Search states, variables or values…"
+          autocomplete="off"
+        />
+        <button aria-label="Close search">Esc</button>
+      </form>
+      <div id="results"></div>
+      <p>Choose a state to trace a shortest path from an initial state.</p>
+    </dialog>
     <main>
       <section>
         <nav>
-          <span id="file-icon"></span><b id="file"></b><span id="count"></span
+          <span id="file-icon"></span><b id="file"></b>
+          <div id="views">
+            <button id="space-view">Map</button
+            ><button id="trace-view" aria-pressed="true">Path</button
+            ><button id="values-view">Values</button>
+          </div>
+          <button id="sample">Explore demo</button><span id="count"></span
           ><button
             id="download"
             title="Save ITF"
             aria-label="Save ITF"
           ></button>
         </nav>
+        <div id="spacebar" hidden>
+          <div><span id="coverage"></span><span id="summary"></span></div>
+          <button id="find" aria-label="Find a state">
+            Find state <kbd>⌘ K</kbd>
+          </button>
+          <select id="roots" aria-label="Initial state"></select>
+        </div>
+        <div id="lanes" hidden></div>
+        <div id="map" hidden></div>
         <div id="canvas"><div id="graph"></div></div>
         <footer>
+          <div id="journey" hidden>
+            <b>Path</b>
+            <div id="trail"></div>
+            <button
+              id="reset"
+              aria-label="Reset path"
+              title="Reset path"
+            ></button>
+          </div>
           <div id="rail">
             <input aria-label="Trace step" type="range" min="0" />
             <div id="ticks"></div>
@@ -108,10 +173,20 @@
           <span id="panel-icon"></span><b>Inspector</b><code id="step"></code>
         </nav>
         <div id="inspect">
-          <small>Command</small>
+          <div id="branch" hidden>
+            <div class="state-heading">
+              <code id="state-id"></code><strong id="current-state"></strong>
+            </div>
+            <div class="branch-header">
+              Next transitions <span id="choice-count"></span>
+            </div>
+            <div id="choices"></div>
+            <div id="limit" role="status"></div>
+          </div>
+          <small id="command-label">Command</small>
           <h2 id="command"></h2>
           <div class="labels">
-            <b>Variables</b
+            <b id="variables">Variables</b
             ><button id="filter" aria-pressed="false">Changes</button>
           </div>
           <div id="detail"></div>

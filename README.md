@@ -1,8 +1,8 @@
 # Fukan 俯瞰
 
-Run a Quint model or open a recorded trace in your browser. Select a step to see what changed, then attach a [Tenkei](https://github.com/bokuweb/tenkei) report to find where an implementation diverged. Files stay in the browser.
+Explore a Quint state space, run a single simulation or open a recorded trace in your browser. Select a step to see what changed, then attach a [Tenkei](https://github.com/bokuweb/tenkei) report to find where an implementation diverged. Files stay in the browser.
 
-![Fukan showing a successful payment retry](docs/viewer.png)
+![Choosing between shipping and refunding after a payment retry](docs/explorer.png)
 
 ## Try it
 
@@ -16,6 +16,20 @@ npm run dev
 Open the local URL printed by Vite. The example starts on a payment retry. Click any card, use the arrow keys, drag the timeline or press **Play**. Use **Changes** to hide unchanged variables. The speed menu ranges from 0.5× to 2×. The graph follows the selected step and respects your reduced motion setting.
 
 Choose **Attach Tenkei report** and select [examples/order.tenkei.json](examples/order.tenkei.json). Step 4 turns red. The model marks the order as shipped while the simulated implementation reports false. The example report comes from Tenkei's Rust `conformance::check` with that single observation changed.
+
+## Explore branches
+
+Choose **Explore demo** or append `?explore` to the local URL to open [checkout.qnt](examples/checkout.qnt). Try **decline** → **pay** → **ship**. Go back to **Paid** on the path and choose **refund**. **Save ITF** now exports the retry followed by the refund, with no shipping step.
+
+- **Map** shows reachable states. Hover or focus a transition to preview its changes. Choose an outgoing edge or a transition in the inspector to take it. Repeated visits share a node when all model variables, including `command`, match. Use **Find state** (Cmd/Ctrl+K) to jump to a state by a shortest path.
+- **Path** shows each visit separately. Select a step to inspect it or replay the route.
+- **Values** aligns variable histories by step. Select a column to inspect that step in any view. Long traces use a sliding window of up to 128 steps and display up to 200 fields.
+
+The theme selector in the header follows the system by default and remembers **Light** or **Dark** in this browser.
+
+![Variable histories with the payment retry selected](docs/values.png)
+
+For your own model, choose **Run Quint**, load a standalone module and choose **Explore**. Fukan searches breadth first from the initial states. **Max steps** bounds the depth. The worker also caps each search at 128 states, 256 transitions, 128 attempts per alternative per expansion and 8,192 evaluations overall. **Partial** means some branches may remain unexplored. A cutoff does not establish that a state is terminal. Exploration does not prove invariants.
 
 ## Run a Quint model
 
@@ -36,6 +50,8 @@ Choose **Open ITF** and select a JSON file with a nonempty array of state object
 ```sh
 npx quint run examples/order.qnt --backend=typescript --max-samples=1 --max-steps=5 --out-itf=examples/order.itf.json
 ```
+
+![Inspecting a recorded payment retry](docs/viewer.png)
 
 Each card represents one recorded step. Repeated states appear separately. Edges use the destination state's `command` or `action` when available. Fukan does not infer unvisited branches. The inspector compares adjacent model states.
 
