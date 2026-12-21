@@ -12,9 +12,11 @@ import { toItf } from "@informalsystems/quint/dist/src/itf";
 
 import type { QuintError } from "@informalsystems/quint/dist/src/quintError";
 
-type Request = { source: string; maxSteps: number };
+import { explore } from "./explore";
 
-function simulate({ source, maxSteps }: Request) {
+type Request = { source: string; maxSteps: number; explore?: boolean };
+
+function run({ source, maxSteps, explore: branch }: Request) {
   if (!Number.isSafeInteger(maxSteps) || maxSteps < 1 || maxSteps > 100)
     throw new Error("Choose a step limit between 1 and 100.");
   const ids = newIdGenerator();
@@ -44,11 +46,9 @@ function simulate({ source, maxSteps }: Request) {
   check(errors);
   const [issues] = analyzeModules(table, modules);
   check(issues);
-  const main = modules.at(-1);
+  const declarations = modules.at(-1)?.declarations ?? [];
   function action(name: string) {
-    const def = main?.declarations.find(
-      (d) => d.kind === "def" && d.name === name,
-    );
+    const def = declarations.find((d) => d.kind === "def" && d.name === name);
     if (
       def?.kind !== "def" ||
       def.qualifier !== "action" ||
@@ -59,9 +59,19 @@ function simulate({ source, maxSteps }: Request) {
   }
   const rng = newRng();
   const evaluator = new Evaluator(table, newTraceRecorder(0, rng, 1), rng);
+  const init = action("init");
+  const step = action("step");
+  if (branch) {
+    const vars = declarations
+      .filter((d) => d.kind === "var")
+      .map((d) => d.name);
+    return {
+      space: explore({ evaluator, init, step, vars, table, maxSteps, check }),
+    };
+  }
   const outcome = evaluator.simulate(
-    action("init"),
-    action("step"),
+    init,
+    step,
     { id: ids.nextId(), kind: "bool", value: true },
     [],
     [],
@@ -74,12 +84,17 @@ function simulate({ source, maxSteps }: Request) {
   if (!states?.length) throw new Error("init did not produce a state.");
   const trace = toItf(evaluator.varNames(), states);
   if (trace.isLeft()) throw new Error(trace.value);
-  return { "#meta": { format: "ITF", status: outcome.status }, ...trace.value };
+  return {
+    trace: {
+      "#meta": { format: "ITF", status: outcome.status },
+      ...trace.value,
+    },
+  };
 }
 
 self.onmessage = ({ data }: MessageEvent<Request>) => {
   try {
-    self.postMessage({ trace: simulate(data) });
+    self.postMessage(run(data));
   } catch (error) {
     self.postMessage({
       error: error instanceof Error ? error.message : String(error),
