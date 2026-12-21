@@ -1,0 +1,137 @@
+#source-toggle {
+  background: var(--control);
+  border-color: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 28px;
+}
+#source-toggle[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+}
+#run-source {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  font-size: 12px;
+}
+#run-source > div:first-child,
+#run-source > b {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 16px;
+  font-weight: 600;
+}
+#run-source pre {
+  margin: 0;
+  position: relative;
+  background: var(--canvas);
+  color: var(--muted);
+  padding: 12px;
+  font:
+    11px/1.9 ui-monospace,
+    monospace;
+  overflow: auto;
+  min-height: 120px;
+  max-height: 32vh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-block: 1px solid var(--line);
+}
+#run-source pre [role="button"] {
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--text);
+  box-decoration-break: clone;
+}
+#run-source
+  pre
+  [role="button"]:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--accent);
+  background: var(--tint);
+  box-shadow: 0 0 0 2px var(--tint);
+}
+#run-source [role="status"] {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  max-height: 80px;
+  overflow: auto;
+}
+#run-source > div:last-child {
+  overflow: auto;
+  padding: 0 12px 12px;
+  min-height: 110px;
+}
+#run-source > div:last-child button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 7px;
+  border: 1px solid var(--line);
+  padding: 11px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  font-weight: 500;
+}
+#run-source > div:last-child button:is(:hover, [data-active]) {
+  border-color: var(--accent);
+}
+#run-source small {
+  color: var(--muted);
+  font-size: 11px;
+}
+#run-source button :is(code, small:last-child) {
+  grid-column: 1/-1;
+}
+#run-source button span {
+  font-size: 11px;
+  text-transform: capitalize;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--control);
+}
+#run-source [data-status="passed"] span {
+  background: color-mix(in srgb, var(--positive) 10%, transparent);
+  color: var(--positive);
+}
+#run-source [data-status="failed"] span {
+  color: light-dark(#b42c3d, #ffa7a7);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+#map .map-scene > svg > path[data-located] {
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+#map .map-scene button[data-edge][data-located] {
+  opacity: 1;
+  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--active-line);
+}
+@media (max-width: 1020px) {
+  #run-source {
+    min-height: 540px;
+  }
+  #run-source > div:last-child {
+    max-height: 360px;
+  }
+}
+#run-source strong {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  font-weight: 600;
+}
+#run-source strong small {
+  font-weight: 450;
+}

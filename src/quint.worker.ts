@@ -80,18 +80,18 @@ function run({ source, maxSteps, explore: branch, invariant }: Request) {
     const vars = declarations
       .filter((d) => d.kind === "var")
       .map((d) => d.name);
-    return {
-      space: explore({
-        evaluator,
-        init,
-        step,
-        vars,
-        table,
-        maxSteps,
-        check,
-        invariant: def?.kind === "def" ? def : undefined,
-      }),
-    };
+    return explore({
+      source,
+      sourceMap: parsed.sourceMap,
+      evaluator,
+      init,
+      step,
+      vars,
+      table,
+      maxSteps,
+      check,
+      invariant: def?.kind === "def" ? def : undefined,
+    });
   }
   const outcome = evaluator.simulate(
     init,

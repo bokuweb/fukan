@@ -540,5 +540,11 @@ export function drawMap(
       showValue(button, space.nodes[i].state, key),
     );
   }
-  return { focus, highlight, watch };
+  function locate(matches: ReadonlySet<number>) {
+    links.forEach(({ path, tag }, i) => {
+      path.toggleAttribute("data-located", matches.has(i));
+      tag.toggleAttribute("data-located", matches.has(i));
+    });
+  }
+  return { focus, highlight, watch, locate };
 }

@@ -7,6 +7,8 @@ import {
   rv,
   type RuntimeValue,
 } from "@informalsystems/quint/dist/src/runtime/impl/runtimeValue";
+import type { SourceMap } from "@informalsystems/quint/dist/src/parsing/quintParserFrontend";
+import { evidence } from "./provenance";
 import type { Space } from "./space";
 import { action, show } from "./trace";
 
@@ -23,6 +25,8 @@ function alternatives(expr: QuintEx): QuintEx[] {
 }
 
 type Model = {
+  source: string;
+  sourceMap: SourceMap;
   evaluator: Evaluator;
   init: QuintEx;
   invariant?: { name: string; expr: QuintEx };
@@ -34,6 +38,8 @@ type Model = {
 };
 
 export function explore({
+  source,
+  sourceMap,
   evaluator,
   init,
   invariant,
@@ -42,7 +48,9 @@ export function explore({
   table,
   maxSteps,
   check,
-}: Model): Space {
+}: Model) {
+  const steps = alternatives(step);
+  const { data: provenance, guards } = evidence(source, sourceMap, steps);
   const space: Space = {
     vars,
     nodes: [],
@@ -79,7 +87,7 @@ export function explore({
   function expand(branches: QuintEx[], from?: number) {
     const depth = from === undefined ? 0 : space.nodes[from].depth + 1;
     const source = from === undefined ? rv.mkRecord([]) : queue[from];
-    const edges = new Set<string>();
+    const edges = new Map<string, number[]>();
     let limited: Space["nodes"][number]["limit"];
     for (const [index, expr] of branches.entries()) {
       const fallback = branches.length === 1 ? "step" : `step ${index + 1}`;
@@ -106,6 +114,10 @@ export function explore({
           return pick;
         };
         const result = evaluator.evaluate(expr);
+        if (attempt === 0 && from !== undefined)
+          provenance.byState[from][index] = guards[index](
+            space.nodes[from].state,
+          );
         if (result.isLeft()) check([result.value]);
         else if (result.value.kind !== "bool")
           throw Error("Expected a Boolean action.");
@@ -120,8 +132,14 @@ export function explore({
                 ? action(state, depth)
                 : name;
             const edge = `${to}:${label}`;
-            if (!edges.has(edge)) space.edges.push({ from, to, label });
-            edges.add(edge);
+            let origins = edges.get(edge);
+            if (!origins) {
+              origins = [];
+              edges.set(edge, origins);
+              space.edges.push({ from, to, label });
+              provenance.byEdge.push(origins);
+            }
+            if (origins.at(-1) !== index) origins.push(index);
           }
         }
         if (lastIncrementableDraw < 0) break;
@@ -139,8 +157,8 @@ export function explore({
         ? "No initial state within the exploration limits."
         : "init did not produce a state.",
     );
-  const steps = alternatives(step);
   for (const [from, node] of space.nodes.entries()) {
+    provenance.byState.push(steps.map(() => ({ status: "unevaluated" })));
     const limit = node.depth === maxSteps ? "depth" : expand(steps, from);
     if (limit) node.limit = limit;
   }
@@ -157,5 +175,5 @@ export function explore({
     }
     space.check = { name: invariant.name, violations };
   }
-  return space;
+  return { space, provenance };
 }

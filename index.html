@@ -241,8 +241,18 @@
       </section>
       <aside>
         <nav>
-          <span id="panel-icon"></span><b>Inspector</b><code id="step"></code>
+          <span id="panel-icon"></span><b>Inspector</b>
+          <button
+            id="source-toggle"
+            hidden
+            aria-controls="run-source"
+            aria-pressed="false"
+          >
+            Source
+          </button>
+          <code id="step"></code>
         </nav>
+        <div id="run-source" hidden></div>
         <div id="inspect">
           <div id="branch" hidden>
             <div class="state-heading">
