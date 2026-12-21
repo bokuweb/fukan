@@ -1,4 +1,4 @@
-import { siteKey, bindingAt } from "./instances";
+import { compactName, siteKey, parameters } from "./instances";
 import {
   createElement,
   ArrowRight,
@@ -95,15 +95,14 @@ export function flowPanel(
     for (const [key, value] of Object.entries(state)) {
       const binding = keys.get(key);
       const start = binding && siteKey(binding);
-      const instance = bindingAt(project.graph, binding?.instance);
+      const params = parameters(project.graph, binding?.instance);
       const row = element("button");
       const caption = element("span");
-      const short = instance?.instanceName?.startsWith(entry + "::")
+      const short = binding?.instance?.startsWith(entry + "::")
         ? key.slice(entry.length + 2)
         : key;
       caption.append(element("code", short));
-      if (instance?.parameters)
-        caption.append(element("small", instance.parameters, "instance-param"));
+
       if (start !== undefined && inputs.has(start))
         caption.append(element("small", "Input"));
       if (start !== undefined) {
@@ -112,6 +111,7 @@ export function flowPanel(
           showStructure(project, undefined, { view: "References", start });
         caption.append(createElement(ArrowUpRight));
       } else row.disabled = true;
+      if (params) caption.append(element("small", params, "instance-param"));
       const values = element("span");
       const next = show(value);
       const changed = before && show(before[key]) !== next;
@@ -193,7 +193,29 @@ export function flowPanel(
         element("span", e.label),
         element("code", "S" + e.to),
       );
-      if (!valid(e.to)) button.append(element("small", "Fail"));
+      if (check) button.append(element("small", valid(e.to) ? "Pass" : "Fail"));
+      const next = states[e.to];
+      const fields = Object.keys(next);
+      const changes = fields.filter(
+        (key) =>
+          key !== "command" &&
+          key !== "action" &&
+          show(next[key]) !== show(states[current][key]),
+      );
+      if (changes.length) {
+        const first = changes[0];
+        const summary = element("span", "", "branch-change");
+        summary.append(
+          element("code", compactName(first, fields)),
+          element("del", show(states[current][first])),
+          createElement(ArrowRight),
+          element("strong", show(next[first])),
+        );
+        if (changes.length > 1)
+          summary.append(element("em", "+" + (changes.length - 1)));
+        button.append(summary);
+      }
+      button.dataset.valid = String(valid(e.to));
       button.onclick = () => {
         pinned = pinned === i ? undefined : i;
         route.highlight(pinned);

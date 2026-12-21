@@ -375,3 +375,14 @@
     max-width: 46%;
   }
 }
+#instance-banner {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#instance-banner code + code::before {
+  content: "→ ";
+  color: var(--muted);
+}
+.impact .impact-definition code {
+  text-wrap: balance;
+}

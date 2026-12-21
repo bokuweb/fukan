@@ -1,7 +1,7 @@
 import type { Spec, SpecNode } from "./spec";
 import type { Provenance } from "./provenance";
 import "./structure.css";
-import { bindingAt, siteKey } from "./instances";
+import { bindingPath, siteKey } from "./instances";
 import { impact } from "./impact";
 import { sourcePane, type SourcePane } from "./source-pane";
 import type { parseProject } from "./project";
@@ -112,21 +112,32 @@ export function showStructure(
     document.getElementById("actions")!.ariaLabel =
       active === "Variables" ? "Action filter" : active;
     const owner = graph.find((m) => m.name === spec?.template);
-    const binding = bindingAt(graph, spec?.instance);
+    const bindings = bindingPath(graph, spec?.instance);
     const banner = document.getElementById("instance-banner")!;
-    banner.hidden = !binding || active === "Modules" || active === "References";
-    if (binding)
-      banner.replaceChildren(
-        item("strong", binding.alias),
-        item("code", binding.name + "(" + binding.parameters + ")"),
-      );
+    banner.hidden =
+      !bindings.length || active === "Modules" || active === "References";
+    banner.replaceChildren(
+      ...bindings.map((link) =>
+        item(
+          "code",
+          (link.alias ? link.alias + " · " : "") +
+            link.name +
+            "(" +
+            link.parameters +
+            ")",
+        ),
+      ),
+    );
     pane.reset(active === "Modules" ? 0 : (owner?.start ?? 0));
     if (active === "Actions") {
       pane.picker.disabled = true;
       showActions(spec, source, filter, pane, runtime);
     } else if (active === "References") {
       const local = spec?.data.variables.find(
-        (v) => v.instance !== undefined && v.instance === spec.instance,
+        (v) =>
+          spec.instance &&
+          (v.instance === spec.instance ||
+            v.instance?.startsWith(spec.instance + "::")),
       );
       impact(project, pane.reveal, initial ?? (local && siteKey(local)));
       pane.picker.onchange = () => {

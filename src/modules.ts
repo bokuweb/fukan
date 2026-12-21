@@ -59,16 +59,15 @@ export function moduleGraph(
         name: target.name,
         path: resolved ? expected : target.path,
         ...(alias && { alias }),
-        ...(kind === "instance" &&
-          alias && {
-            instanceName: module.name + "::" + alias,
-            parameters: decl.overrides
-              .map(([param, expr]) => {
-                const { start, end } = range(expr);
-                return param.name + " = " + source.slice(start, end);
-              })
-              .join(", "),
-          }),
+        ...(kind === "instance" && {
+          instanceName: module.name + "::" + (alias ?? protoName),
+          parameters: decl.overrides
+            .map(([param, expr]) => {
+              const { start, end } = range(expr);
+              return param.name + " = " + source.slice(start, end);
+            })
+            .join(", "),
+        }),
         resolved,
         ...range(decl),
       });

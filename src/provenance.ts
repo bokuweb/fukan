@@ -13,8 +13,8 @@ export type Guard = {
 export type Runtime = {
   project: ReturnType<typeof import("./project").parseProject>;
   entry: string;
-  bindings: { name: string; start: number; instance?: number }[];
-  checkInstance?: number;
+  bindings: { name: string; start: number; instance?: string }[];
+  checkInstance?: string;
   checkStart?: number;
 };
 export type Provenance = Runtime & Evidence;

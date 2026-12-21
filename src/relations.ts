@@ -1,4 +1,4 @@
-import { siteKey, bindingAt } from "./instances";
+import { siteKey, parameters, compactName } from "./instances";
 import {
   createElement,
   Variable,
@@ -14,7 +14,12 @@ import type { ModuleInfo } from "./modules";
 import "./relations.css";
 import type { SourcePane } from "./source-pane";
 
-type Node = Ref & { detail: string; icon: typeof Box; warning?: boolean };
+type Node = Ref & {
+  instanceName?: string;
+  detail: string;
+  icon: typeof Box;
+  warning?: boolean;
+};
 type Target = Node & { inputs: Ref[] };
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "") {
@@ -48,6 +53,44 @@ export function relations(
   svg.setAttribute("aria-hidden", "true");
   const cards = new Map<Node, HTMLButtonElement>();
   const links: { from: Node; to: Node; path: SVGPathElement }[] = [];
+  const routes = element("div");
+  routes.className = "read-paths";
+  function showReads(node?: Node) {
+    routes.replaceChildren();
+    if (view !== "Invariants" || !node) return;
+    const check = data?.checks.find((c) => siteKey(c) === siteKey(node));
+    if (!check?.reads.some((r) => r.via?.length)) return;
+    routes.append(element("h3", "How " + check.name + " reads its inputs"));
+    const names = check.reads.map((r) => r.name);
+    for (const read of check.reads) {
+      const row = element("div");
+      const chain = [read, ...(read.via ?? []).toReversed()];
+      for (const [index, step] of chain.entries()) {
+        const part = element("button", step.name.split("::").at(-1));
+        part.title = step.name + " · " + pane.fileAt(step.start).path;
+        part.ariaLabel = "Open " + step.name;
+        if (index === 0 && read.name.includes("::")) {
+          const label = compactName(read.name, names);
+          part.prepend(
+            element("strong", label.slice(0, label.lastIndexOf("::"))),
+          );
+        }
+        part.onclick = () => {
+          for (const b of routes.querySelectorAll("button"))
+            b.ariaPressed = String(b === part);
+          pane.reveal(step);
+          highlight(
+            [...cards.keys()].find(
+              (n) => n.name === read.name && n.instance === read.instance,
+            ),
+          );
+        };
+        if (index) row.append(element("span", "→"));
+        row.append(part);
+      }
+      routes.append(row);
+    }
+  }
   let selected: Node | undefined;
   let reverse = false;
   function connect() {
@@ -81,15 +124,19 @@ export function relations(
   function select(node: Node, fromSource = false) {
     selected = node;
     highlight(node);
-    if (pane.current !== pane.fileAt(node.start)) {
+    if (
+      pane.current !== pane.fileAt(node.start) ||
+      routes.querySelector('[aria-pressed="true"]')
+    ) {
       pane.open(pane.fileAt(node.start));
       renderSource();
     }
+    showReads(node);
     pane.line(node.start);
     pane.jump.hidden = true;
     const target = modules.find((m) => m.name === node.name);
     if (view === "Modules" && target && !node.warning)
-      chooseModule(bindingAt(modules, node.start)?.instanceName ?? target.name);
+      chooseModule(node.instanceName ?? target.name);
     if (
       view === "Modules" &&
       target &&
@@ -97,12 +144,10 @@ export function relations(
       node.start !== target.start
     ) {
       pane.jump.hidden = false;
-      const instance = bindingAt(modules, node.start);
       pane.jump.textContent = reverse ? "Importer ↗" : "Definition ↗";
       pane.jump.onclick = () => {
         select([...cards.keys()].find((c) => c.start === target.start)!);
-        if (!reverse && instance?.instanceName)
-          chooseModule(instance.instanceName);
+        if (!reverse && node.instanceName) chooseModule(node.instanceName);
       };
     }
     if (data?.variables.some((v) => v.start === node.start)) {
@@ -148,6 +193,7 @@ export function relations(
     pane.open(pane.fileAtIndex(pane.picker.selectedIndex));
     document.getElementById("spec-instance")!.hidden = true;
     selected = undefined;
+    showReads();
     highlight();
     renderSource();
   };
@@ -202,10 +248,12 @@ export function relations(
       for (const node of i ? right : left) {
         const card = element("button");
         const caption = element("span");
-        caption.append(
-          element("code", node.name),
-          element("small", node.detail),
-        );
+        const title = element("code");
+        for (const [i, part] of node.name.split("::").entries()) {
+          if (i) title.append("::", element("wbr"));
+          title.append(part);
+        }
+        caption.append(title, element("small", node.detail));
         const value = observation?.values?.get(siteKey(node));
         if (value !== undefined) {
           const state = element("em", value);
@@ -221,6 +269,8 @@ export function relations(
           pane.jump.hidden = true;
           document.getElementById("spec-instance")!.hidden = true;
           selected = undefined;
+          showReads();
+          renderSource();
           highlight();
           location.textContent = "";
           for (const span of code.querySelectorAll("span")) {
@@ -257,7 +307,7 @@ export function relations(
     sheet.append(...columns);
     const note = element("p", hint);
     note.className = "dep-note";
-    tree.replaceChildren(sheet, note);
+    tree.replaceChildren(sheet, routes, note);
     tree.scrollTop = 0;
     pane.jump.hidden = true;
     renderSource();
@@ -285,7 +335,11 @@ export function relations(
         inputs: [m],
         detail: l.resolved
           ? l.kind +
-            (l.alias ? " as " + l.alias : "") +
+            (l.alias
+              ? " as " + l.alias
+              : l.kind === "instance"
+                ? " · anonymous"
+                : "") +
             (l.parameters ? " · " + l.parameters : "") +
             (multi ? " · " + l.path : "")
           : "Unresolved" + (l.path ? " · " + l.path : ""),
@@ -339,7 +393,7 @@ export function relations(
       ...v,
       icon: Variable,
       detail:
-        bindingAt(modules, v.instance)?.parameters ||
+        parameters(modules, v.instance) ||
         (multi ? pane.fileAt(v.start).path : "State variable"),
     }));
     if (view === "Invariants") {

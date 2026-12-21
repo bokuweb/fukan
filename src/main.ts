@@ -867,7 +867,8 @@ el("cancel").onclick = () => {
 const form = dialog.querySelector("form")!;
 el("sample").onclick = () => demo();
 function demo(mode = "") {
-  if (mode === "?flow" || mode === "?instances") return projectDemo(mode);
+  if (["?flow", "?instances", "?nested"].includes(mode))
+    return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?source": () => el("source-toggle").click(),
     "?guide": (session) => {
@@ -1024,11 +1025,12 @@ draw();
 
 function projectDemo(mode: string) {
   const files = import.meta.glob<string>(
-    "../examples/{instances,fulfillment}/**/*.qnt",
+    "../examples/{instances,fulfillment,nested}/**/*.qnt",
     { query: "?raw", import: "default", eager: true },
   );
-  const queues = mode === "?instances";
-  const folder = queues ? "../examples/instances/" : "../examples/fulfillment/";
+  const queues = mode !== "?flow";
+  const folder =
+    "../examples/" + (queues ? mode.slice(1) : "fulfillment") + "/";
   const project = Object.entries(files)
     .filter(([path]) => path.startsWith(folder))
     .map(([path, source]) => ({ path: path.slice(folder.length), source }));
@@ -1046,7 +1048,7 @@ function projectDemo(mode: string) {
     },
   });
 }
-if (location.search === "?flow" || location.search === "?instances")
+if (["?flow", "?instances", "?nested"].includes(location.search))
   projectDemo(location.search);
 else if (location.search === "?project") {
   const files = import.meta.glob<string>("../examples/project/**/*.qnt", {

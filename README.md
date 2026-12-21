@@ -42,7 +42,7 @@ Append `?dependencies` to the local URL to open [warehouse.qnt](examples/warehou
 - **Modules** shows imports, instances and exports. Choose a target to locate the import, then **Definition** to open its declaration. The module picker sets the context for Actions, Variables and Invariants.
 - **References** lists the actions, values and invariants that use a state variable. Search by file, module, name or kind of use. Each row shows a representative read or an assignment.
 
-These are static references across alternatives. The diagram does not establish which branches can run or whether an invariant holds. Instances of the same module share the original variable declarations.
+These are static references across alternatives. The diagram does not establish which branches can run or whether an invariant holds. Instances can share a source declaration. Fukan uses the full instance path to distinguish their values and references.
 
 ![Inputs to the next revenue value and the corresponding Quint assignment](docs/dependencies.png)
 
@@ -80,13 +80,16 @@ Both modes use the in-memory edits at execution time. Choose **Flow** and select
 
 ### Compare two instances of one module
 
-Choose **Examples → Compare two queues** or append `?instances` to open [the two-file model](examples/instances). Both queues use the same `Counter` declaration. East has a limit of 1 and West has a limit of 2.
+Choose **Examples → Compare two queues** or append `?nested` to open [the three-file model](examples/nested). East and West each instantiate a lane. Every lane imports `Counter(cap = limit).*` without an alias. East has a limit of 1 and West has a limit of 2.
 
-1. Preview **east** again. Select **bothSafe** to see East rise from 1 to 2 while West stays at 0.
-2. Select **West::count** and open **References**. **Definition** shows the shared variable. **Binding** jumps to the import that sets West’s limit.
-3. Close Structure and choose **Take west** to commit the safe branch. The exported path keeps both qualified variables.
+1. The example starts after one **east**. Compare the next changes in **Flow**. A second **east** would raise the eastern count to 2 and fail the check. **west** would leave both counts at 1.
+2. Preview **east** and select **bothSafe**. Follow **count → safe → withinLimit** to see where each definition reads the previous one. These paths show static dependencies. The result badge shows the check evaluated on the previewed state.
+3. Select **West::Counter::count** and open **References**. **Definition** shows the shared variable. **Binding** opens West’s import in `main.qnt`. **Anonymous** opens the inner import in `lane.qnt`.
+4. Close Structure and choose **Take west**. The exported path keeps both full keys, including `Queues::West::Counter::count`.
 
-Run and Explore distinguish directly named instances. In Explore, set the invariant to `East::safe` or `West::safe` to check one queue in isolation.
+Run and Explore distinguish nested named and anonymous instances. Fukan uses the module name for an anonymous path segment. In Explore, choose a check visible from the entry module, such as `East::withinLimit`. The [two-file example](examples/instances) is still available at `?instances` with `East::safe` and `West::safe`.
+
+![Two possible changes and the state that would fail the check](docs/nested.png)
 
 ![Preview of bothSafe with separate limits and values for East and West](docs/instances.png)
 

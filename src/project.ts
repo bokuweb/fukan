@@ -132,30 +132,25 @@ export function resolveProject(inputs: Input[], entry?: string) {
   }
   check(parsed.errors);
   const { table } = parsed;
-  const views = sorted.flatMap((module) => {
-    const instances = byName.get(module.name)!.links.flatMap((link) => {
-      if (!link.instanceName) return [];
-      const template = modules.get(link.name)!;
-      return [
-        {
-          ...structure(source, range, template, table),
-          name: link.instanceName,
-          template: template.name,
-          instance: link.start,
-          data: dependencies(template, sorted, table, range, link.start),
-        },
-      ];
-    });
-    return [
-      ...instances,
-      {
-        ...structure(source, range, module, table),
-        template: module.name,
-        instance: undefined,
-        data: dependencies(module, sorted, table, range),
-      },
-    ];
-  });
+  function view(module: QuintModule, instance?: string) {
+    return {
+      ...structure(source, range, module, table),
+      name: instance ?? module.name,
+      template: module.name,
+      instance,
+      data: dependencies(module, sorted, table, range, instance),
+    };
+  }
+  const views: ReturnType<typeof view>[] = [];
+  function collect(module: QuintModule, instance?: string) {
+    for (const link of byName.get(module.name)!.links) {
+      if (link.kind !== "instance") continue;
+      const path = (instance ?? module.name) + "::" + (link.alias ?? link.name);
+      collect(modules.get(link.name)!, path);
+    }
+    views.push(view(module, instance));
+  }
+  for (const module of sorted) collect(module);
   const project = {
     source,
     files: files.map(({ path, start, end }) => ({ path, start, end })),

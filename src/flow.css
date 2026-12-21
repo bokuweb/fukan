@@ -300,12 +300,65 @@ aside nav:has(#flow-toggle:not([hidden])) {
   flex: none;
   max-width: 44%;
 }
-#flow .flow-values span:has(.instance-param) {
+.flow-choices button {
   flex-wrap: wrap;
 }
-#flow .instance-param {
+.flow-choices [data-valid="true"] small {
   color: var(--positive);
+}
+.flow-choices .branch-change {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 22px;
   font:
     11px ui-monospace,
     monospace;
+  min-width: 0;
+}
+.flow-choices .branch-change code {
+  margin: 0 3px 0 0;
+}
+.branch-change del,
+.branch-change em {
+  text-decoration: none;
+  color: var(--muted);
+  font-style: normal;
+}
+.branch-change :is(code, strong, del) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.flow-values button:has(.instance-param) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#flow .flow-values .instance-param {
+  flex-basis: 100%;
+  font:
+    11px ui-monospace,
+    monospace;
+  background: none;
+  padding: 0;
+  color: var(--muted);
+}
+.flow-values button.changed:has(.instance-param) {
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  box-shadow: inset 3px 0 var(--accent);
+}
+.map-fields .field-change code {
+  border-radius: 4px;
+  padding-inline: 4px;
+  color: var(--surface);
+  background: var(--accent);
+}
+[data-violation] .map-fields .field-change code {
+  background: light-dark(#bf3347, #ffa7a7);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-fields .field-change code {
+    animation: flow-in 0.35s ease-out;
+  }
 }
