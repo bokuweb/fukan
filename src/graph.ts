@@ -75,6 +75,43 @@ function stopMotion() {
   graph.querySelector(".beam")?.remove();
 }
 reducedMotion.addEventListener("change", stopMotion);
+new ResizeObserver(stopMotion).observe(canvas);
+
+export function arrival(
+  source: HTMLElement,
+  destination: HTMLElement,
+  duration: number,
+) {
+  const timing = {
+    delay: duration * 0.64,
+    duration: duration * 0.36,
+    easing: "ease-out",
+  };
+  const ring = destination.animate(
+    {
+      outline: ["2px solid var(--accent)", "2px solid transparent"],
+      outlineOffset: ["1px", "12px"],
+    },
+    timing,
+  );
+  const chip = destination.querySelector(".card-value");
+  if (
+    !chip ||
+    chip.textContent === source.querySelector(".card-value")?.textContent
+  )
+    return [ring];
+  return [
+    ring,
+    chip.animate(
+      [
+        { translate: "0 3px" },
+        { boxShadow: "0 0 0 3px var(--active-line)", scale: "1.12" },
+        {},
+      ],
+      timing,
+    ),
+  ];
+}
 
 function traverse(index: number, { reverse, duration }: Move) {
   const edge = buttons[reverse ? index : index - 1].nextElementSibling;
@@ -87,9 +124,11 @@ function traverse(index: number, { reverse, duration }: Move) {
   const travel = horizontal
     ? [{ left: "0%" }, { left: "100%" }]
     : [{ top: "0%" }, { top: "100%" }];
-  const flight = duration * 0.8;
+  const backwards = reverse !== leftward;
+  beam.style.transform = `translate(-50%, -50%) rotate(${(horizontal ? 0 : 90) + (backwards ? 180 : 0)}deg)`;
+  const flight = duration * 0.78;
   const pulse = beam.animate(travel, {
-    direction: reverse !== leftward ? "reverse" : "normal",
+    direction: backwards ? "reverse" : "normal",
     duration: flight,
     easing: "ease-in-out",
   });
@@ -99,9 +138,10 @@ function traverse(index: number, { reverse, duration }: Move) {
     edge
       .querySelector("em")!
       .animate([{}, { color: "var(--accent)", scale: "1.1" }, {}], flight),
-    buttons[index].animate(
-      [{ scale: "1" }, { scale: "1.045" }, { scale: "1" }],
-      { delay: duration * 0.7, duration: duration * 0.3, easing: "ease-out" },
+    ...arrival(
+      buttons[reverse ? index + 1 : index - 1],
+      buttons[index],
+      duration,
     ),
   ];
 }

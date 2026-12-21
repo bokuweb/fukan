@@ -1,5 +1,7 @@
 import { showValue } from "./watch";
+import { arrival } from "./graph";
 import "./map.css";
+import "./flight.css";
 import "./minimap.css";
 import { Graph, layout, type Point } from "@dagrejs/dagre";
 import {
@@ -289,32 +291,72 @@ export function drawMap(
     dot.style.offsetPath = 'path("' + path.getAttribute("d") + '")';
     dot.style.offsetRotate = reverse ? "reverse" : "auto";
     scene.append(dot);
-    const flight = dot.animate(
-      {
-        offsetDistance: reverse ? ["100%", "0%"] : ["0%", "100%"],
-        opacity: [0, 1, 1, 1, 1, 0],
-      },
-      { duration: duration * 0.8, easing: "ease-in-out" },
-    );
-    const label = tag.animate(
-      {
-        boxShadow: ["none", "0 0 0 4px #977dff55", "none"],
-        borderColor: ["var(--accent)", "var(--accent)"],
-      },
-      { duration: duration * 0.8 },
-    );
-    const ring = destination.animate(
-      {
-        outline: ["2px solid var(--accent)", "2px solid transparent"],
-        outlineOffset: ["1px", "12px"],
-      },
-      { delay: duration * 0.64, duration: duration * 0.36, easing: "ease-out" },
-    );
+    const timing = { duration: duration * 0.78, easing: "ease-in-out" };
+    const trail = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    trail.setAttribute("class", "flight-trail");
+    svg.append(trail);
+    const streaks = [38, 24, 12].map((length, index) => {
+      const stroke = path.cloneNode() as SVGPathElement;
+      stroke.setAttribute("pathLength", "100");
+      stroke.setAttribute("stroke-width", String(3 + index));
+      stroke.setAttribute("opacity", "0");
+      stroke.setAttribute("stroke-dasharray", length + " 200");
+      trail.append(stroke);
+      const start = reverse ? 0 : length;
+      return stroke.animate(
+        {
+          strokeDashoffset: [start, start - 100],
+          opacity: [0, 0.3 + 0.3 * index, 0.3 + 0.3 * index, 0],
+        },
+        { ...timing, direction: reverse ? "reverse" : "normal" },
+      );
+    });
+    const fan = links.flatMap(({ path, tag }, i) => {
+      if (tag.disabled || i === edge) return [];
+      const arrival = {
+        delay: duration * 0.62,
+        duration: duration * 0.38,
+        easing: "ease-out",
+      };
+      return [
+        path.animate({ strokeDashoffset: [22, 0] }, arrival),
+        tag.animate(
+          [{}, { scale: 1.08, borderColor: "var(--accent)" }, {}],
+          arrival,
+        ),
+      ];
+    });
+    const source = buttons[space.edges[edge][reverse ? "to" : "from"]];
+    const [ring, ...chips] = arrival(source, destination, duration);
+    const animations = [
+      ring,
+      ...chips,
+      ...streaks,
+      ...fan,
+      dot.animate(
+        {
+          offsetDistance: reverse ? ["100%", "0%"] : ["0%", "100%"],
+          opacity: [0, 1, 1, 1, 1, 0],
+        },
+        timing,
+      ),
+      tag.animate(
+        [
+          {},
+          {
+            boxShadow: "0 0 0 4px var(--tint)",
+            borderColor: "var(--accent)",
+            translate: "-50% calc(-50% - 10px)",
+          },
+          {},
+        ],
+        timing,
+      ),
+    ];
     function clear() {
       ring.onfinish = null;
-      flight.cancel();
-      label.cancel();
-      ring.cancel();
+      for (const animation of animations) animation.cancel();
+      trail.remove();
       dot.remove();
       reducedMotion.removeEventListener("change", clear);
       cancelMove = undefined;
