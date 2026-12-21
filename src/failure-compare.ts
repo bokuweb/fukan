@@ -28,6 +28,7 @@ export function compareFailures(
   data: Provenance | undefined,
   open: (route: Route) => void,
   graph: (route: Route, keys: string[]) => void,
+  overlay: (paths: { route: Route; inputs: string[] }[]) => void,
 ) {
   const panel = el("div", "", "case-panel");
   const chosen = [0, 1];
@@ -45,6 +46,24 @@ export function compareFailures(
           (cases.length > 2 ? " · Compare up to three." : ""),
       ),
     );
+    if (
+      data?.assignments &&
+      current.every(
+        ({ id }, i) =>
+          data.byCheck?.[id]?.status === "failed" && results[i].values.size,
+      )
+    ) {
+      const combine = el("button", "Overlay graphs");
+      combine.id = "overlay-graphs";
+      combine.onclick = () =>
+        overlay(
+          current.map(({ route }, i) => ({
+            route,
+            inputs: [...results[i].values.keys()],
+          })),
+        );
+      controls.append(combine);
+    }
     if (cases.length > 2) {
       const toggle = el(
         "button",

@@ -3,6 +3,18 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?avoid",
+    title: "Find a passing path",
+    description: "Add a second review to publish without a violation.",
+    diagram: `<path d="M26 36H56Q70 36 70 23T84 10H150M56 36Q70 36 70 49T84 62H150"/><g class="blue"><circle cx="26" cy="36" r="10"/><circle cx="102" cy="62" r="8"/></g><g class="red"><circle cx="150" cy="10" r="9"/><path d="M147 7L153 13M153 7L147 13"/></g><g class="green"><circle cx="150" cy="62" r="9"/><path d="M146 62L149 65L155 59"/></g>`,
+  },
+  {
+    mode: "?overlay",
+    title: "Overlay failure graphs",
+    description: "Trace two totals back to the same fee and different carts.",
+    diagram: `<path d="M24 12L96 36L24 60M24 36H150"/><g class="blue"><rect x="12" y="4" width="24" height="16" rx="5"/><rect x="12" y="52" width="24" height="16" rx="5"/><circle cx="96" cy="36" r="13"/></g><circle cx="24" cy="36" r="7"/><g class="red"><circle cx="150" cy="36" r="10"/></g>`,
+  },
+  {
     mode: "?failures",
     title: "Compare failures",
     description: "Find the shared fee behind two different overcharges.",

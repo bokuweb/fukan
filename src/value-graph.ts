@@ -2,20 +2,11 @@ import { Graph, layout, type Point } from "@dagrejs/dagre";
 import { ArrowUpRight, Maximize, RotateCcw, createElement } from "lucide";
 import { valueOrigin } from "./origins";
 import type { Guard, Provenance } from "./provenance";
-import type { Route } from "./routes";
+import { path, type Route } from "./routes";
 import type { Space } from "./space";
 import { fields, show } from "./trace";
+import { align, type Group, type Value, type Kind, type Link } from "./overlay";
 import "./value-graph.css";
-
-type Kind = "value" | "decision" | "guard";
-type Value = {
-  step: number;
-  name: string;
-  value: string;
-  explanation: string[];
-  origin?: ReturnType<typeof valueOrigin>;
-};
-type Link = { from: Value; to: Value; kind: Kind };
 
 function dependencies(
   space: Space,
@@ -35,6 +26,7 @@ function dependencies(
   const links: Link[] = [];
   const states = new Map<number, ReturnType<typeof fields>>();
   let partial = false;
+  let unknown = !inputs.length;
   function add(to: Value, key: string, kind: Kind) {
     if (nodes.length >= 40 || links.length >= 80) {
       partial = true;
@@ -65,6 +57,7 @@ function dependencies(
   }
   function condition(node: Value, test: Guard, kind: Kind) {
     if (test.status === "unevaluated") return;
+    if (test.status === "unknown") unknown = true;
     test.fields?.forEach((key) => add(node, key, kind));
     test.children?.forEach((child) => condition(node, child, kind));
   }
@@ -114,7 +107,7 @@ function dependencies(
       if (!test.unguarded) explain(node, test, "guard");
     }
   }
-  return { nodes, links, partial, failure };
+  return { nodes, links, partial, failure, unknown };
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -137,15 +130,42 @@ export function valueGraph(
   inputs: string[],
   seek: (step: number) => void,
 ): HTMLElement {
-  const { nodes, links, partial, failure } = dependencies(
-    space,
-    route,
-    ids,
-    at,
-    data,
-    inputs,
+  const slice = dependencies(space, route, ids, at, data, inputs);
+  return renderGraph(space, align([{ ...slice, route }]), false, (_, step) =>
+    seek(step),
   );
+}
+
+export function overlayGraph(
+  space: Space,
+  paths: { route: Route; inputs: string[] }[],
+  data: Provenance,
+  seek: (route: Route, step: number) => void,
+): HTMLElement {
+  const slices = paths.map(({ route, inputs }) => ({
+    ...dependencies(
+      space,
+      route,
+      path(space, route),
+      route.edges.length,
+      data,
+      inputs,
+    ),
+    route,
+  }));
+  return renderGraph(space, align(slices), true, seek);
+}
+
+const labels = { shared: "Shared", changed: "Changed", exclusive: "Path only" };
+
+function renderGraph(
+  space: Space,
+  { nodes, links, partial, failure, unknown }: ReturnType<typeof align>,
+  overlay: boolean,
+  seek: (route: Route, step: number) => void,
+) {
   const root = el("div", "value-graph");
+  if (overlay) root.classList.add("vg-overlay");
   const bar = el("div", "vg-bar");
   const replay = el("button", "vg-replay", "Replay");
   replay.prepend(createElement(RotateCcw, { width: 14, height: 14 }));
@@ -159,6 +179,31 @@ export function valueGraph(
   fit.title = "Fit graph";
   fit.ariaPressed = "false";
   fit.append(createElement(Maximize, { width: 14, height: 14 }));
+  if (overlay) {
+    const differences = el("button", "vg-differences", "Differences");
+    differences.ariaPressed = "false";
+    differences.title = "Dim shared values and links";
+    differences.onclick = () => {
+      differences.ariaPressed = String(root.classList.toggle("vg-dim"));
+    };
+    bar.append(differences);
+    const summary = el("div", "vg-summary");
+    for (const status of ["shared", "changed", "exclusive"] as const) {
+      const count = nodes.filter((n) => n.status === status).length;
+      const key = el("span", "", count + " " + labels[status]);
+      key.dataset.status = status;
+      summary.append(key);
+    }
+    root.append(summary);
+    if (unknown)
+      root.append(
+        el(
+          "small",
+          "vg-warning",
+          "Partial graph · Some writes or inputs are unknown. Unresolved writes stay separate.",
+        ),
+      );
+  }
   bar.append(fit, replay);
   const viewport = el("div", "vg-viewport");
   const canvas = el("div", "vg-canvas");
@@ -181,12 +226,19 @@ export function valueGraph(
     marginx: 14,
     marginy: 14,
   });
-  const id = (node: Value) => String(nodes.indexOf(node));
-  const width = 136,
-    height = 60;
+  const id = (node: Group) => String(nodes.indexOf(node));
+  const width = overlay ? 154 : 136,
+    height = overlay ? 72 : 60;
   nodes.forEach((node) => graph.setNode(id(node), { width, height }));
-  links.forEach(({ from, to, kind }) =>
-    graph.setEdge(id(from), id(to), {}, kind),
+  links.forEach(({ from, to, kind, status }) =>
+    graph.setEdge(
+      id(from),
+      id(to),
+      overlay && status === "exclusive"
+        ? { width: 32, height: 16, labelpos: "c" }
+        : {},
+      kind,
+    ),
   );
   layout(graph);
   canvas.style.width = graph.graph().width + "px";
@@ -212,14 +264,14 @@ export function valueGraph(
   const levels = [...new Set(nodes.map((n) => graph.node(id(n)).y))].sort(
     (a, b) => a - b,
   );
-  function delay(node: Value) {
+  function delay(node: Group) {
     return (
       levels.indexOf(graph.node(id(node)).y) *
       Math.min(470, 3500 / levels.length)
     );
   }
-  const paths = links.map(({ from, to, kind }) => {
-    const { points } = graph.edge(id(from), id(to), kind);
+  const paths = links.map(({ from, to, kind, status, tags }) => {
+    const { points, x, y } = graph.edge(id(from), id(to), kind);
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.classList.add("vg-edge");
     path.dataset.kind = kind;
@@ -229,74 +281,129 @@ export function valueGraph(
     );
     path.setAttribute("pathLength", "1");
     path.style.animationDelay = delay(from) + "ms";
-    path.style.animationDuration = delay(to) - delay(from) + "ms";
+    path.style.animationDuration = Math.abs(delay(to) - delay(from)) + "ms";
     svg.append(path);
+    if (overlay) {
+      path.dataset.status = status;
+      path.dataset.paths = tags.join("");
+      if (status === "exclusive") {
+        const badge = el("span", "vg-badge", tags.join("·"));
+        badge.ariaHidden = "true";
+        badge.style.left = x + "px";
+        badge.style.top = y + "px";
+        canvas.append(badge);
+      }
+    }
     return path;
   });
-  const buttons = nodes.map((node) => {
+  const buttons = nodes.map((group) => {
+    const node = group.members[0].node;
     const button = el("button", "vg-node");
-    const { x, y } = graph.node(id(node));
+    const { x, y } = graph.node(id(group));
     Object.assign(button.style, {
       left: x - width / 2 + "px",
       top: y - height / 2 + "px",
       width: width + "px",
       height: height + "px",
-      animationDelay: delay(node) + "ms",
+      animationDelay: delay(group) + "ms",
     });
-    button.append(
-      el("small", "", "Step " + node.step),
-      el("code", "", node.name),
-      el("strong", "", node.value),
-    );
-    button.title = node.name + " = " + node.value;
-    if (node === failure) button.classList.add("vg-failure");
-    button.onclick = () => select(node);
+    if (overlay) {
+      const { members, status } = group;
+      const tags = members.map((m) => m.tag).join("·");
+      button.dataset.status = status;
+      const heading = el("small", "", tags + " · " + labels[status]);
+      const values = new Set(members.map((m) => m.node.value));
+      const line = members
+        .map(({ tag, node }) => tag + " " + node.value)
+        .join("  ");
+      button.append(
+        heading,
+        el("code", "", node.name),
+        el("strong", "", values.size === 1 ? node.value : line),
+      );
+      button.title = node.name + " · " + line;
+    } else {
+      button.append(
+        el("small", "", "Step " + node.step),
+        el("code", "", node.name),
+        el("strong", "", node.value),
+      );
+      button.title = node.name + " = " + node.value;
+    }
+    if (group === failure) button.classList.add("vg-failure");
+    button.onclick = () => select(group);
     canvas.append(button);
     return button;
   });
-  function select(node: Value) {
-    const related = new Set([node]);
-    for (const direction of ["from", "to"] as const) {
-      const seen = new Set([node]);
-      for (const current of seen)
-        for (const link of links)
-          if (link[direction] === current) {
-            const next = direction === "from" ? link.to : link.from;
-            seen.add(next);
-            related.add(next);
-          }
+  function select(group: Group) {
+    const related = new Set([group]);
+    const active = new Set<(typeof links)[number]>();
+    for (const { tag } of group.members) {
+      for (const direction of ["from", "to"] as const) {
+        const seen = new Set([group]);
+        for (const current of seen)
+          for (const link of links)
+            if (link[direction] === current && link.tags.includes(tag)) {
+              active.add(link);
+              const next = direction === "from" ? link.to : link.from;
+              seen.add(next);
+              related.add(next);
+            }
+      }
     }
     buttons.forEach((button, i) => {
-      button.ariaPressed = String(nodes[i] === node);
+      button.ariaPressed = String(nodes[i] === group);
       button.classList.toggle("vg-muted", !related.has(nodes[i]));
     });
     paths.forEach((path, i) =>
-      path.classList.toggle(
-        "vg-muted",
-        !related.has(links[i].from) || !related.has(links[i].to),
-      ),
+      path.classList.toggle("vg-muted", !active.has(links[i])),
     );
-    const jump = el(
-      "button",
-      "vg-jump",
-      node.step
-        ? "Step " +
-            node.step +
-            " · " +
-            space.edges[route.edges[node.step - 1]].label
-        : "Initial state",
-    );
-    jump.append(createElement(ArrowUpRight, { width: 14, height: 14 }));
-    jump.onclick = () => seek(node.step);
-    const copy = el("div", "vg-copy");
-    copy.append(el("code", "", node.name + " = " + node.value));
-    node.explanation.forEach((line) => copy.append(el("span", "", line)));
-    detail.replaceChildren(copy, jump);
+    detail.replaceChildren();
+    for (const { node, route, tag } of group.members) {
+      const jump = el(
+        "button",
+        "vg-jump",
+        node.step
+          ? "Step " +
+              node.step +
+              " · " +
+              space.edges[route.edges[node.step - 1]].label
+          : "Initial state",
+      );
+      jump.append(createElement(ArrowUpRight, { width: 14, height: 14 }));
+      if (overlay) {
+        jump.dataset.path = tag;
+        jump.prepend(tag + " · ");
+      }
+      jump.onclick = () => seek(route, node.step);
+      const copy = el("div", "vg-copy");
+      copy.append(el("code", "", node.name + " = " + node.value));
+      node.explanation.forEach((line) => copy.append(el("span", "", line)));
+      if (overlay) {
+        const row = el("div", "vg-row");
+        const incoming = links.filter(
+          (e) => e.to === group && e.tags.includes(tag),
+        );
+        if (incoming.length)
+          copy.append(
+            el(
+              "span",
+              "",
+              incoming
+                .map((e) => e.kind + " · " + e.from.members[0].node.name)
+                .join(", "),
+            ),
+          );
+        row.append(jump, copy);
+        detail.append(row);
+      } else detail.append(copy, jump);
+    }
   }
   select(failure);
   function center() {
     const scale = Number(canvas.style.zoom) || 1;
-    viewport.scrollLeft = graph.node("0").x * scale - viewport.clientWidth / 2;
+    viewport.scrollLeft =
+      graph.node(id(failure)).x * scale - viewport.clientWidth / 2;
     viewport.scrollTop = viewport.scrollHeight;
   }
   function scaleGraph() {
@@ -335,6 +442,14 @@ export function valueGraph(
   }
   requestAnimationFrame(() => {
     if (!root.isConnected) return;
+    if (
+      overlay &&
+      viewport.scrollWidth > viewport.clientWidth &&
+      viewport.clientWidth / graph.graph().width! > 0.75 &&
+      (window.innerHeight * 0.53) / graph.graph().height! > 0.75
+    ) {
+      fit.ariaPressed = "true";
+    }
     resize();
     const observer = new ResizeObserver(() => {
       if (!root.isConnected) observer.disconnect();

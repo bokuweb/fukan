@@ -1,3 +1,5 @@
+import { findAvoidance } from "./avoidance";
+import type { Route } from "./routes";
 import { flattenModules } from "@informalsystems/quint/dist/src/flattening/fullFlattener";
 import { parsePhase4toposort } from "@informalsystems/quint/dist/src/parsing/quintParserFrontend";
 import { analyzeModules } from "@informalsystems/quint/dist/src/quintAnalyzer";
@@ -25,6 +27,7 @@ type Request =
       explore?: boolean;
       expansions?: number[][];
       strategy?: Strategy;
+      avoid?: Route;
       invariant?: string;
     };
 
@@ -211,9 +214,26 @@ function run(request: Request) {
         const result = search(space, action.strategy, expandFrontier);
         return { ...snapshot(), search: result };
       }
+      if ("avoid" in action) {
+        const batches: number[][] = [];
+        const { provenance: sourceData } = snapshot();
+        for (let i = 0; i < 32; i++) {
+          const { frontier, matches } = findAvoidance(
+            space,
+            action.avoid,
+            sourceData,
+          );
+          if (!frontier.length || matches.length) break;
+          const batch = [frontier[0]];
+          expandFrontier(batch);
+          batches.push(batch);
+        }
+        return { ...snapshot(), batches };
+      }
       expandFrontier(action.expand);
       return snapshot();
     };
+    if (request.avoid) return resume({ avoid: request.avoid });
     return request.strategy
       ? resume({ strategy: request.strategy })
       : snapshot();

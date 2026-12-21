@@ -238,3 +238,22 @@
     }
   }
 }
+#counterexample {
+  .case-controls {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .case-controls small {
+    margin-right: auto;
+  }
+  #overlay-graphs,
+  #find-avoidance {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--paper);
+  }
+  #overlay-graphs:hover,
+  #find-avoidance:hover {
+    filter: brightness(1.09);
+  }
+}
