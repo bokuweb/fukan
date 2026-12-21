@@ -31,6 +31,7 @@ export function drawGraph(
   failedStep?: number,
   labels?: string[],
 ) {
+  stopMotion();
   current = -1;
   graph.replaceChildren();
   buttons = states.map((state, i) => {
@@ -65,12 +66,51 @@ export function drawGraph(
   });
 }
 
-export function focusStep(index: number) {
+type Move = { reverse: boolean; duration: number };
+let motion: Animation[] = [];
+
+function stopMotion() {
+  for (const animation of motion) animation.cancel();
+  motion = [];
+  graph.querySelector(".beam")?.remove();
+}
+reducedMotion.addEventListener("change", stopMotion);
+
+function traverse(index: number, { reverse, duration }: Move) {
+  const edge = buttons[reverse ? index : index - 1].nextElementSibling;
+  if (!edge) return;
+  const beam = document.createElement("i");
+  beam.className = "beam";
+  edge.append(beam);
+  const horizontal = edge.clientWidth > edge.clientHeight;
+  const leftward = horizontal && edge.parentElement!.classList.contains("left");
+  const travel = horizontal
+    ? [{ left: "0%" }, { left: "100%" }]
+    : [{ top: "0%" }, { top: "100%" }];
+  const flight = duration * 0.8;
+  const pulse = beam.animate(travel, {
+    direction: reverse !== leftward ? "reverse" : "normal",
+    duration: flight,
+    easing: "ease-in-out",
+  });
+  pulse.onfinish = () => beam.remove();
+  motion = [
+    pulse,
+    edge
+      .querySelector("em")!
+      .animate([{}, { color: "var(--accent)", scale: "1.1" }, {}], flight),
+    buttons[index].animate(
+      [{ scale: "1" }, { scale: "1.045" }, { scale: "1" }],
+      { delay: duration * 0.7, duration: duration * 0.3, easing: "ease-out" },
+    ),
+  ];
+}
+
+export function focusStep(index: number, move?: Move) {
   const active = buttons[index];
-  const animate = current >= 0 && !reducedMotion.matches;
-  graph.querySelector(".beam")?.classList.remove("beam");
-  if (animate && index === current + 1)
-    buttons[index - 1].nextElementSibling!.classList.add("beam");
+  stopMotion();
+  const animate = move && !reducedMotion.matches;
+  if (animate) traverse(index, move);
 
   for (
     let i = Math.max(0, Math.min(current, index));

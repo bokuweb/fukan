@@ -33,14 +33,40 @@
   stroke: var(--accent);
   stroke-width: 2.5;
 }
-.map-scene > svg > path.taken {
-  stroke-dasharray: 10 4;
-  animation: map-flow 0.9s linear infinite;
+.map-scene > svg > path.possible:not(.highlight) {
+  stroke-dasharray: 6 5;
 }
-@keyframes map-flow {
-  to {
-    stroke-dashoffset: -28;
-  }
+.map-scene:has(path.highlight) > svg > path:not(.highlight) {
+  opacity: 0.32;
+}
+#map .map-scene:has(path.highlight) > button[data-edge]:not(.highlight) {
+  opacity: 0.55;
+}
+.map-pulse {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 0 4px #9174ff59,
+    0 0 16px #8265ff;
+  opacity: 0;
+}
+.map-pulse::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  translate: 0 -50%;
+  width: 24px;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, var(--accent));
 }
 .map-scene > button {
   position: absolute;
@@ -123,7 +149,7 @@
 .map-scene .current :is(svg, small) {
   color: white;
 }
-#map .map-scene.compact button {
+#map .map-scene.compact button[data-node] {
   width: 116px;
   height: 65px;
   padding: 9px 10px;
@@ -134,7 +160,7 @@
   font-size: 17px;
 }
 .map-scene.compact > button[data-edge] {
-  padding: 3px 7px;
+  padding: 5px 8px;
   max-width: 98px;
 }
 .map-tools {
@@ -156,10 +182,6 @@
   border-radius: 6px;
 }
 @media (prefers-reduced-motion: reduce) {
-  #map .map-scene > svg > path {
-    animation: none;
-    stroke-dasharray: none;
-  }
   #map button {
     transition: none;
   }
@@ -175,8 +197,8 @@
   min-height: 30px;
 }
 
-#map .map-scene button[data-edge].highlight {
-  background: var(--accent);
+:root #map .map-scene button[data-edge].highlight {
+  background: #6746dc;
   color: white;
   border-color: var(--accent);
 }
@@ -184,7 +206,7 @@
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
-.map-scene > svg > path.highlight {
+#map .map-scene > svg > path.highlight {
   stroke-width: 4;
   stroke: var(--accent);
 }
