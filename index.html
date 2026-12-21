@@ -139,6 +139,7 @@
       <div id="tools">
         <div id="views" role="group" aria-label="Views">
           <button id="space-view">Map</button>
+          <button id="guide-view" hidden>Guide</button>
           <button id="trace-view" aria-pressed="true">Path</button>
           <button id="values-view">Values</button>
           <button id="compare-view" hidden>Compare</button>
@@ -151,6 +152,10 @@
         <nav class="workspace">
           <b id="view-name"></b><span id="count"></span>
           <button id="sample">Explore demo</button>
+          <div id="guide-tools" hidden>
+            <span id="guide-status" role="status"></span>
+            <button id="advance"></button>
+          </div>
           <div id="spacebar" hidden>
             <div><span id="coverage"></span><span id="summary"></span></div>
             <button
@@ -172,6 +177,7 @@
         </nav>
         <div id="comparison" hidden></div>
         <div id="lanes" hidden></div>
+        <div id="guide" hidden></div>
         <div id="map" hidden></div>
         <div id="canvas"><div id="graph"></div></div>
         <footer>
@@ -243,6 +249,10 @@
               <code id="state-id"></code><strong id="current-state"></strong>
             </div>
             <button id="check-result" hidden></button>
+            <div id="itinerary" hidden>
+              <b>Route history</b>
+              <div id="visits"></div>
+            </div>
             <div class="branch-header">
               Next transitions <span id="choice-count"></span>
               <button

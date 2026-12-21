@@ -897,3 +897,35 @@ dialog::backdrop {
     gap: 1px;
   }
 }
+#guide-tools {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 12px;
+  color: var(--muted);
+}
+#advance {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 0 10px;
+  gap: 6px;
+  color: var(--paper);
+  background: var(--ink);
+  border-color: transparent;
+}
+#advance:hover {
+  background: var(--accent);
+}
+@media (max-width: 520px) {
+  nav:has(#guide-tools:not([hidden])) #view-name {
+    display: none;
+  }
+  #guide-tools {
+    justify-content: space-between;
+  }
+  #tools #views button {
+    padding-inline: 6px;
+  }
+}

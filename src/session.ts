@@ -10,7 +10,7 @@ export type Session = {
   pinned?: Route;
   visited: number[];
   taken: number[];
-  view: "space" | "trace" | "values" | "compare";
+  view: "guide" | "space" | "trace" | "values" | "compare";
   watched?: string;
 };
 
@@ -135,6 +135,7 @@ export function parseSession(data: unknown): Session {
     typeof name === "string" &&
       (watched === undefined || typeof watched === "string") &&
       (view === "space" ||
+        view === "guide" ||
         view === "trace" ||
         view === "values" ||
         (view === "compare" && pinned !== undefined)),
