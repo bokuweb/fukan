@@ -19,7 +19,21 @@ Choose **Attach Tenkei report** and select [examples/order.tenkei.json](examples
 
 Open **Examples** to choose a scenario. Append `?workspace` to the local URL to start at **Paid** after a decline and retry. The cards show where `observation.paid` changed and what a refund would do to it.
 
-![Six interactive examples](docs/gallery.png)
+![Seven interactive examples](docs/gallery.png)
+
+## Run to a decision
+
+Choose **Examples** → **Guide a delivery** or append `?guide` to the local URL. The [dispatch model](examples/dispatch.qnt) advances through confirmation and packing. With reduced motion enabled, select **Run** to start.
+
+![Guide compares shipping fees and arrival times at the packing step](docs/guide.png)
+
+At **Packed**, hover or focus an option to preview the fee. Choose **express** with **1** or **standard** with **2**. The bars compare each nonnegative numeric field with the largest value for that field across the options. A full bar means the largest value, even when a smaller value is preferable.
+
+Select **Run** to follow the only available transitions to **At door**. Choose **retry** and watch the fee increase by 3. Select **Packed** in the route history to try the other shipping option. The inspector shows up to five visits around the selected step. The path below the diagram keeps every visit.
+
+- **Guide** works with any explored model. Choose a card or use keys **1** through **9**. **Outcomes** compares all changed fields.
+- **Run** extends the path one step at a time. It stops at a fork, terminal state, incomplete expansion, known invariant violation or the first repeated state in that run. **Pause** keeps the completed steps.
+- **Play** replays the recorded path. In Guide it pauses on arrival at a fork. **Back to fork** returns from a terminal state to the last decision.
 
 ## Explore branches
 
@@ -56,6 +70,8 @@ Open the **tried** meter on **Map** to see the remaining transitions or choose *
 ## Resume an exploration
 
 Choose **Save session** to download a `.fukan.json` file. Use **Open file** or drop the file onto Fukan to resume. Try the [saved checkout](examples/checkout.fukan.json) and switch to **Compare** to see the pinned shipment alongside the refund.
+
+Sessions saved in Guide reopen there with playback stopped. Older viewers that predate Guide can read the session if you switch to Map before saving.
 
 The file contains the discovered graph and its variable values, the current and pinned paths, selected step, view, watched variable and exploration progress. Saved invariant results are labeled **Saved**. Opening the file does not run Quint. The source editor, undo history and Tenkei report are excluded. Use **Save ITF** to export only the active path for replay.
 

@@ -3,6 +3,8 @@ import { watch, showValue } from "./watch";
 import "./motion.css";
 import "./session.css";
 import { parseSession, type Session } from "./session";
+import dispatch from "../examples/dispatch.qnt?raw";
+import type { RunPlan } from "./guide-run";
 import checkout from "../examples/checkout.qnt?raw";
 import type { Space } from "./space";
 import { mount } from "./explorer";
@@ -47,6 +49,8 @@ import {
   Columns2,
   Network,
   GitBranch,
+  Split,
+  FastForward,
   Route,
   ChartNoAxesCombined,
 } from "lucide";
@@ -101,6 +105,7 @@ for (const [id, icon] of Object.entries({
   outcomes: Columns2,
   sample: GitBranch,
   "space-view": Network,
+  "guide-view": Split,
   "trace-view": Route,
   "values-view": ChartNoAxesCombined,
 }))
@@ -140,7 +145,7 @@ function notifySession(text: string) {
   }, 2400);
 }
 let explorer: ReturnType<typeof mount> | undefined;
-const modes = ["space", "trace", "values", "compare"] as const;
+const modes = ["space", "guide", "trace", "values", "compare"] as const;
 type View = (typeof modes)[number];
 let view: View = "trace";
 let focusLanes: ((index: number) => void) | undefined;
@@ -148,11 +153,14 @@ function switchView(next: View) {
   view = next;
   el("view-name").textContent = {
     space: "State map",
+    guide: "Guide",
     trace: "Execution path",
     values: "Variable history",
     compare: "Compare paths",
   }[view];
   el("map").hidden = el("spacebar").hidden = view !== "space";
+  el("itinerary").hidden = view !== "guide";
+  el("guide").hidden = el("guide-tools").hidden = view !== "guide";
   el("canvas").hidden = view !== "trace";
   el("lanes").hidden = view !== "values";
   el("comparison").hidden = view !== "compare";
@@ -208,6 +216,7 @@ el("detail").onclick = (event) => {
 function draw() {
   for (const id of [
     "space-view",
+    "guide-view",
     "journey",
     "branch",
     "compare-view",
@@ -299,6 +308,10 @@ function select(i: number, playing = false) {
     : Math.abs(index - previous) === 1
       ? { reverse: index < previous, duration }
       : undefined;
+  if (view === "guide") {
+    if (playing && explorer?.atFork()) stop();
+    guideControls();
+  }
   if (!explorer) {
     el("trace-state").textContent = title(state, index);
     el("command").textContent = action(state, index);
@@ -360,9 +373,75 @@ function inspect(preview?: State, target?: number, departure?: State) {
     rows.join("") ||
     `<p>${changesOnly ? "No changes in this step." : "No variables."}</p>`;
 }
+const advance = el("advance") as HTMLButtonElement;
+let guided: RunPlan | undefined;
+function guideControls() {
+  if (!explorer || view !== "guide") return;
+  const plan = guided ?? explorer.plan();
+  const count = plan.edges.length;
+  const status = el("guide-status");
+  const reasons = {
+    fork: "Choose a branch",
+    terminal: "End of path",
+    violation: "Invariant violated",
+    limit: "Exploration limit",
+    cycle: "Cycle detected",
+  };
+  status.textContent = count
+    ? count +
+      (count === 1 ? " step" : " steps") +
+      " to " +
+      {
+        fork: "next fork",
+        terminal: "end",
+        violation: "violation",
+        limit: "limit",
+        cycle: "repeat",
+      }[plan.reason]
+    : reasons[plan.reason];
+  advance.hidden = false;
+  if (guided) {
+    advance.replaceChildren(glyph(Pause), "Pause");
+    advance.onclick = stop;
+  } else if (count) {
+    advance.replaceChildren(glyph(FastForward), "Run");
+    advance.onclick = () => runGuide(plan);
+  } else if (explorer.atFork()) {
+    advance.replaceChildren(glyph(Columns2), "Outcomes");
+    advance.onclick = () => outcomes.click();
+  } else {
+    advance.hidden = !explorer.hasPreviousFork();
+    advance.replaceChildren(glyph(StepBack), "Back to fork");
+    advance.onclick = () => explorer?.seekBranch(-1);
+  }
+}
+function runGuide(plan: RunPlan) {
+  stop();
+  if (!plan.edges.length) return;
+  guided = plan;
+  play.disabled = true;
+  guideControls();
+  timer = window.setTimeout(
+    () => {
+      const [edge, ...edges] = plan.edges;
+      guided = undefined;
+      explorer!.advance(edge);
+      if (stops.has(index)) return;
+      if (edges.length) runGuide({ edges, reason: plan.reason });
+      else if (plan.reason === "cycle")
+        el("guide-status").textContent = "Cycle detected";
+    },
+    1100 / Number(speed.value),
+  );
+}
 function stop() {
   clearInterval(timer);
   timer = undefined;
+  if (guided) {
+    guided = undefined;
+    guideControls();
+  }
+  play.disabled = states.length === 1;
   play.replaceChildren(glyph(Play), "Play");
 }
 function start() {
@@ -374,7 +453,8 @@ function start() {
   );
 }
 speed.onchange = () => {
-  if (timer) start();
+  if (guided) runGuide(guided);
+  else if (timer) start();
 };
 play.onclick = () => {
   if (timer) return stop();
@@ -437,6 +517,8 @@ document.onkeydown = (e) => {
     e.ctrlKey
   )
     return;
+  if (view === "guide" && !e.repeat && /^[1-9]$/.test(e.key))
+    explorer?.choose(Number(e.key) - 1);
   if (!e.repeat && explorer && !outcomes.hidden && e.key.toLowerCase() === "c")
     outcomes.click();
   if (!e.repeat && e.key.toLowerCase() === "f") focusButton.click();
@@ -498,7 +580,7 @@ function load(data: unknown, filename: string, cursor?: number) {
   draw();
 }
 el("demo").onclick = () => {
-  if (source.value === checkout) {
+  if (source.value === checkout || source.value === dispatch) {
     invariant.value = "";
     source.value = order;
     el("source-name").textContent = filename = "order.qnt";
@@ -516,7 +598,8 @@ async function openFile(file: File, report = false) {
     const data = JSON.parse(text);
     if (report) {
       issue = divergence(data, states);
-      if (view === "space" || view === "compare") switchView("trace");
+      if (view === "space" || view === "compare" || view === "guide")
+        switchView("trace");
       index = issue.step;
       draw();
     } else if (
@@ -671,6 +754,12 @@ const form = dialog.querySelector("form")!;
 el("sample").onclick = () => demo();
 function demo(mode = "") {
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
+    "?guide": (session) => {
+      showWatch("observation.fee");
+      el("guide-view").click();
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        runGuide(session.plan());
+    },
     "?workspace": (session) => {
       session.followLabel("decline");
       session.followLabel("pay");
@@ -688,14 +777,18 @@ function demo(mode = "") {
   stop();
   dialog.showModal();
   const checkName = mode === "?check" ? "noRefund" : "";
-  if (source.value === order || source.value === checkout) {
+  const guidedDemo = mode === "?guide";
+  const modelSource = guidedDemo ? dispatch : checkout;
+  const file = guidedDemo ? "dispatch.qnt" : "checkout.qnt";
+  const depth = guidedDemo ? 8 : 5;
+  if ([order, checkout, dispatch].includes(source.value)) {
     invariant.value = checkName;
-    source.value = checkout;
-    el("source-name").textContent = filename = "checkout.qnt";
-    steps.value = "5";
+    source.value = modelSource;
+    el("source-name").textContent = filename = file;
+    steps.value = String(depth);
     lineNumbers();
   }
-  execute(checkout, "checkout.qnt", 5, {
+  execute(modelSource, file, depth, {
     invariant: checkName,
     onExplore: demos[mode],
   });
@@ -782,6 +875,7 @@ draw();
 if (
   [
     "?explore",
+    "?guide",
     "?compare",
     "?check",
     "?motion",

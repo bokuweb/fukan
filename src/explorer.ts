@@ -21,6 +21,8 @@ import {
   type Route,
 } from "./routes";
 import { fields, show, title, type State } from "./trace";
+import { guide } from "./guide";
+import { planRun } from "./guide-run";
 import { showFork } from "./fork";
 import { drawMap } from "./map";
 import "./explorer.css";
@@ -235,12 +237,15 @@ export function mount(
     }
   }
   const map = drawMap(space, visit, take, highlight, taken);
+  const diagram = guide(space, taken, take, highlight);
+  let watched: string | undefined;
   let highlighted: number | undefined;
   function highlight(edge?: number) {
     if (edge === highlighted) return;
     highlighted = edge;
     const to = edge === undefined ? undefined : space.edges[edge].to;
     map.highlight(edge);
+    diagram.highlight(edge);
     for (const choice of choices.querySelectorAll("button"))
       choice.classList.toggle("preview", Number(choice.dataset.edge) === edge);
     inspect(to === undefined ? undefined : space.nodes[to].state, to);
@@ -320,6 +325,10 @@ export function mount(
     for (const edge of edges) taken.add(edge);
     updateProgress();
     map.focus(prefix, edges, move);
+    if (!byId("guide").hidden) {
+      diagram.render(id, outgoing[id], watched, move);
+      diagram.history(ids, route.edges, cursor, seek);
+    }
     trail.querySelector("[aria-current]")?.removeAttribute("aria-current");
     const selected = trail.children[2 * index] as HTMLElement;
     selected.ariaCurrent = "step";
@@ -405,7 +414,25 @@ export function mount(
   }
   return {
     select,
-    watch: map.watch,
+    watch(key?: string) {
+      if (watched === key) return;
+      watched = key;
+      map.watch(key);
+      const id = ids[cursor];
+      if (!byId("guide").hidden) diagram.render(id, outgoing[id], key);
+    },
+    plan: () => planRun(space, ids[cursor], outgoing),
+    advance(edge: number) {
+      if (route.edges[cursor] === edge) seek(cursor + 1);
+      else take(edge);
+    },
+    choose(position: number) {
+      const edge = outgoing[ids[cursor]][position];
+      if (edge !== undefined) take(edge);
+    },
+    atFork: () => outgoing[ids[cursor]].length > 1,
+    hasPreviousFork: () =>
+      ids.slice(0, cursor).some((id) => outgoing[id].length > 1),
     seekBranch,
     outcomes: () => {
       const id = ids[cursor];

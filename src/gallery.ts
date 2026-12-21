@@ -3,6 +3,14 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?guide",
+    title: "Guide a delivery",
+    description: "Run to the next fork and choose a shipping option.",
+    diagram: `<g class="blue"><path d="M49 36C89 36 84 16 120 16"/><path d="M49 36C89 36 84 56 120 56"/><rect x="15" y="24" width="40" height="24" rx="6"/></g>
+    <rect x="120" y="5" width="44" height="22" rx="6"/><rect x="120" y="45" width="44" height="22" rx="6"/>
+    <g class="blue"><circle cx="35" cy="36" r="5"/><path d="M132 16H152M132 56H152"/></g>`,
+  },
+  {
     mode: "",
     title: "Inspect a trace",
     description: "See what changed on a payment retry.",

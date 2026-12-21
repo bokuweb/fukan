@@ -1,0 +1,325 @@
+#guide {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: radial-gradient(var(--dots) 0.8px, transparent 1px) center/19px
+    19px var(--canvas);
+  container-type: inline-size;
+}
+#guide .decision {
+  position: relative;
+  display: grid;
+  grid-template-columns: 37% 46%;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 100%;
+  max-width: 900px;
+  margin: auto;
+  padding: 32px 5%;
+}
+#guide .decision > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--active-line);
+  stroke-width: 2.5;
+}
+#guide path.lit {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+#guide .options {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#guide .origin,
+#guide .options button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  gap: 9px;
+  overflow-wrap: anywhere;
+  box-shadow: var(--card-shadow);
+}
+#guide .origin {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 4px var(--tint),
+    0 6px 22px -10px var(--active-line);
+  z-index: 1;
+}
+#guide .origin:has(+ .options:empty) {
+  grid-column: 1/-1;
+  width: min(100%, 320px);
+  justify-self: center;
+}
+#guide .options:empty {
+  display: none;
+}
+#guide .state-caption,
+#guide .destination,
+#guide .action,
+#guide .delta,
+#guide .unsafe,
+#guide .partial,
+#guide .end {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 540;
+}
+#guide .state-caption,
+#guide .action {
+  color: var(--accent);
+}
+#guide svg {
+  flex: none;
+}
+#guide .number,
+#guide .action-name,
+#guide .delta {
+  font:
+    12px/1.45 ui-monospace,
+    monospace;
+}
+#guide .action-name {
+  color: var(--accent);
+  background: var(--tint);
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+#guide .tried {
+  color: var(--muted);
+  font-size: 11px;
+}
+#guide .action svg {
+  margin-left: auto;
+}
+#guide .number {
+  font-size: 11px;
+  flex: none;
+}
+#guide .state-name {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+  font-weight: 650;
+  color: var(--text);
+}
+#guide .delta {
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+}
+#guide .delta:not(.delta + .delta) {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+#guide .field-name {
+  margin-right: auto;
+}
+#guide .result {
+  color: var(--accent);
+  font-weight: 600;
+}
+#guide .delta svg {
+  width: 13px;
+}
+#guide .unsafe {
+  color: light-dark(#b91c44, #ffaebd);
+}
+#guide .extra {
+  color: var(--muted);
+  font-size: 11px;
+}
+#guide .options button:is(.lit, :hover, :focus-visible) {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--tint),
+    var(--card-shadow);
+}
+#guide .lit .action-name {
+  background: var(--accent);
+  color: var(--paper);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #guide path.lit {
+    stroke-dasharray: 6 4;
+    animation: guide-flow 0.65s linear infinite;
+  }
+  @keyframes guide-flow {
+    to {
+      stroke-dashoffset: -10;
+    }
+  }
+}
+@container (width < 620px) {
+  #guide .decision {
+    grid-template-columns: 100%;
+    padding: 16px;
+    align-content: center;
+    gap: 14px;
+  }
+  #guide .options {
+    padding-left: 42px;
+    gap: 12px;
+  }
+  #guide .origin,
+  #guide .options button {
+    padding: 10px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+  #guide .repeated-title {
+    display: none;
+  }
+  #guide .state-name {
+    font-size: 17px;
+  }
+  #guide .delta:not(.delta + .delta) {
+    margin-top: 0;
+    padding-top: 6px;
+  }
+}
+@container (width >= 620px) {
+  #guide .origin:has(+ .options > :nth-child(4)) {
+    align-self: start;
+    margin-top: 80px;
+  }
+}
+#guide .shortcut {
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  font:
+    11px ui-monospace,
+    monospace;
+  padding: 2px 5px;
+  margin-left: auto;
+}
+#guide .shortcut + svg {
+  margin-left: 0;
+}
+@media (pointer: coarse) {
+  #guide .shortcut {
+    display: none;
+  }
+  #guide .shortcut + svg {
+    margin-left: auto;
+  }
+}
+#itinerary:not([hidden]) ~ :is(.branch-header, #choices, #limit) {
+  display: none;
+}
+#itinerary b {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+}
+#visits {
+  margin-top: 10px;
+}
+#visits button {
+  display: grid;
+  grid-template-columns: 23px minmax(0, 1fr) minmax(0, auto);
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 8px;
+  text-align: left;
+  font-size: 13px;
+}
+#visits .ordinal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 23px;
+  background: var(--surface);
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+#visits button:not(:last-child) .ordinal::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  height: 18px;
+  width: 1px;
+  background: var(--border);
+}
+#visits .via,
+#visits .ordinal {
+  font:
+    11px ui-monospace,
+    monospace;
+  color: var(--muted);
+}
+#visits :is(.via, .visit) {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#visits .future {
+  color: var(--muted);
+}
+#visits button:hover {
+  background: var(--control);
+}
+#visits [aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+}
+#visits [aria-current] .ordinal {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
+}
+#visits [aria-current] .via {
+  color: inherit;
+}
+#guide .scale {
+  flex: 0 1 22%;
+  height: 5px;
+  background: var(--control);
+  overflow: hidden;
+  border-radius: 6px;
+  margin-inline: 2px 8px;
+}
+#guide .scale::before {
+  display: block;
+  width: var(--portion);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  content: "";
+}
+@media (prefers-reduced-motion: no-preference) {
+  #guide .scale::before {
+    animation: grow-bar 460ms 220ms ease-out backwards;
+    transform-origin: left;
+  }
+  @keyframes grow-bar {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+@container (width < 740px) {
+  #guide .scale {
+    flex-basis: 16%;
+    margin-inline: 0 2px;
+  }
+}
