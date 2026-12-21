@@ -3,6 +3,12 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?target",
+    title: "Find a target state",
+    description: "Search for n = 42 and trace the path to it.",
+    diagram: `<g class="blue"><path d="M15 36H51L79 12H116M51 36L79 59H116M79 35H116"/><circle cx="14" cy="36" r="6"/></g><g class="green"><circle cx="137" cy="36" r="21"/><circle cx="137" cy="36" r="12"/><circle cx="137" cy="36" r="4" fill="currentColor"/><path d="M137 36L164 9L165 2M164 9L173 9"/></g>`,
+  },
+  {
     mode: "?frontier",
     title: "Expand one branch",
     description:
