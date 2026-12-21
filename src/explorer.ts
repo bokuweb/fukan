@@ -1,6 +1,9 @@
 import {
   createElement,
   ArrowRight,
+  Pin,
+  PinOff,
+  ShieldCheck,
   ChevronRight,
   Flag,
   TriangleAlert,
@@ -12,6 +15,8 @@ import { follow, path, shortest, toTrace, type Route } from "./routes";
 import { fields, show, title, type State } from "./trace";
 import { drawMap } from "./map";
 import "./explorer.css";
+import { drawComparison } from "./compare";
+import "./review.css";
 
 const byId = (id: string) => document.getElementById(id)!;
 const icon = (shape: typeof ArrowRight) =>
@@ -40,13 +45,48 @@ function preview(from: State, to: State) {
 
 export function mount(
   space: Space,
-  onRoute: (data: ReturnType<typeof toTrace>) => void,
+  onRoute: (data: ReturnType<typeof toTrace>, cursor: number) => void,
+  leaveComparison: () => void,
   seek: (index: number) => void,
   inspect: (preview?: State, target?: number) => void,
 ) {
   let route: Route = { root: space.roots[0], edges: [] };
   let cursor = 0;
   let ids = path(space, route);
+  type Snapshot = { route: Route; cursor: number };
+  const past: Snapshot[] = [],
+    future: Snapshot[] = [];
+  let pinned: Route | undefined;
+  let focusComparison: ((index: number) => void) | undefined;
+  const pinButton = byId("pin");
+  function setPin(value?: Route) {
+    if (pinned !== value) focusComparison = undefined;
+    pinned = value;
+    pinButton.ariaPressed = String(!!pinned);
+    pinButton.title = pinned
+      ? "Unpin path"
+      : "Pin this path to compare branches";
+    pinButton.replaceChildren(
+      icon(pinned ? PinOff : Pin),
+      pinned ? "Pinned" : "Pin path",
+    );
+    byId("compare-view").title = pinned
+      ? "Compare with pinned path"
+      : "Pin this path and compare";
+  }
+  setPin();
+  pinButton.onclick = () => {
+    if (pinned) leaveComparison();
+    setPin(pinned ? undefined : route);
+  };
+  function travel(from: Snapshot[], to: Snapshot[]) {
+    const saved = from.pop();
+    if (!saved) return;
+    to.push({ route, cursor });
+    render(saved.route, saved.cursor);
+  }
+  byId("undo").onclick = () => travel(past, future);
+  byId("redo").onclick = () => travel(future, past);
   const finder = document.querySelector<HTMLDialogElement>("#finder")!;
   const input = finder.querySelector("input")!;
   function search() {
@@ -133,6 +173,38 @@ export function mount(
   rootSelect.onchange = () =>
     replace({ root: Number(rootSelect.value), edges: [] });
   byId("reset").onclick = () => replace({ root: route.root, edges: [] });
+  const result = byId("check-result") as HTMLButtonElement;
+  const check = space.check;
+  result.hidden = !check;
+  result.onclick = null;
+  if (check) {
+    const { name, violations } = check;
+    result.disabled = !violations.length;
+    result.classList.toggle("failed", !!violations.length);
+    result.replaceChildren(
+      icon(violations.length ? TriangleAlert : ShieldCheck),
+      violations.length
+        ? name +
+            " · " +
+            violations.length +
+            (violations.length === 1 ? " violation" : " violations")
+        : name +
+            " · No violations in " +
+            space.nodes.length +
+            " checked " +
+            (space.nodes.length === 1 ? "state" : "states"),
+    );
+    if (violations.length) {
+      const jump = document.createElement("b");
+      jump.textContent =
+        violations.length === 1 ? "Show path" : "Next violation";
+      result.append(jump, icon(ArrowRight));
+      result.onclick = () => {
+        const i = violations.indexOf(ids[cursor]);
+        replace(shortest(space, violations[(i + 1) % violations.length]));
+      };
+    }
+  }
   const map = drawMap(space, visit, take, highlight);
   let highlighted: number | undefined;
   function highlight(edge?: number) {
@@ -155,6 +227,21 @@ export function mount(
     replace(follow(space, route, cursor, edge));
   }
   function replace(next: Route) {
+    if (
+      route.root === next.root &&
+      route.edges.length === next.edges.length &&
+      route.edges.every((e, i) => e === next.edges[i])
+    )
+      return seek(next.edges.length);
+    past.push({ route, cursor });
+    if (past.length > 100) past.shift();
+    future.length = 0;
+    render(next, next.edges.length);
+  }
+  function render(next: Route, position: number) {
+    byId("undo").toggleAttribute("disabled", !past.length);
+    byId("redo").toggleAttribute("disabled", !future.length);
+    focusComparison = undefined;
     route = next;
     ids = path(space, next);
     rootSelect.value = String(route.root);
@@ -169,13 +256,24 @@ export function mount(
       chip.onclick = () => seek(i);
       trail.append(chip);
     }
-    onRoute(toTrace(space, route));
+    onRoute(toTrace(space, route), position);
   }
   function select(index: number) {
     highlighted = undefined;
     cursor = index;
     const id = ids[index];
     const node = space.nodes[id];
+    byId("state-id").classList.toggle(
+      "violation",
+      !!check?.violations.includes(id),
+    );
+    const baseline = pinned;
+    if (baseline && !byId("comparison").hidden) {
+      focusComparison ??= drawComparison(space, baseline, route, seek, () =>
+        replace(baseline),
+      );
+      focusComparison(cursor);
+    }
     map.focus(ids.slice(0, index + 1), route.edges.slice(0, index));
     trail.querySelector("[aria-current]")?.removeAttribute("aria-current");
     const selected = trail.children[2 * index] as HTMLElement;
@@ -242,6 +340,14 @@ export function mount(
     select,
     search,
     labels: () => route.edges.map((i) => space.edges[i].label),
-    begin: () => replace(route),
+    pin: () => setPin(pinned ?? route),
+    begin: () => render(route, 0),
+    followLabel(label: string) {
+      const edge = space.edges.findIndex(
+        (e) => e.from === ids[cursor] && e.label === label,
+      );
+      if (edge < 0) throw Error("Unknown transition " + label);
+      take(edge);
+    },
   };
 }

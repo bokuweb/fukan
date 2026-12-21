@@ -31,6 +31,22 @@ The theme selector in the header follows the system by default and remembers **L
 
 For your own model, choose **Run Quint**, load a standalone module and choose **Explore**. Fukan searches breadth first from the initial states. **Max steps** bounds the depth. The worker also caps each search at 128 states, 256 transitions, 128 attempts per alternative per expansion and 8,192 evaluations overall. **Partial** means some branches may remain unexplored. A cutoff does not establish that a state is terminal. Exploration does not prove invariants.
 
+## Compare two paths
+
+Append `?compare` to the local URL for a checkout that branches after a successful retry. To build your own comparison, select **Pin path**, return to an earlier step and choose another transition. Open **Compare** to see where the paths first differ and which final values changed. Click a shared or current step to inspect it.
+
+![Shipping and refunding after the same retry](docs/compare.png)
+
+**Restore pinned path** makes the pinned route current. Undo (Cmd/Ctrl+Z) and redo (Cmd/Ctrl+Shift+Z) restore both the path and the selected step. Fukan keeps up to 100 path changes in memory. A new exploration clears the pin and history. **Save ITF** always exports the current path in full.
+
+## Check an invariant
+
+Open `?check` to explore the checkout with `noRefund` enabled. The model allows refunds, so **Show path** takes you to a counterexample in two steps, **pay** → **refund**. The map marks violating states with a warning triangle.
+
+![A shortest path to a state that violates noRefund](docs/check.png)
+
+In **Run Quint**, enter the name of a Boolean `val` or `invariant` from the last module in **Invariant** and choose **Explore**. Fukan evaluates it on each discovered state, including initial states and states at the depth limit. Use **Next violation** to cycle through failures. A clean result covers only the states checked. **Run** samples a trace without checking the invariant.
+
 ## Run a Quint model
 
 1. Choose **Run Quint**. Edit the example or choose **Open .qnt** to load a local file.
@@ -41,7 +57,7 @@ For your own model, choose **Run Quint**, load a standalone module and choose **
 
 Try setting the limit to 2 on the order example. The trace ends at **Paid** after the failed payment and retry. Run it again with a limit of 5 to reach **Delivered**.
 
-Use a standalone module with `init` and `step` actions. Each run samples one execution in a browser worker with a 30-second timeout. Other branches may exist. Fukan does not check invariants or load imports from disk. A successful run replaces the trace and clears the attached report. If a run fails, you can correct the source or cancel to return to the previous trace.
+Use a standalone module with `init` and `step` actions. Each run samples one execution in a browser worker with a 30-second timeout. Other branches may exist. Fukan does not load imports from disk. A successful run replaces the trace and clears the attached report. If a run fails, you can correct the source or cancel to return to the previous trace.
 
 ## Open your own trace
 

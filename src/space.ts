@@ -2,6 +2,7 @@ import type { State } from "./trace";
 
 export type Space = {
   vars: string[];
+  check?: { name: string; violations: number[] };
   nodes: {
     state: State;
     depth: number;

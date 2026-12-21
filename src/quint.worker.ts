@@ -14,9 +14,14 @@ import type { QuintError } from "@informalsystems/quint/dist/src/quintError";
 
 import { explore } from "./explore";
 
-type Request = { source: string; maxSteps: number; explore?: boolean };
+type Request = {
+  source: string;
+  maxSteps: number;
+  explore?: boolean;
+  invariant?: string;
+};
 
-function run({ source, maxSteps, explore: branch }: Request) {
+function run({ source, maxSteps, explore: branch, invariant }: Request) {
   if (!Number.isSafeInteger(maxSteps) || maxSteps < 1 || maxSteps > 100)
     throw new Error("Choose a step limit between 1 and 100.");
   const ids = newIdGenerator();
@@ -62,11 +67,30 @@ function run({ source, maxSteps, explore: branch }: Request) {
   const init = action("init");
   const step = action("step");
   if (branch) {
+    const name = invariant?.trim();
+    const def = declarations.find((d) => d.kind === "def" && d.name === name);
+    if (
+      name &&
+      (def?.kind !== "def" ||
+        !["val", "pureval", "invariant"].includes(def.qualifier))
+    )
+      throw new Error(
+        `Expected a Boolean val or invariant named "${name}" in the last module.`,
+      );
     const vars = declarations
       .filter((d) => d.kind === "var")
       .map((d) => d.name);
     return {
-      space: explore({ evaluator, init, step, vars, table, maxSteps, check }),
+      space: explore({
+        evaluator,
+        init,
+        step,
+        vars,
+        table,
+        maxSteps,
+        check,
+        invariant: def?.kind === "def" ? def : undefined,
+      }),
     };
   }
   const outcome = evaluator.simulate(

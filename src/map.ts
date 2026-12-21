@@ -9,6 +9,7 @@ import {
   Flag,
   Circle,
   CircleCheck,
+  TriangleAlert,
 } from "lucide";
 import type { Space } from "./space";
 import { show, title } from "./trace";
@@ -86,6 +87,8 @@ export function drawMap(
   const buttons = space.nodes.map(({ state, limit }, i) => {
     const button = document.createElement("button");
     button.dataset.node = String(i);
+    if (space.check?.violations.includes(i))
+      button.dataset.violation = space.check.name;
     button.onclick = () => visit(i);
     button.onfocus = () => {
       if (button.matches(":focus-visible")) reveal(i);
@@ -104,7 +107,10 @@ export function drawMap(
       i +
       " · " +
       name.textContent +
-      (limit ? " · " + limit + " limit" : "");
+      (limit ? " · " + limit + " limit" : "") +
+      (button.hasAttribute("data-violation")
+        ? " · Violates " + space.check?.name
+        : "");
     button.append(id, icon(limit || outgoing.has(i) ? Circle : Flag), name);
     scene.append(button);
     return button;
@@ -283,13 +289,15 @@ export function drawMap(
         .querySelector("svg")!
         .replaceWith(
           icon(
-            active
-              ? CircleDot
-              : visited.has(i)
-                ? CircleCheck
-                : outgoing.has(i) || space.nodes[i].limit
-                  ? Circle
-                  : Flag,
+            button.hasAttribute("data-violation")
+              ? TriangleAlert
+              : active
+                ? CircleDot
+                : visited.has(i)
+                  ? CircleCheck
+                  : outgoing.has(i) || space.nodes[i].limit
+                    ? Circle
+                    : Flag,
           ),
         );
     });
