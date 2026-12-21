@@ -1,0 +1,104 @@
+{
+  "law": "order.shipping",
+  "histories": 1,
+  "historyIds": [],
+  "matched": 0,
+  "states": {
+    "ids": [
+      "153bdb2a83c3c1e264e33b12682d95c513f8e6d1a656eca93e43daf6609822b7",
+      "3d438eed6832691a9b72bbce42c7e2b9f9c1421c05c8b7e7060c0544c989595a",
+      "52afb27661657f7362610125a8b8c072b8c9058cf8ea4d647f1114990e1335dc",
+      "9730f5f553a7cbe8184b78034d198c81b42269940c15a4fb61f50e76afc7ac20",
+      "ad68951d733ebd06f9cb0b9a33f4b536a198cbe73ff53252fd3b7d5d0ac11279",
+      "f7378c9903bbf23b1744d73f71aaddbba8ec85a32fb4ffad1d8f51b50cbf1950"
+    ],
+    "total": 6,
+    "matched": 4,
+    "missing": [
+      {
+        "paid": true,
+        "shipped": true,
+        "status": "Delivered"
+      },
+      {
+        "paid": true,
+        "shipped": true,
+        "status": "In transit"
+      }
+    ],
+    "unexpected": [
+      {
+        "paid": true,
+        "shipped": false,
+        "status": "In transit"
+      }
+    ]
+  },
+  "transitions": {
+    "ids": [
+      "0fd86ba9e598f1cc029d6e14a3d7989d48409e333e19228069308e822c73afe1",
+      "54be1821151d0b81f16fea9074f3fe30b7a2ae4adbcaa377ade690778a8923b6",
+      "84cc084412cb9115377f2b094d2ae1f4af5e4be8170502827b971f1376a354c5",
+      "8caf30c9f5024bffe8ff6b4883ade29abf5b276f0f80c0f55fa121e0a9fb338f",
+      "8f27c894390e592c250bbd27f6d9c85b558eff1460bfe39e07d7db7c728f9a3d"
+    ],
+    "total": 5,
+    "matched": 3,
+    "missing": [
+      {
+        "command": "deliver",
+        "from": {
+          "paid": true,
+          "shipped": true,
+          "status": "In transit"
+        },
+        "to": {
+          "paid": true,
+          "shipped": true,
+          "status": "Delivered"
+        }
+      },
+      {
+        "command": "ship",
+        "from": {
+          "paid": true,
+          "shipped": false,
+          "status": "Packed"
+        },
+        "to": {
+          "paid": true,
+          "shipped": true,
+          "status": "In transit"
+        }
+      }
+    ],
+    "unexpected": [
+      {
+        "command": "ship",
+        "from": {
+          "paid": true,
+          "shipped": false,
+          "status": "Packed"
+        },
+        "to": {
+          "paid": true,
+          "shipped": false,
+          "status": "In transit"
+        }
+      }
+    ]
+  },
+  "divergences": [
+    {
+      "history": 0,
+      "command": "ship",
+      "mismatch": {
+        "law": "order.shipping",
+        "step": 4,
+        "path": "/shipped",
+        "expected": true,
+        "actual": false
+      }
+    }
+  ]
+}

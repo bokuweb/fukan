@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Fukan · Trace explorer</title>
+  </head>
+  <body>
+    <header>
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="#6253dd">
+        <path d="M1 9 16 1 31 9 16 17Z" />
+        <path d="M1 16 6 13.4 16 19 26 13.4 31 16 16 24Z" opacity=".7" />
+        <path d="M1 23 6 20.4 16 26 26 20.4 31 23 16 31Z" opacity=".4" />
+      </svg>
+      <strong>Fukan</strong><span class="sub">Trace explorer</span>
+      <button id="demo">Example</button
+      ><button id="open" class="primary">↑ &nbsp; Open ITF</button>
+      <input type="file" hidden accept=".json,.itf" />
+    </header>
+    <div id="error" role="alert" hidden></div>
+    <main>
+      <section>
+        <nav><b id="file"></b><span id="count"></span></nav>
+        <div id="canvas"><div id="graph"></div></div>
+        <footer>
+          <div id="rail"></div>
+          <div class="controls">
+            <button id="prev" aria-label="Previous step">◀</button
+            ><button id="play">Play</button
+            ><button id="next" aria-label="Next step">▶</button
+            ><code id="position"></code>
+          </div>
+        </footer>
+      </section>
+      <aside>
+        <nav><b>Inspector</b><code id="step"></code></nav>
+        <div id="detail"></div>
+        <div id="report">
+          <button id="attach">＋ Attach Tenkei report</button>
+          <div id="failure"></div>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
