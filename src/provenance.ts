@@ -7,6 +7,7 @@ import { assignments } from "./assignments";
 
 export type Assignment = {
   target: string;
+  start: number;
   inputs: string[] | null;
   expression: string;
   copy?: boolean;
