@@ -21,6 +21,18 @@ Open **Examples** to choose a scenario. Append `?workspace` to the local URL to 
 
 ![Seven interactive examples](docs/gallery.png)
 
+## Read a specification without running it
+
+Open a standalone `.qnt` file with **Open file**, drop it onto Fukan or choose **Structure** in the Quint editor. Append `?structure` to the local URL to inspect [checkout.qnt](examples/checkout.qnt). The parser resolves names without simulating the model or requiring `init` and `step`.
+
+![Checkout action alternatives with a pay call selected](docs/structure.png)
+
+Select an action to see its body. **any** groups alternatives and **all** groups requirements and updates without imposing an order. The diagram also shows conditional branches and nondeterministic bindings. Unsupported expressions retain their source text.
+
+Select a call to highlight its exact location. The arrow opens the called action. Select an expression in the source pane to focus the matching node. For example, the two calls to `move("pay", ...)` appear on different lines and have different guards.
+
+Opening **Structure** after exploration adds the guard results at the selected state and marks branches on the path to it. Editing the source switches back to the static view until it matches the run again. Press **Esc** to return to the editor.
+
 ## Run to a decision
 
 Choose **Examples** → **Guide a delivery** or append `?guide` to the local URL. The [dispatch model](examples/dispatch.qnt) advances through confirmation and packing. With reduced motion enabled, select **Run** to start.
