@@ -28,7 +28,9 @@ import type { Provenance } from "./provenance";
 import { guide } from "./guide";
 import { planRun } from "./guide-run";
 import { showFork } from "./fork";
-import { drawMap } from "./map";
+import { renderPage } from "./paged-list";
+import { canExpand, maxStates, maxTransitions } from "./frontier";
+import { drawMap, type MapCamera } from "./map";
 import "./explorer.css";
 import { drawComparison } from "./compare";
 import "./review.css";
@@ -62,6 +64,11 @@ function preview(from: State, to: State) {
   return changes;
 }
 
+export type Continuity = {
+  camera?: MapCamera;
+  past: Position[];
+  future: Position[];
+};
 export function mount(
   space: Space,
   onRoute: (data: ReturnType<typeof toTrace>, cursor: number) => void,
@@ -70,6 +77,7 @@ export function mount(
   inspect: (preview?: State, target?: number) => void,
   saved?: Session,
   provenance?: Provenance,
+  carry?: Continuity,
 ) {
   let route: Route = saved?.route ?? { root: space.roots[0], edges: [] };
   let cursor = saved?.cursor ?? 0;
@@ -81,8 +89,8 @@ export function mount(
   });
   let ids = path(space, route);
   let displayed: Position = { route, cursor };
-  const past: Position[] = [],
-    future: Position[] = [];
+  const past = carry?.past ?? [],
+    future = carry?.future ?? [];
   let pinned: Route | undefined;
   let focusComparison: ((index: number) => void) | undefined;
   const pinButton = byId("pin");
@@ -117,34 +125,74 @@ export function mount(
   byId("redo").onclick = () => travel(future, past);
   const finder = document.querySelector<HTMLDialogElement>("#finder")!;
   const input = finder.querySelector("input")!;
-  function search() {
+  const filters = [...byId("state-filters").querySelectorAll("button")];
+  function search(frontierOnly = false) {
     const results = byId("results");
     input.value = "";
-    const buttons = space.nodes.map(({ state, depth }, id) => {
-      const button = document.createElement("button");
-      const tag = document.createElement("code");
-      tag.textContent = "S" + id;
-      const name = document.createElement("b");
-      name.textContent = title(state, id);
-      const badge = document.createElement("span");
-      badge.textContent = depth ? "Depth " + depth : "Initial";
-      const detail = document.createElement("small");
-      detail.textContent = describe(state);
-      button.append(tag, name, badge, detail);
-      button.onclick = () => {
-        finder.close();
-        replace(shortest(space, id));
+    const violations = new Set(space.check?.violations);
+    const entries = space.nodes.map(({ state, depth }, id) => {
+      const name = title(state, id);
+      const detail = describe(state);
+      const open = canExpand(space, id);
+      const badge = [
+        violations.has(id) ? "Violation" : "",
+        open ? "Frontier" : "",
+        depth ? "Depth " + depth : "Initial",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return {
+        id,
+        name,
+        detail,
+        open,
+        badge,
+        text: ["S" + id, name, badge, detail].join(" ").toLowerCase(),
       };
-      return button;
+    });
+    const groups = [
+      entries,
+      entries.filter((e) => e.open),
+      entries.filter((e) => violations.has(e.id)),
+    ];
+    let filter = frontierOnly ? 1 : 0;
+    filters.forEach((button, i) => {
+      button.hidden = i !== 0 && !groups[i].length;
+      button.textContent =
+        ["All", "Frontier", "Violations"][i] + " · " + groups[i].length;
+      button.onclick = () => {
+        filter = i;
+        updateResults();
+        input.focus();
+      };
     });
     function updateResults() {
-      const words = input.value.toLowerCase().trim().split(/\s+/);
-      const hits = buttons.filter((b) =>
-        words.every((word) => b.textContent.toLowerCase().includes(word)),
+      filters.forEach(
+        (button, i) => (button.ariaPressed = String(i === filter)),
       );
-      results.replaceChildren(...hits);
+      const words = input.value.toLowerCase().trim().split(/\s+/);
+      const hits = groups[filter].filter((e) =>
+        words.every((w) => e.text.includes(w)),
+      );
+      renderPage(results, hits, ({ id, name, detail, badge }) => {
+        const button = document.createElement("button");
+        for (const [tag, text] of [
+          ["code", "S" + id],
+          ["b", name],
+          ["span", badge],
+          ["small", detail],
+        ]) {
+          const part = document.createElement(tag);
+          part.textContent = text;
+          button.append(part);
+        }
+        button.onclick = () => {
+          finder.close();
+          replace(shortest(space, id));
+        };
+        return button;
+      });
       if (!hits.length) results.textContent = "No matching states.";
-      results.scrollTop = 0;
     }
     input.oninput = updateResults;
     updateResults();
@@ -165,6 +213,7 @@ export function mount(
       results.replaceChildren();
       finder.onkeydown = null;
       input.oninput = null;
+      filters.forEach((b) => (b.onclick = null));
     };
   }
   const choices = byId("choices");
@@ -250,7 +299,7 @@ export function mount(
       };
     }
   }
-  const map = drawMap(space, visit, take, highlight, taken);
+  const map = drawMap(space, visit, take, highlight, taken, carry?.camera);
   const panel = sourcePanel(space, provenance, map.locate);
   const flow = flowPanel(
     provenance,
@@ -439,16 +488,32 @@ export function mount(
     const n = outgoing[id].length;
     byId("outcomes").hidden = n < 2;
     byId("choice-count").textContent = String(n);
+    const expand = byId("expand-state");
+    expand.hidden = !canExpand(space, id);
+    expand.replaceChildren(icon(GitFork), "Expand S" + id);
     limit.hidden = !!n && !node.limit;
+    let reason = "Terminal state · No enabled transitions";
+    if (node.limit) {
+      if (space.nodes.length >= maxStates)
+        reason = "State limit reached · " + maxStates + " states";
+      else if (space.edges.length >= maxTransitions)
+        reason =
+          "Transition limit reached · " + maxTransitions + " transitions";
+      else if (node.depth >= 100) reason = "Depth limit reached · 100 steps";
+      else {
+        reason = limits[node.limit] + " reached. ";
+        if (!expand.hidden && provenance)
+          reason += "Expand S" + id + " to discover its next transitions.";
+        else if (!expand.hidden && saved?.model)
+          reason += "Re-run the saved model to continue.";
+        else reason += "More transitions may exist.";
+      }
+    }
+    const expandable = !!provenance && !expand.hidden;
+    limit.classList.toggle("expandable", expandable);
     limit.replaceChildren(
-      icon(node.limit ? TriangleAlert : Flag),
-      node.limit
-        ? limits[node.limit] +
-            " reached. " +
-            (node.limit === "depth"
-              ? "Increase Max steps to explore further."
-              : "More transitions may exist.")
-        : "Terminal state · No enabled transitions",
+      icon(expandable ? GitFork : node.limit ? TriangleAlert : Flag),
+      reason,
     );
     limit.classList.toggle("limited", !!node.limit);
     const count =
@@ -470,6 +535,8 @@ export function mount(
     return move;
   }
   return {
+    current: () => ids[cursor],
+    continuity: (): Continuity => ({ camera: map.camera(), past, future }),
     select,
     watch(key?: string) {
       if (watched === key) return;

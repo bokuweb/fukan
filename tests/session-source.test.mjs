@@ -45,6 +45,9 @@ test("source snapshots round-trip and invalid entry points or depths are rejecte
     (m) => (m.files[0].source = null),
     (m) => (m.maxSteps = 0),
     (m) => (m.maxSteps = 101),
+    (m) => Object.assign(m, { initialSteps: 1, expansions: [[1, 1]] }),
+    (m) => Object.assign(m, { initialSteps: 1, expansions: [[2]] }),
+    (m) => Object.assign(m, { initialSteps: 0, expansions: [[1]] }),
   ]) {
     const data = structuredClone(session);
     corrupt(data.model);
@@ -54,7 +57,7 @@ test("source snapshots round-trip and invalid entry points or depths are rejecte
 
 test("replaying a source snapshot cannot silently change a saved choice or its check", () => {
   assert.deepEqual(
-    resumeSession(session, structuredClone(session.space), false),
+    resumeSession(session, structuredClone(session.space)),
     session,
   );
   for (const corrupt of [
@@ -66,7 +69,7 @@ test("replaying a source snapshot cannot silently change a saved choice or its c
   ]) {
     const changed = structuredClone(session.space);
     corrupt(changed);
-    for (const extend of [true, false])
+    for (const extend of [[1], undefined])
       assert.throws(
         () => resumeSession(session, changed, extend),
         /does not match/,
@@ -80,8 +83,8 @@ test("only extension can open the frontier while keeping the selected path and n
   next.nodes.push({ state: { n: 2 }, depth: 2, limit: "depth" });
   next.edges.push({ from: 1, to: 2, label: "step" });
   next.check.violations.push(2);
-  assert.throws(() => resumeSession(session, next, false), /does not match/);
-  assert.deepEqual(resumeSession(session, next, true), {
+  assert.throws(() => resumeSession(session, next), /does not match/);
+  assert.deepEqual(resumeSession(session, next, [1]), {
     ...session,
     space: next,
   });

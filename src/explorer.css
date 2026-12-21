@@ -357,3 +357,25 @@ kbd {
     padding-inline: 6px;
   }
 }
+#limit.limited.expandable {
+  color: var(--accent);
+  background: var(--tint);
+  border: 1px dashed var(--active-line);
+}
+@media (max-width: 690px) {
+  #lines,
+  #source {
+    height: clamp(130px, 100dvh - 480px, 48dvh);
+  }
+  dialog[aria-labelledby="quint-title"] .controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  dialog .controls label {
+    grid-column: 1/-1;
+  }
+  dialog .controls button {
+    min-height: 36px;
+  }
+}

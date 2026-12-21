@@ -210,3 +210,21 @@
   stroke-width: 4;
   stroke: var(--accent);
 }
+#map .map-scene button[data-frontier]:not([data-violation], .current) {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+#map .map-scene button[data-frontier]:not([data-violation]) small {
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 5px;
+  justify-self: start;
+  padding: 2px 5px;
+}
+.map-scene.layered
+  button[data-edge]:disabled:not(.taken, .highlight, [data-located]) {
+  display: none;
+}
+.map-scene.layered button[data-node] {
+  content-visibility: auto;
+}

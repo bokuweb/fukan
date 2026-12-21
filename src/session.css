@@ -132,3 +132,52 @@
 #recheck button {
   margin-left: auto;
 }
+#frontier,
+#state-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  flex-wrap: wrap;
+}
+#frontier {
+  justify-content: space-between;
+  border-top: 1px solid var(--active-line);
+  background: linear-gradient(110deg, var(--tint), transparent);
+}
+#frontier button,
+#state-filters button {
+  font-size: 12px;
+  min-height: 30px;
+  gap: 6px;
+}
+#browse-frontier {
+  background: transparent;
+  color: var(--accent);
+  border-color: transparent;
+  padding-inline: 4px;
+}
+#browse-frontier::after {
+  content: "›";
+  font-size: 16px;
+}
+#state-filters button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--active-line);
+}
+#results .load-more,
+.progress-list .load-more {
+  display: flex;
+  justify-content: center;
+  color: var(--accent);
+}
+#recheck.quick[open],
+#recheck.quick[open]::backdrop {
+  animation: reveal 1ms 160ms backwards;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
