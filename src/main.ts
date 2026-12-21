@@ -1,12 +1,14 @@
 import "./style.css";
 import { watch } from "./watch";
 import "./motion.css";
+import "./session.css";
+import { parseSession, type Session } from "./session";
 import checkout from "../examples/checkout.qnt?raw";
 import type { Space } from "./space";
 import { mount } from "./explorer";
 import order from "../examples/order.qnt?raw";
 import example from "../examples/order.itf.json";
-import { action, divergence, fields, show, trace } from "./trace";
+import { action, divergence, fields, show, trace, record } from "./trace";
 
 import { drawGraph, focusStep } from "./graph";
 import {
@@ -20,6 +22,7 @@ import {
   StepBack,
   StepForward,
   Download,
+  Save,
   FileCode2,
   Paperclip,
   ArrowRight,
@@ -67,6 +70,7 @@ for (const [id, icon] of Object.entries({
   prev: StepBack,
   next: StepForward,
   download: Download,
+  "save-session": Save,
   "file-icon": FileJson,
   "panel-icon": PanelRight,
   browse: FileCode2,
@@ -83,16 +87,39 @@ for (const [id, icon] of Object.entries({
 }))
   el(id).prepend(glyph(icon));
 rail.oninput = () => select(rail.valueAsNumber);
-el("download").onclick = () => {
+function download(data: unknown, suffix: string) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(raw, null, 2)], { type: "application/json" }),
+    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
   );
-  link.download =
-    name.replace(/(\.qnt|\.itf(\.json)?|\.json)$/i, "") + ".itf.json";
+  link.download = name.replace(/(\.qnt|\.itf(\.json)?|\.json)$/i, "") + suffix;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+el("download").onclick = () => download(raw, ".itf.json");
+el("save-session").onclick = () => {
+  if (!explorer) return;
+  stop();
+  const session: Session = {
+    format: "fukan/1",
+    name,
+    view,
+    watched,
+    ...explorer.snapshot(),
+  };
+  download(session, ".fukan.json");
+  notifySession("Session download started");
 };
+let noticeTimer: number | undefined;
+function notifySession(text: string) {
+  const notice = el("session-notice");
+  notice.textContent = text;
+  notice.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => {
+    notice.hidden = true;
+  }, 2400);
+}
 let explorer: ReturnType<typeof mount> | undefined;
 const modes = ["space", "trace", "values", "compare"] as const;
 type View = (typeof modes)[number];
@@ -145,7 +172,13 @@ el("detail").onclick = (event) => {
     item.ariaPressed = String(item.dataset.watch === watched);
 };
 function draw() {
-  for (const id of ["space-view", "journey", "branch", "compare-view"])
+  for (const id of [
+    "space-view",
+    "journey",
+    "branch",
+    "compare-view",
+    "save-session",
+  ])
     el(id).hidden = !explorer;
   for (const id of ["sample", "count", "command-label", "command", "rail"])
     el(id).hidden = !!explorer;
@@ -271,8 +304,14 @@ el("find").onclick = () => {
   finder.showModal();
   explorer?.search();
 };
+const progressDialog =
+  document.querySelector<HTMLDialogElement>("#progress-dialog")!;
+el("progress").onclick = () => {
+  stop();
+  progressDialog.showModal();
+};
 document.onkeydown = (e) => {
-  if (finder.open) return;
+  if (finder.open || progressDialog.open) return;
   if (
     explorer &&
     !dialog.open &&
@@ -312,8 +351,10 @@ document.onkeydown = (e) => {
     select(index + (e.key === "ArrowLeft" ? -1 : 1));
   }
 };
-function openSpace(space: Space, filename: string) {
+function openSpace(space: Space, filename: string, saved?: Session) {
   switchView("space");
+  el("file").title = saved ? "Saved exploration · " + filename : filename;
+  watched = saved?.watched;
   filter.ariaPressed = "false";
   explorer = mount(
     space,
@@ -323,15 +364,23 @@ function openSpace(space: Space, filename: string) {
     },
     (i) => select(i),
     inspect,
+    saved,
   );
   explorer.begin();
+  if (saved && saved.view !== "space") {
+    switchView(saved.view);
+    draw();
+  }
   return explorer;
 }
 function load(data: unknown, filename: string, cursor?: number) {
   const parsed = trace(data);
+  el("session-notice").hidden = true;
   parsed.forEach((s) => show(s));
+  readId++;
   if (cursor === undefined) {
     explorer = undefined;
+    el("file").title = filename;
     switchView("trace");
     filter.ariaPressed = "false";
   }
@@ -353,28 +402,71 @@ el("demo").onclick = () => {
   }
   load(example, "order.itf.json");
 };
+let readId = 0;
+async function openFile(file: File, report = false) {
+  stop();
+  const id = ++readId;
+  try {
+    const text = await file.text();
+    if (id !== readId) return;
+    const data = JSON.parse(text);
+    if (report) {
+      issue = divergence(data, states);
+      if (view === "space" || view === "compare") switchView("trace");
+      index = issue.step;
+      draw();
+    } else if (
+      (record(data) &&
+        typeof data.format === "string" &&
+        data.format.startsWith("fukan/")) ||
+      file.name.endsWith(".fukan.json")
+    ) {
+      const saved = parseSession(data);
+      for (const node of saved.space.nodes) show(node.state);
+      openSpace(saved.space, saved.name, saved);
+      notifySession("Session restored · Step " + saved.cursor);
+    } else load(data, file.name);
+    el("error").hidden = true;
+  } catch (e) {
+    if (id !== readId) return;
+    el("error").hidden = false;
+    el("error").textContent =
+      e instanceof SyntaxError
+        ? "Invalid JSON. Check the selected file."
+        : String(e);
+  }
+}
+const drop = el("drop-zone");
+document.ondragover = (event) => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  if (document.querySelector("dialog[open]")) return;
+  event.dataTransfer.dropEffect = "copy";
+  drop.hidden = false;
+};
+document.ondragleave = (event) => {
+  if (!event.relatedTarget) drop.hidden = true;
+};
+document.ondrop = (event) => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  drop.hidden = true;
+  if (document.querySelector("dialog[open]")) return;
+  const files = event.dataTransfer.files;
+  if (files.length !== 1) {
+    readId++;
+    el("error").hidden = false;
+    el("error").textContent = "Drop one ITF trace or Fukan session at a time.";
+    return;
+  }
+  openFile(files[0]);
+};
 function choose(report: boolean) {
   stop();
   input.value = "";
-  input.onchange = async () => {
+  input.onchange = () => {
     const file = input.files?.[0];
-    if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      if (report) {
-        issue = divergence(data, states);
-        if (view === "space" || view === "compare") switchView("trace");
-        index = issue.step;
-        draw();
-      } else load(data, file.name);
-      el("error").hidden = true;
-    } catch (e) {
-      el("error").hidden = false;
-      el("error").textContent =
-        e instanceof SyntaxError
-          ? "Invalid JSON. Check the selected file."
-          : String(e);
-    }
+    if (file) openFile(file, report);
   };
   input.click();
 }
@@ -474,6 +566,15 @@ el("cancel").onclick = () => {
 const form = dialog.querySelector("form")!;
 el("sample").onclick = () => demo();
 function demo(mode = "") {
+  const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
+    "?compare": compareCheckout,
+    "?motion": playCheckout,
+    "?progress": (session) => {
+      compareCheckout(session);
+      el("space-view").click();
+      el("progress").click();
+    },
+  };
   stop();
   dialog.showModal();
   const checkName = mode === "?check" ? "noRefund" : "";
@@ -486,12 +587,7 @@ function demo(mode = "") {
   }
   execute(checkout, "checkout.qnt", 5, {
     invariant: checkName,
-    onExplore:
-      mode === "?compare"
-        ? compareCheckout
-        : mode === "?motion"
-          ? playCheckout
-          : undefined,
+    onExplore: demos[mode],
   });
 }
 function playCheckout(session: ReturnType<typeof mount>) {
@@ -572,5 +668,9 @@ function execute(
 }
 draw();
 
-if (["?explore", "?compare", "?check", "?motion"].includes(location.search))
+if (
+  ["?explore", "?compare", "?check", "?motion", "?progress"].includes(
+    location.search,
+  )
+)
   demo(location.search);

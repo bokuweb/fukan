@@ -25,6 +25,8 @@ import { drawMap } from "./map";
 import "./explorer.css";
 import { drawComparison } from "./compare";
 import "./review.css";
+import { progress } from "./progress";
+import type { Session } from "./session";
 
 const byId = (id: string) => document.getElementById(id)!;
 const icon = (shape: typeof ArrowRight) =>
@@ -59,9 +61,16 @@ export function mount(
   leaveComparison: () => void,
   seek: (index: number) => void,
   inspect: (preview?: State, target?: number) => void,
+  saved?: Session,
 ) {
-  let route: Route = { root: space.roots[0], edges: [] };
-  let cursor = 0;
+  let route: Route = saved?.route ?? { root: space.roots[0], edges: [] };
+  let cursor = saved?.cursor ?? 0;
+  const visited = new Set(saved?.visited);
+  const taken = new Set(saved?.taken);
+  const updateProgress = progress(space, visited, taken, (edge) => {
+    const prefix = shortest(space, space.edges[edge].from);
+    replace(follow(space, prefix, prefix.edges.length, edge));
+  });
   let ids = path(space, route);
   let displayed: Position = { route, cursor };
   const past: Position[] = [],
@@ -84,7 +93,7 @@ export function mount(
       ? "Compare with pinned path"
       : "Pin this path and compare";
   }
-  setPin();
+  setPin(saved?.pinned);
   pinButton.onclick = () => {
     if (pinned) leaveComparison();
     setPin(pinned ? undefined : route);
@@ -188,7 +197,8 @@ export function mount(
   result.hidden = !check;
   result.onclick = null;
   if (check) {
-    const { name, violations } = check;
+    const { violations } = check;
+    const name = saved ? "Saved · " + check.name : check.name;
     result.disabled = !violations.length;
     result.classList.toggle("failed", !!violations.length);
     result.replaceChildren(
@@ -215,7 +225,7 @@ export function mount(
       };
     }
   }
-  const map = drawMap(space, visit, take, highlight);
+  const map = drawMap(space, visit, take, highlight, taken);
   let highlighted: number | undefined;
   function highlight(edge?: number) {
     if (edge === highlighted) return;
@@ -290,7 +300,12 @@ export function mount(
       );
       focusComparison(cursor);
     }
-    map.focus(ids.slice(0, index + 1), route.edges.slice(0, index), move);
+    const prefix = ids.slice(0, index + 1);
+    const edges = route.edges.slice(0, index);
+    for (const state of prefix) visited.add(state);
+    for (const edge of edges) taken.add(edge);
+    updateProgress();
+    map.focus(prefix, edges, move);
     trail.querySelector("[aria-current]")?.removeAttribute("aria-current");
     const selected = trail.children[2 * index] as HTMLElement;
     selected.ariaCurrent = "step";
@@ -328,7 +343,8 @@ export function mount(
       btn.title =
         edge.label + " → S" + edge.to + " · " + (summary || detail.textContent);
       const target = document.createElement("code");
-      target.textContent = "S" + edge.to;
+      target.textContent = (taken.has(i) ? "✓ Tried · " : "") + "S" + edge.to;
+      target.classList.toggle("tried", taken.has(i));
       btn.append(
         icon(edge.to === id ? RotateCcw : GitFork),
         label,
@@ -377,7 +393,15 @@ export function mount(
     search,
     labels: () => route.edges.map((i) => space.edges[i].label),
     pin: () => setPin(pinned ?? route),
-    begin: () => render(route, 0),
+    begin: () => render(route, cursor),
+    snapshot: () => ({
+      space,
+      route,
+      cursor,
+      pinned,
+      visited: [...visited],
+      taken: [...taken],
+    }),
     followLabel(label: string) {
       const edge = space.edges.findIndex(
         (e) => e.from === ids[cursor] && e.label === label,
