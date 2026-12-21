@@ -427,6 +427,20 @@ export function mount(
       const id = ids[cursor];
       if (!byId("guide").hidden) diagram.render(id, outgoing[id], key);
     },
+    context(source: string) {
+      if (!provenance || source !== provenance.source) return;
+      const id = ids[cursor];
+      return {
+        id,
+        branches: provenance.branches,
+        guards: provenance.byState[id],
+        path: new Set(
+          route.edges
+            .slice(0, cursor)
+            .flatMap((edge) => provenance.byEdge[edge]),
+        ),
+      };
+    },
     plan: () => planRun(space, ids[cursor], outgoing),
     advance(edge: number) {
       if (route.edges[cursor] === edge) seek(cursor + 1);

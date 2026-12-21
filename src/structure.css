@@ -1,0 +1,232 @@
+#structure {
+  margin-left: auto;
+  color: var(--accent);
+  background: var(--tint);
+  border-color: transparent;
+}
+#spec {
+  padding: 0;
+  width: min(1240px, 96vw);
+  height: min(810px, 92dvh);
+  overflow: hidden;
+}
+#spec[open] {
+  display: flex;
+  flex-direction: column;
+}
+.spec-top,
+#actions,
+.spec-code > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.spec-top strong {
+  font-size: 17px;
+  letter-spacing: -0.6px;
+}
+#spec-name,
+#spec-location {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#spec-mode {
+  margin-left: auto;
+  border-radius: 6px;
+  background: var(--control);
+  padding: 5px 7px;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.spec-panes {
+  display: grid;
+  grid-template-columns: 55% 45%;
+  min-height: 0;
+  flex: 1;
+}
+.spec-panes > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.spec-code {
+  border-left: 1px solid var(--line);
+}
+.spec-code > div {
+  justify-content: space-between;
+  font-weight: 550;
+}
+#spec-text,
+#body-tree {
+  flex: 1;
+  overflow: auto;
+  margin: 0;
+  padding: 18px;
+}
+#spec-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font:
+    12px/1.8 ui-monospace,
+    monospace;
+}
+#spec-text span {
+  cursor: pointer;
+  color: var(--text);
+  box-decoration-break: clone;
+  border-radius: 3px;
+}
+#spec-text span:hover:not(:has(span:hover)),
+#spec-text span[data-selected] {
+  background: var(--tint);
+  color: var(--accent);
+  box-shadow: 0 0 0 2px var(--tint);
+}
+#actions,
+.spec-code > div {
+  height: 54px;
+  flex: none;
+  overflow: auto;
+}
+#actions button {
+  min-height: 28px;
+  font:
+    12px ui-monospace,
+    monospace;
+}
+#actions [aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+}
+#body-tree {
+  background: radial-gradient(var(--dots) 0.8px, transparent 1px) center/18px
+    18px var(--canvas);
+  font-size: 12px;
+}
+#body-tree [data-kind] {
+  min-width: 0;
+  position: relative;
+}
+#body-tree [data-expr] {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 5px 7px;
+  border-radius: 8px;
+  flex-wrap: wrap;
+  min-height: 30px;
+  font-size: 11px;
+  gap: 7px;
+  max-width: 100%;
+  box-shadow: var(--card-shadow);
+}
+#body-tree [data-expr] code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  flex: 1 1 auto;
+}
+#body-tree small,
+#body-tree em {
+  border-radius: 5px;
+  padding: 3px 5px;
+  font:
+    600 10px Inter,
+    sans-serif;
+  color: var(--muted);
+  background: var(--control);
+}
+#body-tree [data-kind="any"] > button small,
+#body-tree [data-kind="call"] > button small,
+#body-tree [data-kind="if"] > button small {
+  color: var(--accent);
+  background: var(--tint);
+}
+#body-tree [data-guard="passed"],
+#body-tree [data-kind="update"] > button small {
+  color: var(--positive);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+#body-tree [data-guard="failed"],
+#body-tree [data-kind="unsupported"] > button small {
+  color: light-dark(#ac2849, #ff93aa);
+}
+#body-tree [data-kind] > div {
+  display: grid;
+  gap: 7px;
+  padding: 10px 0 0 20px;
+  border-left: 1px solid var(--active-line);
+  margin-left: 13px;
+}
+#body-tree [data-kind="all"] > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(212px, 100%), 1fr));
+  margin: 0;
+  padding: 6px;
+  background: color-mix(in srgb, var(--control) 75%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  gap: 7px;
+}
+#body-tree [data-kind="all"] > button {
+  margin-bottom: 4px;
+}
+#body-tree [data-kind="any"] > div > [data-kind]::before {
+  content: "";
+  position: absolute;
+  left: -21px;
+  width: 21px;
+  top: 16px;
+  border-top: 1px solid var(--active-line);
+}
+#body-tree [data-kind="call"] {
+  display: flex;
+  gap: 4px;
+}
+#body-tree [data-kind="call"] button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+#body-tree [data-kind="call"] button:last-child {
+  padding: 6px;
+  color: var(--accent);
+}
+#body-tree [data-selected] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+#body-tree b {
+  display: block;
+  margin: 6px;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .spec-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 57% 43%;
+  }
+  .spec-code {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  #actions,
+  .spec-code > div {
+    height: 42px;
+    padding: 6px 10px;
+  }
+  #body-tree,
+  #spec-text,
+  .spec-top {
+    padding: 10px;
+  }
+  #structure {
+    font-size: 11px;
+    gap: 3px;
+    padding: 0 6px;
+  }
+  #spec-name {
+    display: none;
+  }
+}

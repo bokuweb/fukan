@@ -48,11 +48,7 @@ function explain(expr: QuintEx, state: State, expression: string): Guard {
   };
 }
 
-export function evidence(
-  source: string,
-  sourceMap: SourceMap,
-  steps: QuintEx[],
-) {
+export function sourceRanges(source: string, sourceMap: SourceMap) {
   const offsets: number[] = [];
   let offset = 0;
   for (const char of source) {
@@ -60,11 +56,19 @@ export function evidence(
     offset += char.length;
   }
   offsets.push(offset);
-  function range(expr: QuintEx) {
-    const loc = sourceMap.get(expr.id);
+  return ({ id }: { id: bigint }) => {
+    const loc = sourceMap.get(id);
     if (!loc?.end) return { start: 0, end: 0 };
     return { start: offsets[loc.start.index], end: offsets[loc.end.index + 1] };
-  }
+  };
+}
+
+export function evidence(
+  source: string,
+  sourceMap: SourceMap,
+  steps: QuintEx[],
+) {
+  const range = sourceRanges(source, sourceMap);
   const guards = steps.map((step) => {
     const expr =
       step.kind === "app" && step.opcode === "actionAll" ? step.args[0] : step;

@@ -12,18 +12,21 @@ import { toItf } from "@informalsystems/quint/dist/src/itf";
 
 import type { QuintError } from "@informalsystems/quint/dist/src/quintError";
 
+import { structure } from "./spec";
 import { explore } from "./explore";
 
-type Request = {
-  source: string;
-  maxSteps: number;
-  explore?: boolean;
-  invariant?: string;
-};
+type Request =
+  | { source: string; structure: true }
+  | {
+      structure?: false;
+      source: string;
+      maxSteps: number;
+      explore?: boolean;
+      invariant?: string;
+    };
 
-function run({ source, maxSteps, explore: branch, invariant }: Request) {
-  if (!Number.isSafeInteger(maxSteps) || maxSteps < 1 || maxSteps > 100)
-    throw new Error("Choose a step limit between 1 and 100.");
+function run(request: Request) {
+  const { source } = request;
   const ids = newIdGenerator();
   const parsed = parsePhase1fromText(ids, source, "model.qnt");
   function check([error]: QuintError[]) {
@@ -49,6 +52,14 @@ function run({ source, maxSteps, explore: branch, invariant }: Request) {
     parsePhase3importAndNameResolution(parsed),
   );
   check(errors);
+  if (request.structure) {
+    if (modules.length !== 1)
+      throw Error("Structure requires one standalone Quint module.");
+    return { spec: structure(source, parsed.sourceMap, modules[0], table) };
+  }
+  const { maxSteps, explore: branch, invariant } = request;
+  if (!Number.isSafeInteger(maxSteps) || maxSteps < 1 || maxSteps > 100)
+    throw new Error("Choose a step limit between 1 and 100.");
   const [issues] = analyzeModules(table, modules);
   check(issues);
   const declarations = modules.at(-1)?.declarations ?? [];

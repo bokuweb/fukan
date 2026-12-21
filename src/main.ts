@@ -6,6 +6,8 @@ import { parseSession, type Session } from "./session";
 import dispatch from "../examples/dispatch.qnt?raw";
 import type { RunPlan } from "./guide-run";
 import checkout from "../examples/checkout.qnt?raw";
+import { showStructure } from "./structure";
+import type { Spec } from "./spec";
 import type { Provenance } from "./provenance";
 import type { Space } from "./space";
 import { mount } from "./explorer";
@@ -108,6 +110,7 @@ for (const [id, icon] of Object.entries({
   "space-view": Network,
   "guide-view": Split,
   "source-toggle": FileCode2,
+  structure: Network,
   "trace-view": Route,
   "values-view": ChartNoAxesCombined,
 }))
@@ -608,6 +611,12 @@ async function openFile(file: File, report = false) {
   try {
     const text = await file.text();
     if (id !== readId) return;
+    if (!report && /\.qnt$/i.test(file.name)) {
+      loadModule(text, file.name);
+      dialog.showModal();
+      structure.click();
+      return;
+    }
     const data = JSON.parse(text);
     if (report) {
       issue = divergence(data, states);
@@ -679,6 +688,7 @@ el("attach").onclick = () => {
 };
 
 type QuintResult =
+  | { spec: Spec }
   | { space: Space; provenance: Provenance }
   | { trace: unknown }
   | { error: string };
@@ -693,6 +703,16 @@ const quintError = el("quint-error");
 let filename = "order.qnt";
 const lines = el("lines");
 const browse = document.querySelector<HTMLButtonElement>("#browse")!;
+const structure = el("structure") as HTMLButtonElement;
+structure.onclick = () =>
+  execute(source.value, filename, steps.valueAsNumber, "structure");
+function loadModule(contents: string, file: string) {
+  invariant.value = "";
+  source.value = contents;
+  source.scrollTop = source.scrollLeft = 0;
+  lineNumbers();
+  el("source-name").textContent = filename = file;
+}
 function lineNumbers() {
   const count = source.value.split("\n").length;
   lines.textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
@@ -712,7 +732,16 @@ source.value = order;
 lineNumbers();
 
 function busy(label?: string) {
-  for (const control of [source, model, browse, steps, invariant, run, explore])
+  for (const control of [
+    source,
+    model,
+    browse,
+    structure,
+    steps,
+    invariant,
+    run,
+    explore,
+  ])
     control.disabled = !!label;
   run.textContent = label === "Running…" ? label : "Run";
   explore.textContent = label === "Exploring…" ? label : "Explore";
@@ -741,11 +770,7 @@ model.onchange = async () => {
       busy();
       return;
     }
-    invariant.value = "";
-    source.value = contents;
-    source.scrollTop = source.scrollLeft = 0;
-    lineNumbers();
-    el("source-name").textContent = filename = file.name;
+    loadModule(contents, file.name);
     busy();
   } catch (error) {
     busy();
@@ -839,23 +864,33 @@ function execute(
   src: string,
   file: string,
   maxSteps: number,
-  exploration?: {
-    invariant: string;
-    onExplore?: (session: ReturnType<typeof mount>) => void;
-  },
+  exploration?:
+    | "structure"
+    | {
+        invariant: string;
+        onExplore?: (session: ReturnType<typeof mount>) => void;
+      },
 ) {
-  const discover = !!exploration;
+  const discover = typeof exploration === "object";
   if (run.disabled) return;
   try {
     const worker = new Worker(new URL("./quint.worker.ts", import.meta.url), {
       type: "module",
     });
-    busy(discover ? "Exploring…" : "Running…");
+    busy(
+      discover
+        ? "Exploring…"
+        : exploration === "structure"
+          ? "Parsing…"
+          : "Running…",
+    );
     const complete = (result: QuintResult) => {
       if (worker !== active?.worker) return;
       finish();
       if ("error" in result) return fail(result.error);
       try {
+        if ("spec" in result)
+          return showStructure(result.spec, src, explorer?.context(src));
         if ("space" in result) {
           const session = openSpace(
             result.space,
@@ -863,7 +898,7 @@ function execute(
             undefined,
             result.provenance,
           );
-          exploration?.onExplore?.(session);
+          if (discover) exploration.onExplore?.(session);
         } else load(result.trace, file);
         dialog.close();
       } catch (error) {
@@ -884,7 +919,8 @@ function execute(
       source: src,
       maxSteps,
       explore: discover,
-      invariant: exploration?.invariant,
+      structure: exploration === "structure",
+      invariant: discover ? exploration.invariant : undefined,
     });
   } catch (error) {
     finish();
@@ -894,7 +930,11 @@ function execute(
 switchView("trace");
 draw();
 
-if (
+if (location.search === "?structure") {
+  loadModule(checkout, "checkout.qnt");
+  dialog.showModal();
+  structure.click();
+} else if (
   [
     "?explore",
     "?source",
