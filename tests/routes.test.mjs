@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { follow, shortest, toTrace } from "../src/routes.ts";
+import { follow, shortest, toTrace, traversal } from "../src/routes.ts";
 const space = {
   vars: ["x"],
   roots: [0, 1],
@@ -38,4 +38,20 @@ test("a chosen route preserves its root and repeats, then drops the replaced suf
     [3, 2],
   ]);
   assert.throws(() => follow(space, end, 1, 0));
+});
+
+test("only an adjacent move on the same prefix crosses a specific edge", () => {
+  const at = (edges, cursor = edges.length, root = 0) => ({
+    route: { root, edges },
+    cursor,
+  });
+  const before = at([0, 2, 3], 1);
+  const loop = at([0, 2]);
+  assert.deepEqual(traversal(before, loop), { edge: 2, reverse: false });
+  assert.deepEqual(traversal(loop, before), { edge: 2, reverse: true });
+  assert.deepEqual(traversal(before, at([0, 3])), { edge: 3, reverse: false });
+  assert.equal(traversal(loop, at([])), undefined);
+  assert.equal(traversal(before, at([1, 3], 2, 1)), undefined);
+  assert.equal(traversal(at([0, 2]), at([0, 3])), undefined);
+  assert.equal(traversal(at([0, 3]), at([0, 2, 3])), undefined);
 });

@@ -44,3 +44,16 @@ export function toTrace(space: Space, route: Route) {
     })),
   };
 }
+
+export type Position = { route: Route; cursor: number };
+
+export function traversal(a: Position, b: Position) {
+  if (a.route.root !== b.route.root || Math.abs(a.cursor - b.cursor) !== 1)
+    return;
+  const reverse = b.cursor < a.cursor;
+  const [shorter, longer] = reverse ? [b, a] : [a, b];
+  if (shorter.route !== longer.route)
+    for (let i = 0; i < shorter.cursor; i++)
+      if (shorter.route.edges[i] !== longer.route.edges[i]) return;
+  return { edge: longer.route.edges[shorter.cursor], reverse };
+}
