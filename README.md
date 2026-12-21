@@ -2,7 +2,7 @@
 
 Explore a Quint state space, run a single simulation or open a recorded trace in your browser. Select a step to see what changed, then attach a [Tenkei](https://github.com/bokuweb/tenkei) report to find where an implementation diverged. Files stay in the browser.
 
-![A refund path with a previous shipping branch shown in teal](docs/explorer.png)
+![A payment retry with the paid flag shown on all six states](docs/explorer.png)
 
 ## Try it
 
@@ -17,13 +17,19 @@ Open the local URL printed by Vite. The example starts on a payment retry. Click
 
 Choose **Attach Tenkei report** and select [examples/order.tenkei.json](examples/order.tenkei.json). Step 4 turns red. The model marks the order as shipped while the simulated implementation reports false. The example report comes from Tenkei's Rust `conformance::check` with that single observation changed.
 
+Open **Examples** to choose a scenario. Append `?workspace` to the local URL to start at **Paid** after a decline and retry. The cards show where `observation.paid` changed and what a refund would do to it.
+
+![Six interactive examples](docs/gallery.png)
+
 ## Explore branches
 
-Choose **Explore demo** or append `?explore` to the local URL to open [checkout.qnt](examples/checkout.qnt). Try **decline** → **pay** → **ship**. Go back to **Paid** on the path and choose **refund**. **Save ITF** now exports the retry followed by the refund, with no shipping step.
+Choose **Examples** → **Explore the map** or append `?explore` to the local URL to open [checkout.qnt](examples/checkout.qnt). Try **decline** → **pay** → **ship**. Go back to **Paid** on the path and choose **refund**. **Save ITF** now exports the retry followed by the refund, with no shipping step.
 
 - **Map** shows reachable states. Hover or focus a transition to preview its changes. Choose an outgoing edge or a transition in the inspector to take it. Repeated visits share a node when all model variables, including `command`, match. Use **Find state** (Cmd/Ctrl+K) to jump to a state by a shortest path.
 - **Path** shows each visit separately. Select a step to inspect it or replay the route.
 - **Values** aligns variable histories by step. Select a column to inspect that step in any view. Long traces use a sliding window of up to 128 steps and display up to 200 fields.
+
+Use **Toggle overview** to see the full map and click a region to pan there. The overview opens automatically above ten states on wide maps. Click the zoom percentage to return to 100% or **Fit to view** to see all states. Press **F** to hide the inspector and navigation. **Esc** brings them back.
 
 The theme selector in the header follows the system by default and remembers **Light** or **Dark** in this browser.
 
@@ -35,7 +41,7 @@ For your own model, choose **Run Quint**, load a standalone module and choose **
 
 Append `?progress` to the local URL to see a checkout with four of six transitions tried. Select **cancel** to take the shortest path ending in that transition. Undo returns to the previous route and keeps the visit recorded.
 
-Open the **tried** meter on **Map** to see the remaining transitions or choose **All**. Violet lines show the current path. Teal lines show transitions tried on other paths. Two different ways to reach the same state count separately. Previewing a choice leaves the counts unchanged. They cover only the graph discovered within the exploration limits.
+Open the **tried** meter on **Map** to see the remaining transitions or choose **All**. Blue lines show the current path. Teal lines show transitions tried on other paths. Two different ways to reach the same state count separately. Previewing a choice leaves the counts unchanged. They cover only the graph discovered within the exploration limits.
 
 ![Exploration progress showing two remaining transitions](docs/progress.png)
 
@@ -49,9 +55,10 @@ The file contains the discovered graph and its variable values, the current and 
 
 Append `?motion` to the local URL to replay a declined payment, a successful retry and shipment. If your system prefers reduced motion, press **Play** to start.
 
-- In **Map**, dashed arrows show untried choices from the selected state and solid violet arrows show the path taken. Hover or focus a branch, an outgoing edge or its destination to preview the changes. The preview leaves your path and watched value untouched.
+- In **Map**, dashed arrows show untried choices from the selected state and solid blue arrows show the path taken. Hover or focus a branch, an outgoing edge or its destination to preview the changes. The preview leaves your path and watched value untouched.
 - Step forward or back in **Map** or **Path** to follow the moving marker. A jump to a distant step skips the animation. Playback speed controls the transition timing.
-- Select a variable name in the inspector to watch its value. Each segment covers consecutive steps with the same value. Click a segment to go to its start or use **Previous change** and **Next change** to skip repeats. The watch follows branch changes and clears when you load another trace or exploration.
+- Select a variable name in the inspector to show its value on each map and path card. Each segment covers consecutive steps with the same value. Click a segment to go to its start or use **Previous change** and **Next change** to skip repeats. The watch follows branch changes and clears when you load another trace or exploration.
+- Press **B** or use the bookmark button on an intermediate step to pause playback at that visit. Press **Play** to continue. Changing the route or loading another file clears these stops. Saved sessions omit them.
 
 ## Compare two paths
 
