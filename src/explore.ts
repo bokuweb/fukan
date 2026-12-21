@@ -49,12 +49,11 @@ export function explore({
   check,
 }: Model) {
   const steps = alternatives(step);
-  const { data: provenance, guards } = evidence(
-    source,
-    sourceMap,
-    steps,
-    table,
-  );
+  const {
+    data: provenance,
+    guards,
+    explainCheck,
+  } = evidence(source, sourceMap, steps, table, invariant?.expr);
   const space: Space = {
     vars,
     nodes: [],
@@ -192,7 +191,10 @@ export function explore({
       if (result.isLeft()) check([result.value]);
       else if (result.value.kind !== "bool")
         throw Error(`Invariant "${invariant.name}" must return a Boolean.`);
-      else if (!result.value.value) space.check.violations.push(id);
+      else {
+        if (!result.value.value) space.check.violations.push(id);
+        explainCheck(space.nodes[id].state, result.value.value);
+      }
     }
   }
   checkNewStates(0);

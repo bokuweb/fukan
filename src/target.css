@@ -8,7 +8,7 @@
   gap: 5px;
 }
 #target-dialog {
-  width: min(486px, 94vw);
+  width: min(550px, 94vw);
   padding: 22px;
   max-height: 94dvh;
   form {
@@ -49,6 +49,59 @@
   #close-target:hover {
     background: var(--control);
   }
+  .target-match,
+  #target-mode-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .target-match {
+    justify-content: space-between;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  #target-mode {
+    width: auto;
+    min-height: 28px;
+    font: inherit;
+    padding: 4px 7px;
+  }
+  #target-add,
+  .target-remove {
+    color: var(--accent);
+    font-size: 12px;
+    padding: 4px 8px;
+    min-height: 28px;
+    background: var(--tint);
+    border: 1px solid var(--active-line);
+  }
+  #target-add {
+    margin-left: auto;
+  }
+  #target-rows {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .target-condition + .target-condition {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  .target-condition:not(:only-child) {
+    grid-template-columns: minmax(0, 1.6fr) 72px minmax(0, 1fr) 28px;
+  }
+  .target-remove {
+    font-size: 18px;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    align-self: end;
+    height: 37px;
+  }
+  .target-remove:hover {
+    background: var(--control);
+    color: var(--text);
+  }
   .target-condition {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) 74px minmax(0, 1fr);
@@ -59,8 +112,8 @@
     gap: 6px;
     min-width: 0;
   }
-  .target-condition:has([hidden]) label:first-child {
-    grid-column: 1/-1;
+  .target-condition:has(:where(label[hidden])) label:first-child {
+    grid-column: 1/4;
   }
   label,
   legend {
@@ -92,8 +145,8 @@
     color: var(--muted);
     font-size: 12px;
   }
-  #target-example {
-    margin-top: -8px;
+  .target-example {
+    grid-column: 1/-1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -170,7 +223,12 @@
   }
   .target-footer {
     border-top: 1px solid var(--line);
-    padding-top: 16px;
+    position: sticky;
+    bottom: -22px;
+    z-index: 1;
+    padding-block: 12px;
+    background: var(--surface);
+    margin-bottom: -12px;
     flex-wrap: wrap;
   }
   #target-budget {
@@ -190,6 +248,7 @@ section:has(#map[hidden]) #search-result {
   align-items: center;
   gap: 8px;
   flex: none;
+  flex-wrap: wrap;
   padding: 7px 16px;
   background: var(--canvas);
   border-bottom: 1px solid var(--line);
@@ -253,13 +312,67 @@ section:has(#map[hidden]) #search-result {
   #target-dialog {
     padding: 16px;
   }
-  #target-dialog .target-condition {
-    grid-template-columns: 1fr 2fr;
+  #target-dialog .target-condition,
+  #target-dialog .target-condition:not(:only-child) {
+    grid-template-columns: 74px 1fr 28px;
   }
-  #target-dialog .target-condition label:first-child {
+  #target-dialog .target-condition label:nth-child(3) {
+    grid-column: 2/-1;
+  }
+  #target-dialog .target-condition .target-remove {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  #target-dialog .target-condition:not(:only-child) label:first-child {
+    grid-column: 1/3;
+  }
+  #target-dialog:has(.target-condition:nth-child(3)) {
+    form {
+      gap: 12px;
+    }
+    .target-condition {
+      gap: 5px;
+    }
+    .target-condition label {
+      gap: 3px;
+    }
+    .target-condition + .target-condition {
+      padding-top: 7px;
+    }
+    #target-rows {
+      gap: 7px;
+    }
+    select,
+    input:not([type="radio"]) {
+      min-height: 32px;
+      padding-block: 5px;
+    }
+    fieldset svg {
+      height: 61px;
+      margin-bottom: 5px;
+    }
+    fieldset label {
+      padding: 6px;
+    }
+    fieldset small {
+      margin-top: 2px;
+    }
+  }
+  #target-dialog .target-match {
+    gap: 4px;
+  }
+  #target-dialog #target-mode-label {
+    gap: 4px;
+  }
+  #target-dialog #target-add {
+    padding: 4px;
+  }
+  #target-dialog .target-condition:only-child label:first-child {
     grid-column: 1/-1;
   }
+
   #target-dialog .target-footer {
+    bottom: -16px;
     gap: 6px;
   }
   #target-dialog #run-search {
@@ -271,4 +384,33 @@ section:has(#map[hidden]) #search-result {
   #target-dialog fieldset small {
     font-size: 11px;
   }
+}
+#condition-results {
+  order: 2;
+  flex-basis: 100%;
+  min-width: 0;
+}
+#condition-results summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 550;
+}
+#condition-results ul {
+  max-height: min(16dvh, 136px);
+  overflow: auto;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+#condition-results li {
+  background: var(--control);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font:
+    12px ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
 }

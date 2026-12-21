@@ -1,3 +1,4 @@
+import release from "../examples/release.qnt?raw";
 import type { Strategy, SearchResult, Continuation } from "./strategy";
 import { openTarget, resetTarget, showResult } from "./target";
 import frontier from "../examples/frontier.qnt?raw";
@@ -316,6 +317,9 @@ function focusMode(enabled: boolean) {
   focusLanes?.(index);
 }
 focusButton.onclick = () => focusMode(focusButton.ariaPressed !== "true");
+el("counterexample").addEventListener("beforetoggle", (e) => {
+  if (e.newState === "open") stop();
+});
 const library = el("gallery") as HTMLDialogElement;
 gallery((mode) => (mode ? demo(mode) : el("demo").click()));
 el("examples").onclick = () => {
@@ -525,6 +529,7 @@ document.onkeydown = (e) => {
     el("recheck").hasAttribute("open") ||
     el("spec").hasAttribute("open") ||
     el("target-dialog").hasAttribute("open") ||
+    el("counterexample").hasAttribute("open") ||
     finder.open ||
     progressDialog.open ||
     library.open ||
@@ -675,7 +680,7 @@ function load(
 el("demo").onclick = () => {
   if (
     documents.length < 2 &&
-    [checkout, dispatch, guards, frontier].includes(source.value)
+    [checkout, dispatch, guards, frontier, release].includes(source.value)
   ) {
     invariant.value = "";
     source.value = order;
@@ -930,6 +935,20 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?counterexample": (session) => {
+      session.followLabel("review");
+      session.followLabel("publish");
+      el("explain").click();
+    },
+    "?compound": () =>
+      chooseTarget({
+        kind: "all",
+        conditions: [
+          { kind: "field", field: "phase", op: "=", value: "Live" },
+          { kind: "field", field: "reviews", op: "<", value: "2" },
+          { kind: "violation" },
+        ],
+      }),
     "?frontier": (session) => {
       session.followLabel("left");
       session.followLabel("right");
@@ -958,27 +977,27 @@ function demo(mode = "") {
   };
   stop();
   dialog.showModal();
-  const checkName = mode === "?check" ? "noRefund" : "";
-  const guidedDemo = mode === "?guide";
-  const tree = mode === "?frontier" || mode === "?target";
-  const modelSource = tree
-    ? frontier
-    : mode === "?guards"
-      ? guards
-      : guidedDemo
-        ? dispatch
-        : checkout;
-  const file = tree
-    ? "frontier.qnt"
-    : mode === "?guards"
-      ? "guards.qnt"
-      : guidedDemo
-        ? "dispatch.qnt"
-        : "checkout.qnt";
-  const depth = tree ? 2 : guidedDemo ? 8 : 5;
+  const tree = [frontier, "frontier.qnt", 2] as const;
+  const scenarios: Record<string, readonly [string, string, number, string?]> =
+    {
+      "?frontier": tree,
+      "?target": tree,
+      "?guide": [dispatch, "dispatch.qnt", 8],
+      "?guards": [guards, "guards.qnt", 5],
+      "?compound": [release, "release.qnt", 1, "safeRelease"],
+      "?counterexample": [release, "release.qnt", 4, "safeRelease"],
+      "?check": [checkout, "checkout.qnt", 5, "noRefund"],
+    };
+  const [modelSource, file, depth, checkName = ""] = scenarios[mode] ?? [
+    checkout,
+    "checkout.qnt",
+    5,
+  ];
   if (
     documents.length < 2 &&
-    [order, checkout, dispatch, guards, frontier].includes(source.value)
+    [order, checkout, dispatch, guards, frontier, release].includes(
+      source.value,
+    )
   ) {
     invariant.value = checkName;
     source.value = modelSource;
@@ -1027,7 +1046,7 @@ dismiss.onclick = () => {
 function searchTarget(strategy: Strategy) {
   revisit({ strategy });
 }
-function chooseTarget(seed?: string) {
+function chooseTarget(seed?: string | Strategy["goal"]) {
   if (!explorer) return;
   stop();
   openTarget(
@@ -1247,7 +1266,9 @@ function projectDemo(mode: string) {
   const check = queues ? "bothSafe" : "stockSafe";
   if (
     !documents.length &&
-    [order, checkout, dispatch, guards, frontier].includes(source.value)
+    [order, checkout, dispatch, guards, frontier, release].includes(
+      source.value,
+    )
   ) {
     loadFiles(project);
     invariant.value = check;
@@ -1287,6 +1308,8 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?counterexample",
+    "?compound",
     "?target",
     "?frontier",
     "?guards",

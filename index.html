@@ -184,23 +184,43 @@
           ></button>
         </div>
         <p id="target-scope"></p>
-        <div class="target-condition">
-          <label>Stop when<select id="target-field" required></select></label>
-          <label
-            >Operator<select id="target-op">
-              <option>=</option>
-              <option value="!=">≠</option>
-              <option>&lt;</option>
-              <option value="&lt;=">≤</option>
-              <option>&gt;</option>
-              <option value="&gt;=">≥</option>
-            </select></label
-          >
-          <label
-            >Value<input id="target-value" required autocomplete="off"
-          /></label>
+        <div class="target-rules">
+          <div class="target-match">
+            <label id="target-mode-label" hidden
+              >Match<select id="target-mode">
+                <option value="all">All conditions</option>
+                <option value="any">Any condition</option>
+              </select></label
+            >
+            <button type="button" id="target-add">+ Add condition</button>
+          </div>
+          <div id="target-rows"></div>
         </div>
-        <small id="target-example"></small>
+        <template id="condition-template"
+          ><div class="target-condition" role="group">
+            <label>Field<select class="target-field" required></select></label>
+            <label
+              >Operator<select class="target-op">
+                <option>=</option>
+                <option value="!=">≠</option>
+                <option>&lt;</option>
+                <option value="&lt;=">≤</option>
+                <option>&gt;</option>
+                <option value="&gt;=">≥</option>
+              </select></label
+            >
+            <label
+              >Value<input class="target-value" required autocomplete="off"
+            /></label>
+            <button
+              type="button"
+              class="target-remove"
+              title="Remove condition"
+            >
+              ×
+            </button>
+            <small class="target-example"></small></div
+        ></template>
         <fieldset>
           <legend>Expansion order</legend>
           <label
@@ -262,6 +282,7 @@
         </div>
       </form>
     </dialog>
+    <dialog id="counterexample" aria-labelledby="failure-title"></dialog>
     <dialog id="finder" aria-label="Find a state">
       <form method="dialog" class="search-bar">
         <input
@@ -333,6 +354,10 @@
         </nav>
         <div id="search-result" hidden role="status">
           <button id="result-state"></button><span></span>
+          <details id="condition-results" hidden>
+            <summary></summary>
+            <ul></ul>
+          </details>
           <button id="resume-search">Continue</button>
           <button id="edit-search">Edit</button>
           <button id="clear-search" aria-label="Dismiss search result"></button>
@@ -430,6 +455,7 @@
               <code id="state-id"></code><strong id="current-state"></strong>
             </div>
             <button id="check-result" hidden></button>
+            <button id="explain" aria-haspopup="dialog" hidden></button>
             <div id="itinerary" hidden>
               <b>Route history</b>
               <div id="visits"></div>

@@ -3,6 +3,18 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?compound",
+    title: "Combine conditions",
+    description: "Find a live release with too few reviews.",
+    diagram: `<g class="blue"><path d="M48 16H69Q80 16 80 26V46Q80 56 69 56H48M48 36H122"/><rect x="10" y="8" width="38" height="16" rx="5"/><rect x="10" y="28" width="38" height="16" rx="5"/><rect x="10" y="48" width="38" height="16" rx="5"/></g><g class="green"><circle cx="139" cy="36" r="17"/><path d="m131 36 6 6 10-12"/></g>`,
+  },
+  {
+    mode: "?counterexample",
+    title: "Explain a violation",
+    description: "Trace a failed check and try the passing branch.",
+    diagram: `<path d="M52 36C83 36 81 15 118 15M52 36C83 36 81 56 118 56"/><g class="blue"><rect x="10" y="24" width="42" height="24" rx="6"/></g><g class="red"><rect x="118" y="4" width="48" height="22" rx="6"/><path d="M138 11L146 19M138 19L146 11"/></g><g class="green"><rect x="118" y="45" width="48" height="22" rx="6"/><path d="m136 56 4 4 8-9"/></g>`,
+  },
+  {
     mode: "?target",
     title: "Find a target state",
     description: "Search for n = 42 and trace the path to it.",

@@ -137,13 +137,21 @@ Open **Examples → Find a target state** or append `?target` to the local URL. 
 
 ![Breadth and depth priority with the first three expansions numbered](docs/target.png)
 
-Use **Target** on a live map to choose a field and value. Integers support all six comparisons. For other values, use equality or inequality with the displayed value. If you supplied an invariant, select its violation from **Stop when**. For a saved model, first choose **Re-run saved model**.
+Use **Target** on a live map to choose a field and value. Integers support all six comparisons. For other values, use equality or inequality with the displayed value. If you supplied an invariant, select its violation under **Field**. For a saved model, first choose **Re-run saved model**.
 
 Search checks all known states first, including other branches and initial states. It then expands one state at a time. **Breadth first** picks the shallowest eligible state. **Depth first** picks the deepest. Ties go to the lowest state ID. The numbers illustrate the order on a fresh binary tree.
 
 Set a budget of 1 to 128 expansions. **Continue** spends another budget on the remaining frontier. **Cancel** discards the current request. A budget stop or cutoff leaves some states unchecked. Save with source to replay the completed expansions in order.
 
 Large maps draw cards near the viewport and switch to a compact SVG at low zoom. Select a block or a search result to read its state at normal scale. To compare two production previews, run `node scripts/benchmark-map.mjs <baseline-url> <candidate-url>`. It measures the last expansion from 515 to 1,024 states and checks that S1023 can be selected.
+
+### Combine conditions
+
+Open `?compound` and choose **Search** to find a live release with fewer than two reviews that violates `safeRelease`. Expand the result to see which conditions matched.
+
+![Searching for a release with three conditions](docs/compound.png)
+
+Use **Add condition** to combine field comparisons and invariant violations. **All conditions** requires every condition to hold in the same state. **Any condition** accepts a state that matches at least one. The selection applies to the whole list.
 
 ## Choose a branch
 
@@ -219,6 +227,16 @@ Open `?check` to explore the checkout with `noRefund` enabled. The model allows 
 ![A shortest path to a state that violates noRefund](docs/check.png)
 
 In **Run Quint**, enter the name of a Boolean `val` or `invariant` visible from the entry module in **Invariant** and choose **Explore**. Fukan evaluates it on each discovered state, including initial states and states at the depth limit. Use **Next violation** to cycle through failures. A clean result covers only the states checked. **Run** samples a trace without checking the invariant.
+
+### Explain a violation
+
+Open `?counterexample` or choose **Explain violation** on a failing path. In the release example, `publish` changes the phase to `Live` after just one review. The approval passes, but the release requires two reviews.
+
+![The failing publish transition and a second review that keeps the invariant true](docs/counterexample.png)
+
+Choose a failure on the current path and follow an input to the step that last changed it. **References** opens the source relationships. An initial violation has no incoming transition. When Fukan cannot evaluate an expression reliably, it marks the result **Unknown**. Quint determines whether the state violates the invariant.
+
+Preview a passing transition from the same parent before choosing **Take branch**. The alternative passes at the next state. Later transitions can still fail. **Undo** restores the original path.
 
 ## Run a Quint model
 

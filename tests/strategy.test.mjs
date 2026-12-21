@@ -93,3 +93,31 @@ test("quoted and plain strings match without numeric coercion", () => {
   assert.equal(run('"42"').match, 0);
   assert.equal(run("41", ">").reason, "exhausted");
 });
+
+test("compound goals evaluate all clauses on the same state, including failures", () => {
+  const space = {
+    nodes: [
+      { state: { n: 1 }, depth: 0 },
+      { state: { n: 2 }, depth: 1 },
+      { state: { n: 3 }, depth: 2 },
+    ],
+    check: { violations: [2] },
+  };
+  const field = { kind: "field", field: "n", op: ">", value: "1" };
+  const run = (kind, conditions) =>
+    search(
+      space,
+      { goal: { kind, conditions }, budget: 2, order: "breadth" },
+      assert.fail,
+    );
+  const conditions = [field, { kind: "violation" }];
+  assert.equal(run("all", conditions).match, 2);
+  assert.equal(run("any", conditions).match, 1);
+  assert.deepEqual(run("any", conditions).satisfied, [true, false]);
+  assert.equal(
+    run("all", [{ ...field, op: "<", value: "3" }, { kind: "violation" }])
+      .reason,
+    "exhausted",
+  );
+  assert.throws(() => run("all", []), /at least one/);
+});
