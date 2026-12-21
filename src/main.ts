@@ -99,6 +99,9 @@ for (const [id, icon] of Object.entries({
   next: StepForward,
   download: Download,
   "save-session": Save,
+  "save-model": FileCode2,
+  "restore-model": RotateCcw,
+  "extend-model": GitBranch,
   "file-icon": FileJson,
   "panel-icon": PanelRight,
   browse: FileCode2,
@@ -639,7 +642,7 @@ function load(
 el("demo").onclick = () => {
   if (
     documents.length < 2 &&
-    (source.value === checkout || source.value === dispatch)
+    [checkout, dispatch, guards].includes(source.value)
   ) {
     invariant.value = "";
     source.value = order;

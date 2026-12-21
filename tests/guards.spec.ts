@@ -77,3 +77,17 @@ test("partial knowledge never turns an unexplained alternative into a blocker", 
   ]);
   await expect(page.locator(".guard-route")).toContainText("No route found");
 });
+
+test("distinguish two pay branches by their source location", async ({
+  page,
+}) => {
+  await page.goto("/?explore");
+  await page.locator("#blocked-toggle").click();
+  await expect(page.locator(".flow-choices")).toContainText("pay");
+  const retry = page
+    .locator(".blocked-branches details")
+    .filter({ hasText: "pay · L17" });
+  await retry.locator("summary").click();
+  await expect(retry).toContainText('Need "Declined"');
+  await expect(retry).toContainText("Preview decline");
+});

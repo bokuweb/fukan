@@ -167,3 +167,20 @@ button.guard-leaf:hover code {
     animation: flow-in 0.18s ease-out;
   }
 }
+#blocked-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-color: transparent;
+  background: var(--control);
+  color: var(--muted);
+  font-size: 12px;
+}
+#blocked-toggle svg:last-child {
+  margin-left: auto;
+}
+#blocked-toggle:hover {
+  color: var(--accent);
+  background: var(--tint);
+}

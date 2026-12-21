@@ -109,12 +109,24 @@ export function blockedBranches(
   );
   if (!blocked.length) return panel;
   panel.append(node("b", "Blocked at S" + current));
+  const labels = data.byState[current].map((g, i) => {
+    const example = data.byEdge.findIndex((ids) => ids.includes(i));
+    return g.label ?? space.edges[example]?.label ?? "Branch " + (i + 1);
+  });
   for (const { guard, index } of blocked) {
     const card = node("details");
     const title = node("summary");
-    const example = data.byEdge.findIndex((ids) => ids.includes(index));
-    const label =
-      guard.label ?? space.edges[example]?.label ?? "Branch " + (index + 1);
+    let label = labels[index];
+    if (labels.some((name, i) => i !== index && name === label)) {
+      const { start } = data.branches[index];
+      const file = data.project.files.find(
+        (f) => f.start <= start && start < f.end,
+      );
+      const line = data.project.source
+        .slice(file?.start ?? 0, start)
+        .split("\n").length;
+      label += " · L" + line;
+    }
     title.append(
       createElement(LockKeyhole),
       node("strong", label),
