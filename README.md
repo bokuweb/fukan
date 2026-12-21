@@ -23,7 +23,7 @@ Open **Examples** to choose a scenario. Append `?workspace` to the local URL to 
 
 ## Read a specification without running it
 
-Open a standalone `.qnt` file with **Open file**, drop it onto Fukan or choose **Structure** in the Quint editor. Append `?structure` to the local URL to inspect [checkout.qnt](examples/checkout.qnt). The parser resolves names without simulating the model or requiring `init` and `step`.
+Open a `.qnt` file with **Open file**, drop it onto Fukan or choose **Structure** in the Quint editor. Append `?structure` to the local URL to inspect [checkout.qnt](examples/checkout.qnt). The parser resolves names without simulating the model or requiring `init` and `step`.
 
 ![Checkout action alternatives with a pay call selected](docs/structure.png)
 
@@ -32,6 +32,20 @@ Select an action to see its body. **any** groups alternatives and **all** groups
 Select a call to highlight its exact location. The arrow opens the called action. Select an expression in the source pane to focus the matching node. For example, the two calls to `move("pay", ...)` appear on different lines and have different guards.
 
 Opening **Structure** after exploration adds the guard results at the selected state and marks branches on the path to it. Editing the source switches back to the static view until it matches the run again. Press **Esc** to return to the editor.
+
+### Trace dependencies
+
+Append `?dependencies` to the local URL to open [warehouse.qnt](examples/warehouse.qnt). Hover or focus a card to trace its connections. Select it to highlight the expression and related declarations. Select it again to clear the highlight.
+
+- **Variables** follows the selected action. Select `revenue′` in `step`. The new revenue depends on the current revenue and on stock and orders through `batch`. The guard reads `paused`, so it appears on the left without a line to an assignment. Switch to `init` to see writes with no state inputs.
+- **Invariants** shows the state variables each invariant reads through expressions and helpers. Select `balanced` to locate the check and its two inputs. Quint values such as `batch` have a separate **Named value** label.
+- **Modules** shows imports, instances and exports in the file. Select a link target to locate the declaration. Use the module picker in the other views to switch context. Missing modules and imports from other files appear as **Unresolved**. In that case only the module map is available.
+
+These are static references across alternatives. The diagram does not establish which branches can run or whether an invariant holds. Instances of the same module share the original variable declarations.
+
+![Inputs to the next revenue value and the corresponding Quint assignment](docs/dependencies.png)
+
+![The balanced invariant reads stock and revenue](docs/invariants.png)
 
 ## Run to a decision
 
