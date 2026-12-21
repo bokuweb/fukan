@@ -11,10 +11,17 @@ export type FieldGoal = {
 
 export type Condition = FieldGoal | { kind: "violation" };
 
+export type Goal = Condition | { kind: "all" | "any"; conditions: Goal[] };
+export type Outcome = boolean | { met: boolean; children: Outcome[] };
+
+export function met(outcome: Outcome) {
+  return typeof outcome === "boolean" ? outcome : outcome.met;
+}
+
 export type Strategy = {
   order: "breadth" | "depth";
   budget: number;
-  goal: Condition | { kind: "all" | "any"; conditions: Condition[] };
+  goal: Goal;
 };
 
 export type Continuation = { expand: number[] } | { strategy: Strategy };
@@ -22,7 +29,7 @@ export type Continuation = { expand: number[] } | { strategy: Strategy };
 export type SearchResult = {
   batches: number[][];
   match?: number;
-  satisfied?: boolean[];
+  satisfied?: Outcome[];
   reason: "match" | "budget" | "exhausted" | "limited";
 };
 
@@ -65,9 +72,13 @@ export function search(
 ): SearchResult {
   if (!Number.isInteger(budget) || budget < 1 || budget > 128)
     throw Error("Choose a budget between 1 and 128 states.");
-  const conditions = "conditions" in goal ? goal.conditions : [goal];
-  if (!conditions.length) throw Error("Choose at least one condition.");
-  for (const condition of conditions) {
+  function validate(condition: Goal) {
+    if ("conditions" in condition) {
+      if (!condition.conditions.length)
+        throw Error("Choose at least one condition.");
+      condition.conditions.forEach(validate);
+      return;
+    }
     if (condition.kind === "violation" && !space.check)
       throw Error("Explore with an invariant before looking for a violation.");
     if (
@@ -78,14 +89,24 @@ export function search(
     )
       throw Error("Use an integer for this comparison.");
   }
+  validate(goal);
   function evaluate(id: number) {
     const values =
       goal.kind === "violation" ? undefined : fields(space.nodes[id].state);
-    return conditions.map((condition) =>
-      condition.kind === "violation"
+    function visit(condition: Goal): Outcome {
+      if ("conditions" in condition) {
+        const children = condition.conditions.map(visit);
+        return {
+          met:
+            condition.kind === "any" ? children.some(met) : children.every(met),
+          children,
+        };
+      }
+      return condition.kind === "violation"
         ? space.check!.violations.includes(id)
-        : matchesField(values?.get(condition.field), condition),
-    );
+        : matchesField(values?.get(condition.field), condition);
+    }
+    return visit(goal);
   }
 
   const batches: number[][] = [];
@@ -93,20 +114,23 @@ export function search(
   let checked = 0;
   for (;;) {
     let match: number | undefined;
+    let satisfied: Outcome[] | undefined;
     for (; checked < nodes.length; checked++) {
-      const node = nodes[checked];
-      const results = evaluate(checked);
-      const found =
-        goal.kind === "any" ? results.some(Boolean) : results.every(Boolean);
-      if (found && (match === undefined || node.depth < nodes[match].depth))
+      const outcome = evaluate(checked);
+      if (
+        met(outcome) &&
+        (match === undefined || nodes[checked].depth < nodes[match].depth)
+      ) {
         match = checked;
+        if (typeof outcome !== "boolean") satisfied = outcome.children;
+      }
     }
     if (match !== undefined)
       return {
         batches,
         match,
         reason: "match",
-        ...("conditions" in goal && { satisfied: evaluate(match) }),
+        ...(satisfied && { satisfied }),
       };
 
     let next: number | undefined;

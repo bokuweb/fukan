@@ -1,14 +1,22 @@
 import { fields, show, record } from "./trace";
 import type { Space } from "./space";
-import type { SearchResult, Strategy, FieldGoal, Condition } from "./strategy";
+import {
+  met,
+  type Goal,
+  type Outcome,
+  type SearchResult,
+  type Strategy,
+  type FieldGoal,
+  type Condition,
+} from "./strategy";
 import "./target.css";
 
 const dialog = document.querySelector<HTMLDialogElement>("#target-dialog")!;
 const form = dialog.querySelector("form")!;
 const budget = form.querySelector<HTMLInputElement>("#target-budget")!;
-const mode = form.querySelector<HTMLSelectElement>("#target-mode")!;
-const add = document.getElementById("target-add")!;
-const rows = document.getElementById("target-rows")!;
+const rules = form.querySelector<HTMLElement>(".target-rules")!;
+const groupTemplate =
+  document.querySelector<HTMLTemplateElement>("#group-template")!;
 const template = document.querySelector<HTMLTemplateElement>(
   "#condition-template",
 )!;
@@ -25,11 +33,11 @@ document.getElementById("clear-search")!.onclick = () => resetTarget(true);
 
 export function resetTarget(keepInputs = false) {
   result.hidden = true;
-  more.onclick = match.onclick = add.onclick = null;
+  more.onclick = match.onclick = null;
   form.onsubmit = null;
   if (keepInputs) return;
   form.reset();
-  rows.replaceChildren();
+  rules.replaceChildren();
 }
 
 function inputs(row: Element) {
@@ -51,14 +59,33 @@ function readRow(row: Element): Condition {
       };
 }
 
+function readGoal(row: Element): Goal {
+  if (!row.classList.contains("target-group")) return readRow(row);
+  const mode = row.querySelector<HTMLSelectElement>(".target-mode")!;
+  const rows = row.querySelector(".target-rows")!;
+  return {
+    kind: mode.value === "any" ? "any" : "all",
+    conditions: [...rows.children].map(readGoal),
+  };
+}
+
 function renumber() {
-  mode.parentElement!.hidden = rows.childElementCount === 1;
-  for (const [i, row] of [...rows.children].entries()) {
+  for (const [i, group] of rules.querySelectorAll(".target-group").entries()) {
+    const rows = group.querySelector(".target-rows")!;
+    group.querySelector("label")!.hidden = rows.childElementCount === 1;
+    group.setAttribute("aria-label", i ? "Group " + i : "Search conditions");
+    const remove = group.querySelector<HTMLButtonElement>(".target-remove")!;
+    remove.hidden = !i || group.parentElement!.childElementCount === 1;
+    remove.ariaLabel = "Remove group " + i;
+  }
+  for (const [i, row] of rules
+    .querySelectorAll(".target-condition")
+    .entries()) {
     row.setAttribute("aria-label", "Condition " + (i + 1));
     for (const [name, control] of Object.entries(inputs(row)))
       control.id = "target-" + name + (i ? "-" + (i + 1) : "");
     const remove = row.querySelector<HTMLButtonElement>("button")!;
-    remove.hidden = rows.childElementCount === 1;
+    remove.hidden = row.parentElement!.childElementCount === 1;
     remove.ariaLabel = "Remove condition " + (i + 1);
   }
 }
@@ -81,7 +108,7 @@ export function openTarget(
     space.nodes.length +
     " known states, then expand until the first match.";
 
-  function append(condition?: Condition) {
+  function append(rows: Element, condition?: Condition) {
     const row = template.content.firstElementChild!.cloneNode(
       true,
     ) as HTMLElement;
@@ -93,17 +120,22 @@ export function openTarget(
     if (condition?.kind === "violation") field.value = "@violation";
     else {
       if (condition) field.value = condition.field;
-      else if (!rows.childElementCount && watched) field.value = watched;
-      else if (rows.childElementCount) {
+      else if (!rules.querySelector(".target-field") && watched)
+        field.value = watched;
+      else if (rules.querySelector(".target-field")) {
         const used = new Set(
-          [...rows.children].map((r) => inputs(r).field.value),
+          [...rules.querySelectorAll<HTMLSelectElement>(".target-field")].map(
+            (field) => field.value,
+          ),
         );
         field.value = keys.find((k) => !used.has(k)) ?? keys[0];
       }
       op.value = condition?.op ?? "=";
       value.value =
         condition?.value ??
-        (typeof seed === "string" && !rows.childElementCount ? seed : "");
+        (typeof seed === "string" && !rules.querySelector(".target-field")
+          ? seed
+          : "");
     }
     if (field.selectedIndex < 0) field.selectedIndex = 0;
     function update() {
@@ -144,31 +176,68 @@ export function openTarget(
         value.value && !value.value.trim() ? "Enter a value." : "",
       );
     update();
-    row.querySelector("button")!.onclick = () => {
-      row.remove();
-      renumber();
-      add.focus();
-    };
     rows.append(row);
     return field;
   }
-  let conditions = [...rows.children].map(readRow);
-  if (typeof seed === "object") {
-    conditions = "conditions" in seed ? seed.conditions : [seed];
-    if ("conditions" in seed) mode.value = seed.kind;
+
+  function group(parent: Element, kind: "all" | "any", conditions: Goal[]) {
+    const box = groupTemplate.content.firstElementChild!.cloneNode(
+      true,
+    ) as HTMLElement;
+    parent.append(box);
+    const rows = box.querySelector<HTMLElement>(".target-rows")!;
+    const mode = box.querySelector<HTMLSelectElement>(".target-mode")!;
+    const add = box.querySelector<HTMLButtonElement>(".target-add")!;
+    const subgroup = box.querySelector<HTMLButtonElement>(".target-add-group")!;
+    if (parent === rules) {
+      mode.id = "target-mode";
+      rows.id = "target-rows";
+      add.id = "target-add";
+      subgroup.id = "target-add-group";
+    }
+    mode.value = kind;
+    for (const item of conditions) {
+      if ("conditions" in item) group(rows, item.kind, item.conditions);
+      else append(rows, item);
+    }
+    if (!conditions.length) append(rows);
+    add.onclick = () => {
+      const field = append(rows);
+      renumber();
+      field.focus();
+    };
+    subgroup.onclick = () => {
+      const nested = group(rows, mode.value === "all" ? "any" : "all", []);
+      append(nested);
+      renumber();
+      inputs(nested).field.focus();
+    };
+    return rows;
   }
-  rows.replaceChildren();
-  if (conditions.length) conditions.forEach(append);
-  else append();
-  renumber();
-  add.onclick = () => {
-    const field = append();
+
+  rules.onclick = (event) => {
+    const button = (event.target as Element).closest(".target-remove");
+    if (!button) return;
+    const item = button.closest(".target-condition, .target-group")!;
+    const parent = item.parentElement!.closest(".target-group")!;
+    item.remove();
     renumber();
-    field.focus();
+    parent.querySelector<HTMLButtonElement>(".target-add")!.focus();
   };
+  const initial =
+    typeof seed === "object"
+      ? seed
+      : rules.firstElementChild
+        ? readGoal(rules.firstElementChild)
+        : undefined;
+  rules.replaceChildren();
+  if (initial && "conditions" in initial)
+    group(rules, initial.kind, initial.conditions);
+  else group(rules, "all", initial ? [initial] : []);
+  renumber();
   form.onsubmit = (e) => {
     e.preventDefault();
-    const conditions = [...rows.children].map(readRow);
+    const goal = readGoal(rules.firstElementChild!);
     dialog.close();
     run({
       order:
@@ -178,20 +247,47 @@ export function openTarget(
           : "depth",
       budget: budget.valueAsNumber,
       goal:
-        conditions.length === 1
-          ? conditions[0]
-          : { kind: mode.value === "any" ? "any" : "all", conditions },
+        "conditions" in goal &&
+        goal.conditions.length === 1 &&
+        !("conditions" in goal.conditions[0])
+          ? goal.conditions[0]
+          : goal,
     });
   };
   dialog.showModal();
-  const { value } = inputs(rows.firstElementChild!);
+  const { value } = inputs(rules);
   (value.disabled ? budget : value).select();
 }
 
-function describe(goal: Condition) {
+function describe(goal: Goal): string {
+  if ("conditions" in goal)
+    return (
+      (goal.kind === "all" ? "All" : "Any") + " of " + goal.conditions.length
+    );
   return goal.kind === "violation"
     ? "Invariant violation"
     : goal.field + " " + goal.op + " " + goal.value;
+}
+
+function checklist(conditions: Goal[], outcomes?: Outcome[]): HTMLLIElement[] {
+  return conditions.map((item, i) => {
+    const li = document.createElement("li");
+    const outcome = outcomes?.[i];
+    li.textContent =
+      (outcome === undefined ? "" : met(outcome) ? "✓ " : "× ") +
+      describe(item);
+    if ("conditions" in item) {
+      const list = document.createElement("ul");
+      list.append(
+        ...checklist(
+          item.conditions,
+          typeof outcome === "object" ? outcome.children : undefined,
+        ),
+      );
+      li.append(list);
+    }
+    return li;
+  });
 }
 
 export function showResult(
@@ -206,25 +302,16 @@ export function showResult(
   details.hidden = !("conditions" in goal);
   details.open = false;
   if ("conditions" in goal) {
-    const matched = search.satisfied?.filter(Boolean).length;
+    const matched = search.satisfied?.filter(met).length;
     details.querySelector("summary")!.textContent =
       matched === undefined
         ? "Conditions"
         : matched + " of " + goal.conditions.length + " met";
-    details.querySelector("ul")!.replaceChildren(
-      ...goal.conditions.map((item, i) => {
-        const li = document.createElement("li");
-        li.textContent =
-          (search.satisfied ? (search.satisfied[i] ? "✓ " : "× ") : "") +
-          describe(item);
-        return li;
-      }),
-    );
+    details
+      .querySelector("ul")!
+      .replaceChildren(...checklist(goal.conditions, search.satisfied));
   }
-  const condition =
-    "conditions" in goal
-      ? (goal.kind === "all" ? "All" : "Any") + " of " + goal.conditions.length
-      : describe(goal);
+  const condition = describe(goal);
   match.textContent = (id === undefined ? "" : "S" + id + " · ") + condition;
   match.title = match.textContent;
   match.toggleAttribute("disabled", id === undefined);

@@ -184,18 +184,25 @@
           ></button>
         </div>
         <p id="target-scope"></p>
-        <div class="target-rules">
-          <div class="target-match">
-            <label id="target-mode-label" hidden
-              >Match<select id="target-mode">
-                <option value="all">All conditions</option>
-                <option value="any">Any condition</option>
-              </select></label
-            >
-            <button type="button" id="target-add">+ Add condition</button>
+        <div class="target-rules"></div>
+        <template id="group-template">
+          <div class="target-group" role="group">
+            <div class="target-match">
+              <label
+                >Match<select class="target-mode">
+                  <option value="all">All (AND)</option>
+                  <option value="any">Any (OR)</option>
+                </select></label
+              >
+              <button type="button" class="target-add">+ Add condition</button>
+              <button type="button" class="target-add-group">+ Group</button>
+              <button type="button" class="target-remove" title="Remove group">
+                ×
+              </button>
+            </div>
+            <div class="target-rows"></div>
           </div>
-          <div id="target-rows"></div>
-        </div>
+        </template>
         <template id="condition-template"
           ><div class="target-condition" role="group">
             <label>Field<select class="target-field" required></select></label>

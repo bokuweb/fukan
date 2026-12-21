@@ -50,7 +50,7 @@
     background: var(--control);
   }
   .target-match,
-  #target-mode-label {
+  .target-match label {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -60,13 +60,13 @@
     margin-bottom: 10px;
     flex-wrap: wrap;
   }
-  #target-mode {
+  .target-mode {
     width: auto;
     min-height: 28px;
     font: inherit;
     padding: 4px 7px;
   }
-  #target-add,
+  :is(.target-add, .target-add-group),
   .target-remove {
     color: var(--accent);
     font-size: 12px;
@@ -75,10 +75,26 @@
     background: var(--tint);
     border: 1px solid var(--active-line);
   }
-  #target-add {
+  .target-add {
     margin-left: auto;
   }
-  #target-rows {
+  .target-group {
+    min-width: 0;
+  }
+  .target-rows > .target-group {
+    border-inline-start: 3px solid var(--active-line);
+    background: color-mix(in srgb, var(--tint) 45%, transparent);
+    padding: 8px 8px 8px 12px;
+    border-radius: 3px 10px 10px 3px;
+  }
+  .target-group:has(> .target-match .target-mode option[value="any"]:checked) {
+    border-inline-start-color: var(--accent);
+  }
+  .target-match .target-remove {
+    height: 28px;
+    align-self: center;
+  }
+  .target-rows {
     display: grid;
     gap: 12px;
     grid-template-columns: minmax(0, 1fr);
@@ -326,7 +342,10 @@ section:has(#map[hidden]) #search-result {
   #target-dialog .target-condition:not(:only-child) label:first-child {
     grid-column: 1/3;
   }
-  #target-dialog:has(.target-condition:nth-child(3)) {
+  #target-dialog:has(
+    .target-condition:nth-child(3),
+    .target-rows > .target-group
+  ) {
     form {
       gap: 12px;
     }
@@ -339,7 +358,7 @@ section:has(#map[hidden]) #search-result {
     .target-condition + .target-condition {
       padding-top: 7px;
     }
-    #target-rows {
+    .target-rows {
       gap: 7px;
     }
     select,
@@ -361,10 +380,24 @@ section:has(#map[hidden]) #search-result {
   #target-dialog .target-match {
     gap: 4px;
   }
-  #target-dialog #target-mode-label {
+  #target-dialog .target-rows .target-match {
+    justify-content: flex-start;
+    label {
+      flex-basis: calc(100% - 36px);
+      order: -2;
+    }
+    .target-remove {
+      order: -1;
+      margin-left: auto;
+    }
+    .target-add {
+      margin-left: 0;
+    }
+  }
+  #target-dialog .target-match label {
     gap: 4px;
   }
-  #target-dialog #target-add {
+  #target-dialog :is(.target-add, .target-add-group) {
     padding: 4px;
   }
   #target-dialog .target-condition:only-child label:first-child {
@@ -395,9 +428,11 @@ section:has(#map[hidden]) #search-result {
   color: var(--accent);
   font-weight: 550;
 }
-#condition-results ul {
+#condition-results > ul {
   max-height: min(16dvh, 136px);
   overflow: auto;
+}
+#condition-results ul {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
@@ -413,4 +448,10 @@ section:has(#map[hidden]) #search-result {
     12px ui-monospace,
     monospace;
   overflow-wrap: anywhere;
+}
+
+#condition-results li:has(> ul) {
+  border-inline-start: 3px solid var(--active-line);
+  background: var(--tint);
+  min-width: 0;
 }

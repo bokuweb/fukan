@@ -151,7 +151,13 @@ Open `?compound` and choose **Search** to find a live release with fewer than tw
 
 ![Searching for a release with three conditions](docs/compound.png)
 
-Use **Add condition** to combine field comparisons and invariant violations. **All conditions** requires every condition to hold in the same state. **Any condition** accepts a state that matches at least one. The selection applies to the whole list.
+Use **Add condition** for another field comparison or invariant violation. **All (AND)** requires every condition in the group to hold in the same state. **Any (OR)** accepts a state that matches at least one.
+
+Open `?groups` for `phase = Live AND (reviews = 0 OR safeRelease fails)`. The initial draft has zero reviews, but the outer AND excludes it. Select **Search** to find the live release with one review. Expand the result to see which alternative matched.
+
+![An OR group nested inside an AND search](docs/groups.png)
+
+Use **+ Group** inside any group to nest another expression. Each new group starts with the opposite operator. **Edit** preserves the grouping. **Continue** resumes the same search after a budget stop.
 
 ## Choose a branch
 
@@ -237,6 +243,16 @@ Open `?counterexample` or choose **Explain violation** on a failing path. In the
 Choose a failure on the current path and follow an input to the step that last changed it. **References** opens the source relationships. An initial violation has no incoming transition. When Fukan cannot evaluate an expression reliably, it marks the result **Unknown**. Quint determines whether the state violates the invariant.
 
 Preview a passing transition from the same parent before choosing **Take branch**. The alternative passes at the next state. Later transitions can still fail. **Undo** restores the original path.
+
+### Trace a value through earlier steps
+
+Open `?lineage` or choose **Trace inputs** from a violation with source and known inputs. In the billing example, the charge of 21 exceeds the limit of 20. The same transition clears both the subtotal and fee. The timeline shows the values it read before the reset.
+
+![Tracing the charge to the subtotal, quantity and initial cart](docs/history.png)
+
+Select **subtotal** to follow the calculation back to two items at 9 each. Select **fee** to see the initial fee of 3 instead. Switching inputs keeps the path intact. Select a step to inspect its state or **Back to violation** to compare alternatives.
+
+The history follows assignment inputs along the selected path. It skips direct copies such as `x' = x` and keeps recalculations even when the result is unchanged. It stops when a transition has multiple possible origins or the expression is unsupported, including conditional assignments and whole-record updates. Branch guards can affect reachability independently of the value calculation.
 
 ## Run a Quint model
 

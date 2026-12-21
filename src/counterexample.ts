@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -82,6 +83,24 @@ function clause(test: Guard, previous: Guard | undefined, inputs: Set<string>) {
     row.append(note);
   }
   return row;
+}
+
+function valueOrigin(
+  data: Provenance,
+  route: Route,
+  key: string,
+  step: number,
+) {
+  while (step > 0) {
+    const branches = data.byEdge[route.edges[step - 1]];
+    if (branches.length !== 1) return { step };
+    const assignment = data.assignments?.[branches[0]].find(
+      (a) => a.target === key,
+    );
+    if (!assignment?.copy) return { step, assignment };
+    step--;
+  }
+  return { step };
 }
 
 export function explainViolation(
@@ -218,6 +237,113 @@ export function explainViolation(
       item.append(delta);
       return item;
     }
+    function traceInputs(evidence: Provenance) {
+      const back = el("button", "Back to violation", "failure-link");
+      back.prepend(icon(ArrowLeft));
+      back.onclick = () => {
+        render(at);
+        document.getElementById("trace-inputs")?.focus();
+      };
+      const head = el("h3", "Value history", "history-title");
+      head.append(back);
+      const roots = el("div", "", "history-inputs");
+      const list = el("ol", "", "history");
+      const caption = el(
+        "small",
+        "Failed at step " + at + " · Select an input to trace its source.",
+      );
+      body.replaceChildren(head, caption);
+      if (observed.length > 1) body.append(roots);
+      body.append(list);
+      dialog.scrollTop = 0;
+      back.focus({ preventScroll: true });
+
+      function options(container: HTMLElement, keys: string[], step: number) {
+        const values = fields(space.nodes[ids[step]].state);
+        for (const key of keys) {
+          const button = el("button");
+          button.append(el("code", key), el("b", show(values.get(key))));
+          button.ariaPressed = "false";
+          button.onclick = () => {
+            const current = container.closest("li");
+            if (current) {
+              while (current.nextElementSibling)
+                current.nextElementSibling.remove();
+            } else list.replaceChildren();
+            followInput(button, key, step);
+            (
+              current?.nextElementSibling ?? list.firstElementChild
+            )?.scrollIntoView({ block: "nearest" });
+          };
+          container.append(button);
+        }
+      }
+      function followInput(selected: HTMLElement, key: string, step: number) {
+        const previewSteps = 8;
+        for (let i = 0; i < previewSteps; i++) {
+          for (const option of selected.parentElement!.querySelectorAll(
+            "button",
+          ))
+            option.ariaPressed = String(option === selected);
+          const origin = valueOrigin(evidence, route, key, step);
+          const { assignment } = origin;
+          step = origin.step;
+          const entry = el("li");
+          list.append(entry);
+          const line = el("div", "", "history-line");
+          const jump = el(
+            "button",
+            step
+              ? "Step " +
+                  step +
+                  " · " +
+                  space.edges[route.edges[step - 1]].label
+              : "Initial state",
+            "failure-link",
+          );
+          const destination = step;
+          jump.append(icon(ArrowUpRight));
+          jump.onclick = () => {
+            dialog.close();
+            seek(destination);
+          };
+          line.append(
+            el(
+              "code",
+              key + " = " + show(fields(space.nodes[ids[step]].state).get(key)),
+            ),
+            jump,
+          );
+          entry.append(line);
+          if (!step) break;
+          if (!assignment) {
+            entry.append(
+              el("small", "No unambiguous assignment for this step."),
+            );
+            break;
+          }
+          entry.append(el("code", assignment.expression, "history-expression"));
+          if (!assignment.inputs.length) {
+            entry.append(el("small", "No state inputs"));
+            break;
+          }
+          const inputs = el("div", "", "history-inputs");
+          step--;
+          inputs.append(el("small", "Reads at step " + step));
+          options(inputs, assignment.inputs, step);
+          entry.append(inputs);
+          if (i === previewSteps - 1) {
+            entry.append(el("small", "Choose an input to continue."));
+            break;
+          }
+          selected = inputs.querySelector("button")!;
+          key = assignment.inputs[0];
+        }
+      }
+      options(roots, observed, at);
+      const first = Math.max(0, observed.findIndex(changed));
+      followInput(roots.querySelectorAll("button")[first], observed[first], at);
+    }
     if (observed.length) {
       const tracked = new Map(
         observed.map((key) => [key, show(after.get(key))]),
@@ -248,7 +374,15 @@ export function explainViolation(
         item.append(jump);
         rows.append(item);
       }
-      body.append(el("h3", "Inputs and last changes"), rows);
+      const heading = el("h3", "Inputs and last changes");
+      if (at && data?.assignments) {
+        const trace = el("button", "Trace inputs", "failure-link");
+        trace.id = "trace-inputs";
+        trace.prepend(icon(GitBranch));
+        trace.onclick = () => traceInputs(data);
+        heading.append(trace);
+      }
+      body.append(heading, rows);
     }
     if (others.length) {
       const details = el("details");
