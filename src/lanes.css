@@ -1,0 +1,161 @@
+#lanes {
+  --label: clamp(110px, 17vw, 180px);
+  --paper: var(--surface, #fff);
+  --tint: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  --teal: #087973;
+  --gold: #99530b;
+  --blue: #2862af;
+  flex: 1;
+  overflow: auto;
+  background: var(--paper);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  scroll-padding: 42px 0 0 var(--label);
+}
+html[data-theme="dark"] #lanes {
+  --teal: #66d4c6;
+  --gold: #f7bb7e;
+  --blue: #8ebcff;
+}
+#lanes table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: calc(var(--label) + var(--steps) * 106px);
+  border-spacing: 0;
+}
+#lanes th,
+#lanes td {
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+#lanes thead {
+  position: sticky;
+  top: 0;
+  background: color-mix(in srgb, var(--muted) 5%, var(--paper));
+  color: var(--muted);
+  z-index: 2;
+}
+#lanes th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--label);
+  text-align: left;
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+  padding-inline: 14px;
+  font-weight: 600;
+}
+#lanes thead th:first-child {
+  background: color-mix(in srgb, var(--muted) 5%, var(--paper));
+}
+#lanes :is(th, small, span) {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#lanes small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 450;
+  margin-bottom: 3px;
+}
+#lanes button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  position: relative;
+  height: 42px;
+  font-size: inherit;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: inset -1px 0 color-mix(in srgb, var(--line) 60%, transparent);
+  transform: none;
+  outline-offset: -3px;
+}
+#lanes td button {
+  height: 76px;
+  font-family: ui-monospace, monospace;
+}
+#lanes button[aria-current] {
+  background: var(--tint);
+}
+#lanes th button[aria-current] {
+  box-shadow: inset 0 3px var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+#lanes button:hover {
+  background: color-mix(in srgb, var(--accent) 15%, var(--paper));
+}
+#lanes button.failed::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: #ed5162;
+  border-radius: 50%;
+  position: absolute;
+  right: 10px;
+}
+#lanes svg {
+  height: 28px;
+  width: 100%;
+  overflow: visible;
+  stroke: var(--teal);
+  stroke-width: 2;
+  fill: none;
+  pointer-events: none;
+}
+#lanes .numeric svg {
+  stroke: var(--blue);
+}
+#lanes .changed:has(svg)::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  position: absolute;
+  top: calc(50% - 31.5px + var(--level));
+}
+#lanes .numeric .changed:has(svg)::before {
+  background: var(--blue);
+}
+#lanes span {
+  max-width: calc(100% - 12px);
+  line-height: 24px;
+}
+#lanes .category {
+  color: var(--blue);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  padding-inline: 8px;
+  border-radius: 5px;
+}
+#lanes .c1 {
+  color: var(--gold);
+}
+#lanes .c2 {
+  color: var(--teal);
+}
+#lanes .c3 {
+  color: var(--accent);
+}
+#lanes .changed .category {
+  box-shadow: inset 2px 0 currentColor;
+}
+#lanes p {
+  color: var(--muted);
+  padding-inline: 14px;
+}
+@media (max-width: 600px) {
+  #lanes td button {
+    height: 62px;
+  }
+  #lanes th:first-child {
+    padding-inline: 8px;
+  }
+}

@@ -1,0 +1,190 @@
+#map {
+  position: relative;
+  overflow: clip;
+  flex: 1;
+  min-height: 0;
+  background: radial-gradient(#d9dce7 0.85px, transparent 1px) center/19px 19px
+    #fafbfd;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#map:active {
+  cursor: grabbing;
+}
+#map[hidden] {
+  display: none;
+}
+.map-scene {
+  position: absolute;
+  transform-origin: 0 0;
+}
+.map-scene > svg {
+  display: block;
+  overflow: visible;
+}
+.map-scene > svg > path {
+  fill: none;
+  stroke: #a2acbf;
+  stroke-width: 2;
+  marker-end: url(#map-arrow);
+}
+.map-scene > svg > path:is(.taken, .possible) {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.map-scene > svg > path.taken {
+  stroke-dasharray: 10 4;
+  animation: map-flow 0.9s linear infinite;
+}
+@keyframes map-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+.map-scene > button {
+  position: absolute;
+  translate: -50% -50%;
+  box-shadow:
+    0 2px 4px #19214509,
+    0 6px 16px #19214506;
+}
+.map-scene > button[data-edge],
+.map-scene b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.map-scene > button[data-edge] {
+  display: block;
+  min-height: 0;
+  opacity: 1;
+  padding: 5px 10px;
+  background: white;
+  border: 1px solid #dce0eb;
+  border-radius: 8px;
+  font:
+    550 13px ui-monospace,
+    monospace;
+  color: #59647b;
+  max-width: 126px;
+}
+.map-scene > button[data-edge]:is(.taken, .possible) {
+  color: #563ad8;
+  background: #f3f1ff;
+  border-color: #cbc3fd;
+}
+#map .map-scene button[data-node] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  text-align: left;
+  width: 144px;
+  height: 86px;
+  padding: 14px 16px;
+  border-radius: 15px;
+  border-color: #d2d7e5;
+  color: #232535;
+}
+.map-scene b {
+  grid-column: 1/-1;
+  font-size: 19px;
+  font-weight: 640;
+  letter-spacing: -0.03em;
+}
+.map-scene small {
+  font:
+    600 13px ui-monospace,
+    monospace;
+  color: #69758a;
+}
+.map-scene button[data-node] svg {
+  color: #8b96ac;
+}
+#map .map-scene button[data-node]:is(.possible, .visited) {
+  border-color: #a69af7;
+}
+.map-scene :is(.possible, .visited) :is(svg, small) {
+  color: var(--accent);
+}
+#map .map-scene button[data-node]:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+#map .map-scene button[data-node].current {
+  background: linear-gradient(145deg, #795cf5, var(--accent) 60%, #563ad8);
+  border-color: #573bd8;
+  color: white;
+  box-shadow:
+    inset 0 1px #ffffff38,
+    0 0 0 5px #6549e91a,
+    0 9px 24px #5434d336;
+}
+.map-scene .current :is(svg, small) {
+  color: white;
+}
+#map .map-scene.compact button {
+  width: 116px;
+  height: 65px;
+  padding: 9px 10px;
+  gap: 4px;
+  border-radius: 12px;
+}
+.map-scene.compact b {
+  font-size: 17px;
+}
+.map-scene.compact > button[data-edge] {
+  padding: 3px 7px;
+  max-width: 98px;
+}
+.map-tools {
+  display: flex;
+  position: absolute;
+  bottom: 14px;
+  left: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 3px;
+  background: white;
+  box-shadow: 0 2px 6px #1921450d;
+}
+#map .map-tools button {
+  border: 0;
+  min-height: 32px;
+  width: 34px;
+  padding: 0;
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #map .map-scene > svg > path {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  #map button {
+    transition: none;
+  }
+}
+.map-tools.compact {
+  left: 6px;
+  top: 6px;
+  bottom: auto;
+  flex-direction: column;
+}
+#map .map-tools.compact button {
+  width: 30px;
+  min-height: 30px;
+}
+
+#map .map-scene button[data-edge].highlight {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+#map .map-scene button[data-node].highlight {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.map-scene > svg > path.highlight {
+  stroke-width: 4;
+  stroke: var(--accent);
+}

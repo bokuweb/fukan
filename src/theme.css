@@ -1,0 +1,253 @@
+.theme {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+  border-radius: 9px;
+}
+#theme {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  padding: 0;
+}
+.theme:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.theme:focus-within {
+  outline: 2px solid var(--accent);
+}
+@media (max-width: 520px) {
+  header button svg {
+    display: none;
+  }
+  header #demo svg {
+    display: block;
+  }
+  header #demo {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 400px) {
+  header button {
+    padding-inline: 6px;
+  }
+  header {
+    gap: 4px;
+  }
+}
+:root[data-theme="dark"] {
+  --line: #333540;
+  --accent: #b19bff;
+  --muted: #a7adbf;
+  --text: #f1f2fa;
+  --surface: #1b1c23;
+  --control: #262832;
+  --border: #414553;
+  --violet-bg: #342d51;
+  --violet-line: #8571cc;
+  background: var(--surface);
+  color: var(--text);
+
+  button,
+  select,
+  .map-tools,
+  #steps {
+    background: var(--control);
+    border-color: var(--border);
+  }
+  button:hover:enabled,
+  select:hover,
+  #choices button:hover,
+  #find:hover {
+    background: var(--violet-bg);
+    border-color: var(--violet-line);
+    color: var(--text);
+  }
+  .primary,
+  #play {
+    background: #694be0;
+    border-color: #8063ed;
+  }
+  .primary:hover:enabled,
+  #play:hover:enabled {
+    background: #593bc9;
+  }
+  #demo,
+  #download,
+  #prev,
+  #next,
+  #results button,
+  #finder .search-bar button {
+    background: transparent;
+    color: #c5c9d9;
+  }
+  #demo,
+  #download,
+  #prev,
+  #next {
+    border-color: transparent;
+  }
+  :is(
+      #demo,
+      #download,
+      #prev,
+      #next,
+      #results button,
+      #finder .search-bar button
+    ):hover:enabled {
+    background: var(--violet-bg);
+  }
+  #views,
+  .editor,
+  #finder p {
+    background: #14151b;
+  }
+  #views [aria-pressed="true"],
+  #step,
+  #state-id,
+  #sample,
+  #trail button[aria-current],
+  #filter:is(:hover, [aria-pressed="true"]) {
+    background: var(--violet-bg);
+    color: #c7b7ff;
+    border-color: #655496;
+  }
+  #choice-count,
+  #limit,
+  #filter,
+  kbd,
+  #lines {
+    background: var(--control);
+    color: var(--muted);
+  }
+  #find,
+  #choices button small,
+  .field code {
+    color: #c5c9d9;
+  }
+  #find,
+  .editor {
+    border-color: var(--border);
+  }
+  .field {
+    border-color: var(--line);
+  }
+  #coverage,
+  mark {
+    background: #173a32;
+    color: #74e4bd;
+  }
+  #coverage.partial,
+  #limit.limited {
+    background: #40321e;
+    color: #ffcc79;
+  }
+  #failure:not(:empty),
+  #error,
+  del,
+  #quint-error {
+    background: #482631;
+    color: #ffa8b3;
+  }
+  dialog {
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 24px 90px #0008;
+  }
+  dialog::backdrop {
+    background: #070711a8;
+  }
+  #finder input {
+    background: transparent;
+    color: inherit;
+  }
+  #finder input::placeholder {
+    color: var(--muted);
+  }
+  #results b {
+    color: var(--text);
+  }
+  .editor:focus-within {
+    border-color: var(--accent);
+  }
+  #map,
+  #canvas {
+    background: radial-gradient(#353743 0.85px, transparent 1px) center/19px
+      19px #13141a;
+  }
+  #canvas button,
+  #map .map-scene [data-node] {
+    color: var(--text);
+    background: #252732;
+    border-color: #484c5c;
+    box-shadow: 0 4px 14px #0003;
+  }
+  #map .map-scene [data-node]:is(.possible, .visited),
+  #canvas button.past {
+    border-color: var(--violet-line);
+  }
+  #canvas button:hover,
+  #map .map-scene [data-node]:hover {
+    border-color: var(--accent);
+  }
+  #canvas button:focus-visible {
+    outline-color: var(--accent);
+  }
+  #canvas button.selected,
+  #map .map-scene [data-node].current {
+    background: linear-gradient(145deg, #7455ee, #5838c5);
+    border-color: #a087ff;
+    box-shadow:
+      0 0 0 4px #9674ff30,
+      0 8px 24px #0004;
+    color: white;
+  }
+  #map [data-node].current :is(svg, small) {
+    color: white;
+  }
+  #canvas button.bad {
+    border-color: #ff7288;
+  }
+  #canvas button.bad.selected {
+    background: #aa2b44;
+  }
+  #canvas button:not(.selected, .past, .bad) :is(svg, small),
+  #map [data-node]:not(.current, .possible, .visited) :is(svg, small) {
+    color: var(--muted);
+  }
+  #canvas em {
+    background: #13141a;
+    color: var(--muted);
+  }
+  .map-scene > svg > path:not(.taken, .possible) {
+    stroke: #737b91;
+  }
+  #map .map-scene [data-edge] {
+    color: #c5c9d9;
+    background: #20222b;
+    border-color: var(--border);
+  }
+  #map .map-scene [data-edge]:is(.possible, .taken, :hover) {
+    background: var(--violet-bg);
+    color: #d0c2ff;
+    border-color: var(--violet-line);
+  }
+  #rail {
+    background: linear-gradient(
+      to right,
+      var(--accent) var(--progress),
+      #424552 var(--progress)
+    );
+  }
+  #ticks i:not(.done, .fault)::after {
+    background: #676d83;
+  }
+}

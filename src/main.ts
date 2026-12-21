@@ -1,4 +1,7 @@
 import "./style.css";
+import checkout from "../examples/checkout.qnt?raw";
+import type { Space } from "./space";
+import { mount } from "./explorer";
 import order from "../examples/order.qnt?raw";
 import example from "../examples/order.itf.json";
 import { action, divergence, fields, show, trace } from "./trace";
@@ -19,7 +22,15 @@ import {
   ArrowRight,
   Terminal,
   RotateCcw,
+  Search,
+  Network,
+  GitBranch,
+  Route,
+  ChartNoAxesCombined,
 } from "lucide";
+import { drawLanes } from "./lanes";
+import type { State } from "./trace";
+import "./theme";
 const el = (id: string) => document.getElementById(id)!;
 const input = document.querySelector<HTMLInputElement>("header input")!;
 const escape = (v: string) =>
@@ -54,6 +65,12 @@ for (const [id, icon] of Object.entries({
   "panel-icon": PanelRight,
   browse: FileCode2,
   demo: RotateCcw,
+  reset: RotateCcw,
+  find: Search,
+  sample: GitBranch,
+  "space-view": Network,
+  "trace-view": Route,
+  "values-view": ChartNoAxesCombined,
 }))
   el(id).prepend(glyph(icon));
 rail.oninput = () => select(rail.valueAsNumber);
@@ -67,11 +84,35 @@ el("download").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
+let explorer: ReturnType<typeof mount> | undefined;
+type View = "space" | "trace" | "values";
+let view: View = "trace";
+let focusLanes: ((index: number) => void) | undefined;
+function switchView(next: View) {
+  view = next;
+  el("map").hidden = el("spacebar").hidden = view !== "space";
+  el("canvas").hidden = view !== "trace";
+  el("lanes").hidden = view !== "values";
+  for (const mode of ["space", "trace", "values"]) {
+    el(mode + "-view").ariaPressed = String(view === mode);
+  }
+}
+for (const mode of ["space", "trace", "values"] as const) {
+  el(mode + "-view").onclick = () => {
+    switchView(mode);
+    draw();
+  };
+}
 function draw() {
+  for (const id of ["space-view", "journey", "branch"])
+    el(id).hidden = !explorer;
+  for (const id of ["sample", "count", "command-label", "command", "rail"])
+    el(id).hidden = !!explorer;
   el("file").textContent = name;
   el("count").textContent =
     states.length + (states.length === 1 ? " state" : " states");
-  drawGraph(states, issue?.step);
+  if (view === "trace") drawGraph(states, issue?.step, explorer?.labels());
+  focusLanes = view === "values" ? drawLanes(states, issue?.step) : undefined;
   rail.max = String(states.length - 1);
   rail.disabled = play.disabled = states.length === 1;
   el("ticks").innerHTML =
@@ -92,7 +133,8 @@ function select(i: number, playing = false) {
   index = Math.min(states.length - 1, Math.max(0, i));
   const state = states[index];
   el("step").textContent = "Step " + index;
-  el("command").textContent = action(state, index);
+  if (explorer) explorer.select(index);
+  else el("command").textContent = action(state, index);
   inspect();
   el("position").textContent = "Step " + index + " / " + (states.length - 1);
   rail.value = String(index);
@@ -106,25 +148,28 @@ function select(i: number, playing = false) {
   document.querySelector<HTMLButtonElement>("#prev")!.disabled = index === 0;
   document.querySelector<HTMLButtonElement>("#next")!.disabled =
     index === states.length - 1;
-  focusStep(index);
+  if (view === "trace") focusStep(index);
+  focusLanes?.(index);
 }
 const filter = el("filter");
 filter.onclick = () => {
   filter.ariaPressed = String(filter.ariaPressed !== "true");
   inspect();
 };
-function inspect() {
-  const before = fields(states[index - 1] ?? {}),
-    after = fields(states[index]);
+function inspect(preview?: State, target?: number) {
+  const isChange = !!preview || index > 0;
+  el("variables").textContent = preview ? "Preview · S" + target : "Variables";
+  const before = fields(states[preview ? index : index - 1] ?? {}),
+    after = fields(preview ?? states[index]);
   const keys = new Set([...after.keys(), ...before.keys()]);
-  const changesOnly = index > 0 && filter.ariaPressed === "true";
-  filter.hidden = index === 0;
+  const changesOnly = isChange && filter.ariaPressed === "true";
+  filter.hidden = !isChange;
   const rows = [];
   let count = 0;
   for (const k of keys) {
     const a = show(before.get(k)),
       b = show(after.get(k));
-    const changed = index > 0 && a !== b;
+    const changed = isChange && a !== b;
     if (changed) count++;
     if (!changed && changesOnly) continue;
     const pair = changed
@@ -166,7 +211,24 @@ document.addEventListener("click", (e) => {
   const btn = (e.target as Element).closest<HTMLElement>("[data-i]");
   if (btn) select(Number(btn.dataset.i));
 });
+const finder = document.querySelector<HTMLDialogElement>("#finder")!;
+el("find").onclick = () => {
+  stop();
+  finder.showModal();
+  explorer?.search();
+};
 document.onkeydown = (e) => {
+  if (finder.open) return;
+  if (
+    explorer &&
+    !dialog.open &&
+    (e.metaKey || e.ctrlKey) &&
+    e.key.toLowerCase() === "k"
+  ) {
+    e.preventDefault();
+    el("find").click();
+    return;
+  }
   if (
     dialog.open ||
     e.target instanceof HTMLInputElement ||
@@ -185,19 +247,41 @@ document.onkeydown = (e) => {
     select(index + (e.key === "ArrowLeft" ? -1 : 1));
   }
 };
-function load(data: unknown, filename: string) {
+function openSpace(space: Space, filename: string) {
+  switchView("space");
+  filter.ariaPressed = "false";
+  explorer = mount(
+    space,
+    (data) => load(data, filename, true),
+    (i) => select(i),
+    inspect,
+  );
+  explorer.begin();
+}
+function load(data: unknown, filename: string, route = false) {
   const parsed = trace(data);
   parsed.forEach((s) => show(s));
+  if (!route) {
+    explorer = undefined;
+    switchView("trace");
+    filter.ariaPressed = "false";
+  }
   raw = data;
-  filter.ariaPressed = "false";
   states = parsed;
   name = filename;
   issue = undefined;
-  index = 0;
+  index = route ? states.length - 1 : 0;
   el("error").hidden = true;
   draw();
 }
-el("demo").onclick = () => load(example, "order.itf.json");
+el("demo").onclick = () => {
+  if (source.value === checkout) {
+    source.value = order;
+    el("source-name").textContent = filename = "order.qnt";
+    lineNumbers();
+  }
+  load(example, "order.itf.json");
+};
 function choose(report: boolean) {
   stop();
   input.value = "";
@@ -208,6 +292,7 @@ function choose(report: boolean) {
       const data = JSON.parse(await file.text());
       if (report) {
         issue = divergence(data, states);
+        if (view === "space") switchView("trace");
         index = issue.step;
         draw();
       } else load(data, file.name);
@@ -230,12 +315,13 @@ el("attach").onclick = () => {
   } else choose(true);
 };
 
-type QuintResult = { trace: unknown } | { error: string };
+type QuintResult = { space: Space } | { trace: unknown } | { error: string };
 const dialog = document.querySelector("dialog")!;
 const source = el("source") as HTMLTextAreaElement;
 const model = el("model") as HTMLInputElement;
 const steps = el("steps") as HTMLInputElement;
 const run = el("run") as HTMLButtonElement;
+const explore = document.querySelector<HTMLButtonElement>("#explore")!;
 const quintError = el("quint-error");
 let filename = "order.qnt";
 const lines = el("lines");
@@ -259,9 +345,10 @@ source.value = order;
 lineNumbers();
 
 function busy(label?: string) {
-  for (const control of [source, model, browse, steps, run])
+  for (const control of [source, model, browse, steps, run, explore])
     control.disabled = !!label;
-  run.textContent = label ?? "Run";
+  run.textContent = label === "Running…" ? label : "Run";
+  explore.textContent = label === "Exploring…" ? label : "Explore";
   quintError.hidden = true;
 }
 function fail(message: string) {
@@ -311,20 +398,46 @@ el("cancel").onclick = () => {
   finish();
   dialog.close();
 };
-dialog.querySelector("form")!.onsubmit = (event) => {
+const form = dialog.querySelector("form")!;
+el("sample").onclick = () => {
+  stop();
+  dialog.showModal();
+  if (source.value === order || source.value === checkout) {
+    source.value = checkout;
+    el("source-name").textContent = filename = "checkout.qnt";
+    steps.value = "5";
+    lineNumbers();
+  }
+  execute(true, checkout, "checkout.qnt", 5);
+};
+form.onsubmit = (event) => {
   event.preventDefault();
+  execute(
+    event.submitter === explore,
+    source.value,
+    filename,
+    steps.valueAsNumber,
+  );
+};
+function execute(
+  discover: boolean,
+  src: string,
+  file: string,
+  maxSteps: number,
+) {
   if (run.disabled) return;
   try {
     const worker = new Worker(new URL("./quint.worker.ts", import.meta.url), {
       type: "module",
     });
-    busy("Running…");
+    busy(discover ? "Exploring…" : "Running…");
     const complete = (result: QuintResult) => {
       if (worker !== active?.worker) return;
       finish();
       if ("error" in result) return fail(result.error);
       try {
-        load(result.trace, filename);
+        if ("space" in result) openSpace(result.space, file);
+        else load(result.trace, file);
         dialog.close();
       } catch (error) {
         fail(String(error));
@@ -340,10 +453,12 @@ dialog.querySelector("form")!.onsubmit = (event) => {
     worker.onerror = (e) =>
       complete({ error: e.message || "Quint failed to start." });
     worker.onmessage = ({ data }: MessageEvent<QuintResult>) => complete(data);
-    worker.postMessage({ source: source.value, maxSteps: steps.valueAsNumber });
+    worker.postMessage({ source: src, maxSteps, explore: discover });
   } catch (error) {
     finish();
     fail(String(error));
   }
-};
+}
 draw();
+
+if (location.search === "?explore") el("sample").click();

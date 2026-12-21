@@ -26,7 +26,11 @@ function stateIcon(i: number, last: number, index: number, failed: boolean) {
   return i < index ? icons.past : icons.future;
 }
 
-export function drawGraph(states: State[], failedStep?: number) {
+export function drawGraph(
+  states: State[],
+  failedStep?: number,
+  labels?: string[],
+) {
   current = -1;
   graph.replaceChildren();
   buttons = states.map((state, i) => {
@@ -52,7 +56,8 @@ export function drawGraph(states: State[], failedStep?: number) {
       edge.innerHTML =
         '<svg aria-hidden="true" viewBox="0 0 10 12"><path d="m2 1 5 5-5 5"/></svg><em></em>';
       const label = edge.querySelector("em")!;
-      label.title = label.textContent = action(states[i + 1], i + 1);
+      label.title = label.textContent =
+        labels?.[i] ?? action(states[i + 1], i + 1);
       cell.append(edge);
     }
     graph.append(cell);
