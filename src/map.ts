@@ -1,3 +1,4 @@
+import { compactName } from "./instances";
 import { showValue } from "./watch";
 import { arrival } from "./graph";
 import "./map.css";
@@ -129,13 +130,9 @@ export function drawMap(
           const pair = document.createElement("span");
           const value = document.createElement("code");
           value.textContent = show(v);
-          const short = key.split("::").slice(-2).join("::");
+          pair.dataset.field = key;
           const label = document.createElement("span");
-          label.textContent = Object.keys(state).some(
-            (k) => k !== key && (k === short || k.endsWith("::" + short)),
-          )
-            ? key
-            : short;
+          label.textContent = compactName(key, Object.keys(state));
           pair.append(label, value);
           pair.title = key + " = " + value.textContent;
           return pair;
@@ -497,7 +494,20 @@ export function drawMap(
     scene
       .querySelectorAll(".highlight")
       .forEach((el) => el.classList.remove("highlight"));
+    scene
+      .querySelectorAll(".field-change")
+      .forEach((el) => el.classList.remove("field-change"));
     if (edge === undefined) return;
+    const { from, to } = space.edges[edge];
+    for (const field of buttons[to].querySelectorAll<HTMLElement>(
+      "[data-field]",
+    )) {
+      const key = field.dataset.field!;
+      if (
+        show(space.nodes[from].state[key]) !== show(space.nodes[to].state[key])
+      )
+        field.classList.add("field-change");
+    }
     const { path, tag } = links[edge];
     for (const el of [path, tag, buttons[space.edges[edge].to]])
       el.classList.add("highlight");

@@ -4,7 +4,7 @@ import type {
 } from "@informalsystems/quint/dist/src/ir/quintIr";
 import type { LookupTable } from "@informalsystems/quint/dist/src/names/base";
 
-type Site = { instance?: number; name: string; start: number; end: number };
+type Site = { instance?: string; name: string; start: number; end: number };
 export type Ref = Site & { via?: Site[] };
 type Write = Ref & { inputs: Ref[] };
 export type Dependencies = {
@@ -28,17 +28,23 @@ export function dependencies(
   modules: QuintModule[],
   table: LookupTable,
   range: (expr: { id: bigint }) => { start: number; end: number },
-  instance?: number,
+  instance?: string,
 ): Dependencies {
   const variables = new Map<bigint, Ref>();
   const used = new Set<bigint>();
   const instances = new Map<string, Ref>();
-  type Scope = { instance?: number; alias?: string };
+  type Scope = { instance?: string; alias?: string };
   const localScope: Scope = instance === undefined ? {} : { instance };
   function scopeOf(expr: QuintEx, scope: Scope): Scope {
-    const decl = table.get(expr.id)?.importedFrom;
-    if (decl?.kind !== "instance" || !decl.qualifiedName) return scope;
-    return { instance: range(decl).start, alias: decl.qualifiedName };
+    const target = table.get(expr.id);
+    const decl = target?.importedFrom;
+    if (decl?.kind !== "instance") return scope;
+    const segment = decl.qualifiedName ?? decl.protoName;
+    const owner = scope.instance ?? target?.namespaces?.at(-1) ?? module.name;
+    return {
+      instance: owner + "::" + segment,
+      alias: scope.alias ? scope.alias + "::" + segment : segment,
+    };
   }
   for (const owner of modules) {
     const local = owner.id === module.id;

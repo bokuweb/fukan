@@ -3,9 +3,9 @@ import "./gallery.css";
 
 const examples = [
   {
-    mode: "?instances",
+    mode: "?nested",
     title: "Compare two queues",
-    description: "Follow one counter definition with two different limits.",
+    description: "Trace two limits through nested counters.",
     diagram: `<g class="blue"><rect x="7" y="18" width="52" height="36" rx="8"/><path d="M59 36C94 36 82 15 114 15M59 36C94 36 82 57 114 57"/><path d="M21 30H46M21 41H36"/></g><g class="green"><rect x="114" y="4" width="58" height="22" rx="6"/><rect x="114" y="46" width="58" height="22" rx="6"/><path d="M127 15H141M127 57H157" stroke-width="5"/></g>`,
   },
   {

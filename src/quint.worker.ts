@@ -1,3 +1,4 @@
+import { flattenModules } from "@informalsystems/quint/dist/src/flattening/fullFlattener";
 import { parsePhase4toposort } from "@informalsystems/quint/dist/src/parsing/quintParserFrontend";
 import { analyzeModules } from "@informalsystems/quint/dist/src/quintAnalyzer";
 import { newRng } from "@informalsystems/quint/dist/src/rng";
@@ -6,6 +7,8 @@ import { newTraceRecorder } from "@informalsystems/quint/dist/src/runtime/trace"
 import { toItf } from "@informalsystems/quint/dist/src/itf";
 
 import { parseProject, resolveProject } from "./project";
+import { bindingPath } from "./instances";
+import type { Runtime } from "./provenance";
 import { explore } from "./explore";
 
 type Request =
@@ -27,7 +30,12 @@ function run(request: Request) {
   );
   const { source } = project;
   const { entry: entryPath } = request;
-  const { modules, table, errors, resolver } = parsePhase4toposort(parsed);
+  const {
+    modules,
+    table: original,
+    errors,
+    resolver,
+  } = parsePhase4toposort(parsed);
   check(errors);
   const { maxSteps, explore: branch, invariant } = request;
   if (!Number.isSafeInteger(maxSteps) || maxSteps < 1 || maxSteps > 100)
@@ -48,44 +56,78 @@ function run(request: Request) {
     if (names.has(name)) duplicates.add(name);
     names.add(name);
   }
-  const qualified = new Map<bigint, string>();
+  const sites = new Map<bigint, Runtime["bindings"][number]>();
   for (const { owner, variable } of variables) {
-    if (!duplicates.has(variable.name)) continue;
-    variable.name = owner + "::" + variable.name;
-    qualified.set(variable.id, variable.name);
+    const name = duplicates.has(variable.name)
+      ? owner + "::" + variable.name
+      : variable.name;
+    sites.set(variable.id, { name, start: range(variable).start });
   }
-  for (const [id, definition] of table) {
-    const name = qualified.get(definition.id);
-    if (name) table.set(id, { ...definition, name });
+  function qualify(table: typeof original) {
+    for (const [id, definition] of table) {
+      const name = sites.get(definition.id)?.name;
+      if (name && definition.name !== name)
+        table.set(id, { ...definition, name });
+    }
   }
+  const qualified = duplicates.size ? new Map(original) : original;
+  qualify(qualified);
+  const analysisModules = duplicates.size
+    ? modules.map((module) => ({
+        ...module,
+        declarations: module.declarations.map((d) =>
+          d.kind === "var" ? { ...d, name: sites.get(d.id)!.name } : d,
+        ),
+      }))
+    : modules;
+  const [issues, analysis] = analyzeModules(qualified, analysisModules);
+  check(issues);
+
+  const instances = new Map<string, string>();
+  for (const { instance } of project.views) {
+    if (!instance) continue;
+    const links = bindingPath(project.graph, instance);
+    const parts = [instance.split("::")[0]];
+    for (const [index, link] of links.entries()) {
+      if (index) parts.push(links[index - 1].name);
+      parts.push(link.alias ?? link.name);
+    }
+    instances.set(parts.join("::"), instance);
+  }
+  const flat = instances.size
+    ? flattenModules(modules, original, ids, parsed.sourceMap, analysis)
+    : undefined;
+  const table = flat?.flattenedTable ?? qualified;
+  const declarations = flat?.flattenedModules.flatMap((m) => m.declarations);
+  function resolve(name: string) {
+    const def = resolver.collector.getDefinition(name);
+    const instance =
+      def?.importedFrom?.kind === "instance"
+        ? def.namespaces?.toReversed().join("::")
+        : undefined;
+    if (!declarations || !def) return { def, instance };
+    const match = declarations.find((d) =>
+      instance ? d.name === instance + "::" + def.name : d.id === def.id,
+    );
+    return { def: match, instance };
+  }
+
+  for (const variable of declarations ?? []) {
+    if (variable.kind !== "var" || sites.has(variable.id)) continue;
+    const split = variable.name.lastIndexOf("::");
+    const instance = instances.get(variable.name.slice(0, split));
+    if (!instance) continue;
+    const name = instance + variable.name.slice(split);
+    sites.set(variable.id, { name, start: range(variable).start, instance });
+  }
+  if (flat) qualify(table);
   function runtime() {
     const keys = new Set(evaluator.varNames());
-    const bindings: { name: string; start: number; instance?: number }[] = [];
-    for (const { variable } of variables) {
-      if (keys.has(variable.name))
-        bindings.push({ name: variable.name, start: range(variable).start });
-    }
-    for (const module of project.graph) {
-      for (const link of module.links) {
-        if (!link.instanceName) continue;
-        for (const { owner, variable } of variables) {
-          if (owner !== link.name) continue;
-          const name = link.instanceName + "::" + variable.name;
-          if (keys.has(name))
-            bindings.push({
-              name,
-              start: range(variable).start,
-              instance: link.start,
-            });
-        }
-      }
-    }
+    const bindings = [...sites.values()].filter((site) => keys.has(site.name));
     return { project, entry: entry.name, bindings };
   }
-  const [issues] = analyzeModules(table, modules);
-  check(issues);
   function action(name: string) {
-    const def = resolver.collector.getDefinition(name);
+    const { def } = resolve(name);
     if (
       def?.kind !== "def" ||
       def.qualifier !== "action" ||
@@ -114,7 +156,7 @@ function run(request: Request) {
       alternatives = target.expr;
     }
     const name = invariant?.trim();
-    const def = name ? resolver.collector.getDefinition(name) : undefined;
+    const { def, instance } = name ? resolve(name) : {};
     if (
       name &&
       (def?.kind !== "def" ||
@@ -125,15 +167,9 @@ function run(request: Request) {
       );
     const vars = entry.declarations
       .filter((d) => d.kind === "var")
-      .map((d) => d.name);
-    let predicate;
-    if (def?.kind === "def" && name) {
-      if (def.importedFrom?.kind === "instance") {
-        const id = ids.nextId();
-        table.set(id, def);
-        predicate = { name, expr: { kind: "name" as const, name, id } };
-      } else predicate = { name, expr: def.expr };
-    }
+      .map((d) => sites.get(d.id)!.name);
+    const predicate =
+      def?.kind === "def" && name ? { name, expr: def.expr } : undefined;
     const result = explore({
       source,
       sourceMap: parsed.sourceMap,
@@ -154,10 +190,7 @@ function run(request: Request) {
       provenance: {
         ...result.provenance,
         ...runtime(),
-        checkInstance:
-          def?.importedFrom?.kind === "instance"
-            ? range(def.importedFrom).start
-            : undefined,
+        checkInstance: instance,
         checkStart: def ? range(def).start : undefined,
       },
     };

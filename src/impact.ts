@@ -1,4 +1,4 @@
-import { siteKey, bindingAt } from "./instances";
+import { siteKey, bindingPath } from "./instances";
 import {
   createElement,
   Variable,
@@ -82,14 +82,19 @@ export function impact(
     definition.onclick = () => locate(definition, variable);
     const groups = element("div");
     results.append(definition, groups);
-    const binding = bindingAt(project.graph, variable.instance);
-    if (binding) {
+    const path = bindingPath(project.graph, variable.instance);
+    for (const binding of path) {
       const instance = element("button");
       instance.className = "instance-link";
       instance.append(
         createElement(ArrowUpRight),
-        element("code", binding.name + " · " + binding.parameters),
-        element("small", "Binding"),
+        element(
+          "code",
+          (path.length > 1 && binding.alias ? binding.alias : binding.name) +
+            " · " +
+            binding.parameters,
+        ),
+        element("small", binding.alias ? "Binding" : "Anonymous"),
       );
       instance.onclick = () => locate(instance, binding);
       results.insertBefore(instance, groups);
