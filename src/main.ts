@@ -597,7 +597,10 @@ function load(data: unknown, filename: string, cursor?: number) {
   draw();
 }
 el("demo").onclick = () => {
-  if (source.value === checkout || source.value === dispatch) {
+  if (
+    documents.length < 2 &&
+    (source.value === checkout || source.value === dispatch)
+  ) {
     invariant.value = "";
     source.value = order;
     el("source-name").textContent = filename = "order.qnt";
@@ -606,18 +609,36 @@ el("demo").onclick = () => {
   load(example, "order.itf.json");
 };
 let readId = 0;
-async function openFile(file: File, report = false) {
+async function openFiles(batch: File[], report = false, editor = false) {
+  if (!batch.length) return;
+  const file = batch[0];
   stop();
   const id = ++readId;
+  if (editor) busy("Reading…");
   try {
-    const text = await file.text();
-    if (id !== readId) return;
-    if (!report && /\.qnt$/i.test(file.name)) {
-      loadModule(text, file.name);
-      dialog.showModal();
-      structure.click();
+    if (editor && !batch.every((f) => /\.qnt$/i.test(f.name)))
+      throw Error("Select .qnt files.");
+    if (!report && batch.every((f) => /\.qnt$/i.test(f.name))) {
+      const files = await Promise.all(
+        batch.map(async (f) => ({
+          path: f.webkitRelativePath?.split("/").slice(1).join("/") || f.name,
+          source: await f.text(),
+        })),
+      );
+      if (id !== readId || (editor && !dialog.open)) return;
+      if (editor) busy();
+      el("error").hidden = true;
+      loadFiles(files);
+      if (!editor) {
+        dialog.showModal();
+        structure.click();
+      }
       return;
     }
+    if (batch.length > 1)
+      throw Error("Choose Quint files together, or one trace or session.");
+    const text = await file.text();
+    if (id !== readId) return;
     const data = JSON.parse(text);
     if (report) {
       issue = divergence(data, states);
@@ -639,6 +660,10 @@ async function openFile(file: File, report = false) {
     el("error").hidden = true;
   } catch (e) {
     if (id !== readId) return;
+    if (editor) {
+      busy();
+      return fail(String(e));
+    }
     el("error").hidden = false;
     el("error").textContent =
       e instanceof SyntaxError
@@ -663,20 +688,14 @@ document.ondrop = (event) => {
   drop.hidden = true;
   if (document.querySelector("dialog[open]")) return;
   const files = event.dataTransfer.files;
-  if (files.length !== 1) {
-    readId++;
-    el("error").hidden = false;
-    el("error").textContent = "Drop one ITF trace or Fukan session at a time.";
-    return;
-  }
-  openFile(files[0]);
+  openFiles([...files]);
 };
 function choose(report: boolean) {
   stop();
+  input.multiple = !report;
   input.value = "";
   input.onchange = () => {
-    const file = input.files?.[0];
-    if (file) openFile(file, report);
+    openFiles([...(input.files ?? [])], report);
   };
   input.click();
 }
@@ -707,6 +726,20 @@ const browse = document.querySelector<HTMLButtonElement>("#browse")!;
 const structure = el("structure") as HTMLButtonElement;
 structure.onclick = () =>
   execute(source.value, filename, steps.valueAsNumber, "structure");
+const editFile = document.querySelector<HTMLSelectElement>("#edit-file")!;
+const folder = document.querySelector<HTMLInputElement>("#folder")!;
+let documents: { path: string; source: string }[] = [];
+function loadFiles(files: typeof documents) {
+  documents = files;
+  editFile.replaceChildren(...files.map((f) => new Option(f.path, f.path)));
+  editFile.hidden = files.length < 2;
+  el("source-name").hidden = !editFile.hidden;
+  loadModule(files[0].source, files[0].path);
+}
+editFile.onchange = () => {
+  const doc = documents[editFile.selectedIndex];
+  loadModule(doc.source, doc.path);
+};
 function loadModule(contents: string, file: string) {
   invariant.value = "";
   source.value = contents;
@@ -719,7 +752,10 @@ function lineNumbers() {
   lines.textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
   lines.scrollTop = source.scrollTop;
 }
-source.oninput = lineNumbers;
+source.oninput = () => {
+  if (documents.length) documents[editFile.selectedIndex].source = source.value;
+  lineNumbers();
+};
 source.onscroll = () => {
   lines.scrollTop = source.scrollTop;
 };
@@ -737,6 +773,8 @@ function busy(label?: string) {
     source,
     model,
     browse,
+    editFile,
+    document.querySelector<HTMLButtonElement>("#browse-folder")!,
     structure,
     steps,
     invariant,
@@ -761,24 +799,16 @@ browse.onclick = () => {
   model.value = "";
   model.click();
 };
-model.onchange = async () => {
-  const file = model.files?.[0];
-  if (!file) return;
-  busy("Reading…");
-  try {
-    const contents = await file.text();
-    if (!dialog.open) {
-      busy();
-      return;
-    }
-    loadModule(contents, file.name);
-    busy();
-  } catch (error) {
-    busy();
-    fail(String(error));
-  }
+model.onchange = () => openFiles([...(model.files ?? [])], false, true);
+el("browse-folder").onclick = () => {
+  folder.value = "";
+  folder.click();
 };
-
+folder.onchange = () => {
+  const files = [...(folder.files ?? [])].filter((f) => /\.qnt$/i.test(f.name));
+  if (!files.length) return fail("No Quint files in this folder.");
+  openFiles(files, false, true);
+};
 let active: { worker: Worker; timeout: number } | undefined;
 function finish() {
   if (!active) return;
@@ -787,6 +817,12 @@ function finish() {
   active = undefined;
   busy();
 }
+dialog.onclose = () => {
+  if (!active && source.disabled) {
+    readId++;
+    busy();
+  }
+};
 dialog.oncancel = finish;
 el("cancel").onclick = () => {
   finish();
@@ -824,7 +860,10 @@ function demo(mode = "") {
   const modelSource = guidedDemo ? dispatch : checkout;
   const file = guidedDemo ? "dispatch.qnt" : "checkout.qnt";
   const depth = guidedDemo ? 8 : 5;
-  if ([order, checkout, dispatch].includes(source.value)) {
+  if (
+    documents.length < 2 &&
+    [order, checkout, dispatch].includes(source.value)
+  ) {
     invariant.value = checkName;
     source.value = modelSource;
     el("source-name").textContent = filename = file;
@@ -893,8 +932,7 @@ function execute(
         if ("spec" in result)
           return showStructure(
             result.spec,
-            src,
-            explorer?.context(src),
+            result.spec.files.length === 1 ? explorer?.context(src) : undefined,
             location.search === "?dependencies" && src === warehouse,
           );
         if ("space" in result) {
@@ -926,6 +964,12 @@ function execute(
       maxSteps,
       explore: discover,
       structure: exploration === "structure",
+      files:
+        exploration === "structure"
+          ? documents.length > 1
+            ? documents
+            : [{ path: file, source: src }]
+          : undefined,
       invariant: discover ? exploration.invariant : undefined,
     });
   } catch (error) {
@@ -936,7 +980,21 @@ function execute(
 switchView("trace");
 draw();
 
-if (location.search === "?dependencies") {
+if (location.search === "?project") {
+  const files = import.meta.glob<string>("../examples/project/**/*.qnt", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
+  loadFiles(
+    Object.entries(files).map(([name, source]) => ({
+      path: name.slice("../examples/project/".length),
+      source,
+    })),
+  );
+  dialog.showModal();
+  structure.click();
+} else if (location.search === "?dependencies") {
   loadModule(warehouse, "warehouse.qnt");
   dialog.showModal();
   structure.click();

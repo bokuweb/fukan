@@ -11,6 +11,7 @@ import {
 import type { Dependencies, Ref } from "./dependencies";
 import type { ModuleInfo } from "./modules";
 import "./relations.css";
+import type { SourcePane } from "./source-pane";
 
 type Node = Ref & { detail: string; icon: typeof Box; warning?: boolean };
 type Target = Node & { inputs: Ref[] };
@@ -26,8 +27,12 @@ export function relations(
   source: string,
   modules: ModuleInfo[],
   filter: { action?: string },
+  pane: SourcePane,
+  references: (start: number) => void,
+  chooseModule: (name: string) => void,
   data?: Dependencies,
 ) {
+  const multi = !pane.picker.hidden;
   const bar = document.getElementById("actions")!;
   const tree = document.getElementById("body-tree")!;
   const code = document.getElementById("spec-text")!;
@@ -41,6 +46,7 @@ export function relations(
   const cards = new Map<Node, HTMLButtonElement>();
   const links: { from: Node; to: Node; path: SVGPathElement }[] = [];
   let selected: Node | undefined;
+  let reverse = false;
   function connect() {
     for (const { from, to, path } of links) {
       const a = cards.get(from)!,
@@ -72,8 +78,31 @@ export function relations(
   function select(node: Node, fromSource = false) {
     selected = node;
     highlight(node);
-    location.textContent =
-      "Line " + source.slice(0, node.start).split("\n").length;
+    if (pane.current !== pane.fileAt(node.start)) {
+      pane.open(pane.fileAt(node.start));
+      renderSource();
+    }
+    pane.line(node.start);
+    pane.jump.hidden = true;
+    const target = modules.find((m) => m.name === node.name);
+    if (view === "Modules" && target && !node.warning)
+      chooseModule(target.name);
+    if (
+      view === "Modules" &&
+      target &&
+      !node.warning &&
+      node.start !== target.start
+    ) {
+      pane.jump.hidden = false;
+      pane.jump.textContent = reverse ? "Importer ↗" : "Definition ↗";
+      pane.jump.onclick = () =>
+        select([...cards.keys()].find((c) => c.start === target.start)!);
+    }
+    if (data?.variables.some((v) => v.start === node.start)) {
+      pane.jump.hidden = false;
+      pane.jump.textContent = "References ↗";
+      pane.jump.onclick = () => references(node.start);
+    }
     const related = new Set<number>();
     if (view !== "Modules")
       for (const { from, to } of links) {
@@ -95,11 +124,25 @@ export function relations(
       inline: "nearest",
     });
   }
-  function renderSource(nodes: Node[]) {
+  pane.picker.onchange = () => {
+    pane.open(pane.fileAtIndex(pane.picker.selectedIndex));
+    selected = undefined;
+    highlight();
+    renderSource();
+  };
+  function renderSource() {
+    const file = pane.current;
+    const nodes = [...cards.keys()].filter(
+      (n) => n.start >= file.start && n.end <= file.end,
+    );
     code.replaceChildren();
     location.textContent = "";
     const cuts = [
-      ...new Set([0, source.length, ...nodes.flatMap((n) => [n.start, n.end])]),
+      ...new Set([
+        file.start,
+        file.end,
+        ...nodes.flatMap((n) => [n.start, n.end]),
+      ]),
     ].sort((a, b) => a - b);
     const ordered = nodes
       .slice()
@@ -145,6 +188,7 @@ export function relations(
         if (node.warning) card.className = "warning";
         card.onclick = () => {
           if (selected !== node) return select(node);
+          pane.jump.hidden = true;
           selected = undefined;
           highlight();
           location.textContent = "";
@@ -184,7 +228,8 @@ export function relations(
     note.className = "dep-note";
     tree.replaceChildren(sheet, note);
     tree.scrollTop = 0;
-    renderSource([...cards.keys()]);
+    pane.jump.hidden = true;
+    renderSource();
     observer.observe(sheet);
     for (const button of cards.values()) observer.observe(button);
     connect();
@@ -195,19 +240,22 @@ export function relations(
     const left = modules.map((m) => ({
       ...m,
       icon: Box,
-      detail:
-        m.links.length === 1
+      detail: multi
+        ? m.path
+        : m.links.length === 1
           ? "1 dependency"
           : m.links.length + " dependencies",
     }));
-    const right = modules.flatMap((m) =>
+    const dependencies = modules.flatMap((m) =>
       m.links.map((l) => ({
         ...l,
         icon: l.resolved ? ArrowDownLeft : TriangleAlert,
         warning: !l.resolved,
         inputs: [m],
         detail: l.resolved
-          ? l.kind + (l.alias ? " as " + l.alias : "")
+          ? l.kind +
+            (l.alias ? " as " + l.alias : "") +
+            (multi ? " · " + l.path : "")
           : "Unresolved" + (l.path ? " · " + l.path : ""),
       })),
     );
@@ -216,21 +264,49 @@ export function relations(
         "strong",
         modules.length === 1 ? "1 module" : modules.length + " modules",
       ),
-      element("span", right.length === 1 ? "1 link" : right.length + " links"),
+      element(
+        "span",
+        dependencies.length === 1 ? "1 link" : dependencies.length + " links",
+      ),
     );
-    draw(
-      ["Module", "Depends on"],
-      left,
-      right,
-      data
-        ? "Select a module or dependency to locate it in the file."
-        : "Unresolved imports · Only the module map is available. External files are never loaded.",
-    );
+    const uses = element("button", "Imports");
+    const usedBy = element("button", "Used by");
+    if (multi) bar.append(uses, usedBy);
+    function direction(incoming: boolean) {
+      reverse = incoming;
+      uses.ariaPressed = String(!incoming);
+      usedBy.ariaPressed = String(incoming);
+      const targets = incoming
+        ? dependencies
+            .filter((d) => d.resolved)
+            .map((d) => ({
+              ...d,
+              name: d.inputs[0].name,
+              inputs: [d],
+              detail: d.kind + " " + d.name + " · " + d.inputs[0].path,
+            }))
+        : dependencies;
+      draw(
+        ["Module", incoming ? "Used by" : "Depends on"],
+        left,
+        targets,
+        incoming
+          ? "Select a module to find its direct importers. Only resolved links are shown."
+          : multi
+            ? "Select an import to see its source. Choose Definition to follow it to the target file."
+            : data
+              ? "Select a module or dependency to locate it in the file."
+              : "Unresolved imports · Only the module map is available. External files are never loaded.",
+      );
+    }
+    uses.onclick = () => direction(false);
+    usedBy.onclick = () => direction(true);
+    direction(false);
   } else if (data) {
     const variables = data.variables.map((v) => ({
       ...v,
       icon: Variable,
-      detail: "State variable",
+      detail: multi ? pane.fileAt(v.start).path : "State variable",
     }));
     if (view === "Invariants") {
       const right = data.checks.map((c) => ({

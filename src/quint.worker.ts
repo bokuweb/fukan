@@ -12,14 +12,11 @@ import { toItf } from "@informalsystems/quint/dist/src/itf";
 
 import type { QuintError } from "@informalsystems/quint/dist/src/quintError";
 
-import { dependencies } from "./dependencies";
-import { moduleGraph } from "./modules";
-import { sourceRanges } from "./provenance";
-import { structure } from "./spec";
+import { parseProject } from "./project";
 import { explore } from "./explore";
 
 type Request =
-  | { source: string; structure: true }
+  | { files: { path: string; source: string }[]; structure: true }
   | {
       structure?: false;
       source: string;
@@ -29,6 +26,7 @@ type Request =
     };
 
 function run(request: Request) {
+  if (request.structure) return { spec: parseProject(request.files) };
   const { source } = request;
   const ids = newIdGenerator();
   const parsed = parsePhase1fromText(ids, source, "model.qnt");
@@ -44,20 +42,6 @@ function run(request: Request) {
     throw new Error(`${location}${error.code}  ${error.message}`);
   }
   check(parsed.errors);
-  if (request.structure) {
-    const range = sourceRanges(source, parsed.sourceMap);
-    const graph = moduleGraph(parsed.modules, range);
-    if (graph.some((m) => m.links.some((l) => !l.resolved)))
-      return { spec: { graph, views: [] } };
-    const { modules, table, errors } =
-      parsePhase3importAndNameResolution(parsed);
-    check(errors);
-    const views = modules.map((module) => ({
-      ...structure(source, parsed.sourceMap, module, table),
-      data: dependencies(module, modules, table, range),
-    }));
-    return { spec: { graph, views } };
-  }
   if (
     parsed.modules.some((m) =>
       m.declarations.some((d) => "fromSource" in d && d.fromSource),

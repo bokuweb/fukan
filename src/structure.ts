@@ -1,8 +1,10 @@
 import type { Spec, SpecNode } from "./spec";
 import type { Provenance } from "./provenance";
 import "./structure.css";
-import type { Dependencies } from "./dependencies";
-import type { ModuleInfo } from "./modules";
+import { impact } from "./impact";
+import { sourcePane, type SourcePane } from "./source-pane";
+import type { parseProject } from "./project";
+
 import { relations } from "./relations";
 import {
   createElement,
@@ -10,12 +12,10 @@ import {
   ArrowRightLeft,
   ShieldCheck,
   Boxes,
+  ScanSearch,
 } from "lucide";
 
-export type Project = {
-  graph: ModuleInfo[];
-  views: (Spec & { data: Dependencies })[];
-};
+export type Project = ReturnType<typeof parseProject>;
 
 type Context = {
   id: number;
@@ -31,30 +31,50 @@ function item<K extends keyof HTMLElementTagNameMap>(tag: K, text = "") {
 }
 
 export function showStructure(
-  { graph, views }: Project,
-  source: string,
+  project: Project,
   context?: Context,
   variables = false,
 ) {
+  const { source, graph, views, files, issues } = project;
+  const pane = sourcePane(project);
+  const warnings = document.querySelector<HTMLDetailsElement>("#spec-issues")!;
+  warnings.hidden = !issues.length;
+  warnings.open = false;
+  warnings.querySelector("summary")!.textContent =
+    issues.length +
+    " import " +
+    (issues.length === 1 ? "issue" : "issues") +
+    " · " +
+    issues[0];
+  warnings
+    .querySelector("div")!
+    .replaceChildren(...issues.map((issue) => item("p", issue)));
   const dialog = document.querySelector<HTMLDialogElement>("#spec")!;
   const picker = document.querySelector<HTMLSelectElement>("#spec-module")!;
   const nav = document.getElementById("spec-views")!;
   const name = document.getElementById("spec-name")!;
-  name.hidden = views.length !== 1;
+  name.hidden = views.length !== 1 || files.length > 1;
   name.textContent = views[0]?.name ?? "";
   picker.replaceChildren(...views.map((v) => new Option(v.name, v.name)));
   picker.selectedIndex = views.length - 1;
-  let active = !views.length ? "Modules" : variables ? "Variables" : "Actions";
+  let active =
+    files.length > 1 || !views.length
+      ? "Modules"
+      : variables
+        ? "Variables"
+        : "Actions";
   const icons = {
     Actions: Workflow,
     Variables: ArrowRightLeft,
     Invariants: ShieldCheck,
     Modules: Boxes,
+    References: ScanSearch,
   };
   nav.replaceChildren();
   for (const [label, icon] of Object.entries(icons)) {
     const button = item("button");
-    button.append(createElement(icon), label);
+    button.append(createElement(icon), item("span", label));
+    button.ariaLabel = label;
     button.disabled = !views.length && label !== "Modules";
     button.onclick = () => {
       active = label;
@@ -66,23 +86,59 @@ export function showStructure(
   let observer: ResizeObserver | undefined;
   const filter: { action?: string } = {};
   dialog.onclose = () => observer?.disconnect();
-  function render() {
+  function render(initial?: number) {
     observer?.disconnect();
     for (const button of nav.querySelectorAll("button"))
       button.ariaPressed = String(button.textContent === active);
-    picker.hidden = views.length < 2 || active === "Modules";
+    picker.hidden =
+      views.length < 2 || active === "Modules" || active === "References";
     const spec = views[picker.selectedIndex];
     const runtime =
       active === "Actions" && spec === views.at(-1) ? context : undefined;
     document.getElementById("spec-mode")!.textContent = runtime
       ? "Explored · S" + runtime.id
-      : "Static view";
+      : files.length > 1
+        ? files.length + " files"
+        : "Static view";
     for (const id of ["actions", "body-tree", "spec-text", "spec-location"])
       document.getElementById(id)!.replaceChildren();
     document.getElementById("actions")!.ariaLabel =
       active === "Variables" ? "Action filter" : active;
-    if (active === "Actions") showActions(spec, source, filter, runtime);
-    else observer = relations(active, source, graph, filter, spec?.data);
+    const owner = graph.find((m) => m.name === spec?.name);
+    pane.reset(active === "Modules" ? 0 : (owner?.start ?? 0));
+    if (active === "Actions") {
+      pane.picker.disabled = true;
+      showActions(spec, source, filter, pane, runtime);
+    } else if (active === "References") {
+      impact(project, pane.reveal, initial);
+      pane.picker.onchange = () => {
+        pane.open(files[pane.picker.selectedIndex]);
+        document
+          .querySelector("#body-tree [aria-pressed=true]")
+          ?.setAttribute("aria-pressed", "false");
+      };
+    } else
+      observer = relations(
+        active,
+        source,
+        graph,
+        filter,
+        pane,
+        (start) => {
+          active = "References";
+          render(start);
+        },
+        (name) => {
+          if (
+            picker.value !== name &&
+            views.some((view) => view.name === name)
+          ) {
+            picker.value = name;
+            filter.action = undefined;
+          }
+        },
+        spec?.data,
+      );
   }
   picker.onchange = () => {
     filter.action = undefined;
@@ -96,6 +152,7 @@ function showActions(
   spec: Spec,
   source: string,
   filter: { action?: string },
+  pane: SourcePane,
   context?: Context,
 ) {
   const tabs = document.getElementById("actions")!;
@@ -123,8 +180,7 @@ function showActions(
     const button = buttons.get(node.id);
     if (node.kind !== "action") button?.setAttribute("data-selected", "");
     range?.setAttribute("data-selected", "");
-    location.textContent =
-      "Line " + source.slice(0, node.start).split("\n").length;
+    pane.line(node.start);
     if (fromSource) button?.focus({ preventScroll: true });
     const target = fromSource ? button : range;
     if (target) target.scrollIntoView({ block: "center", inline: "nearest" });
@@ -208,7 +264,8 @@ function showActions(
     parent.append(source.slice(offset, end));
   }
 
-  let offset = 0;
+  let offset = pane.current.start;
+  code.replaceChildren();
   for (const action of [...spec.actions].sort((a, b) => a.start - b.start)) {
     const tab = item("button", action.label);
     tab.onclick = () => select(action);
@@ -218,7 +275,7 @@ function showActions(
     fragment(code, offset, end, [action, ...action.children], action);
     offset = end;
   }
-  code.append(source.slice(offset));
+  code.append(source.slice(offset, pane.current.end));
 
   const initial =
     spec.actions.find((a) => a.label === filter.action) ??

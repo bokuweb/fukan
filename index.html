@@ -50,27 +50,32 @@
           <option value="dark">Dark</option>
         </select>
       </label>
-      <input type="file" hidden accept=".json,.itf,.qnt" />
+      <input type="file" hidden multiple accept=".json,.itf,.qnt" />
     </header>
     <div id="session-notice" role="status" hidden></div>
     <div id="drop-zone" hidden>
-      Drop a Quint model, ITF trace or Fukan session
+      Drop Quint files, ITF trace or Fukan session
     </div>
     <div id="error" role="alert" hidden></div>
+    <input id="folder" hidden type="file" webkitdirectory multiple />
     <dialog aria-labelledby="quint-title">
       <form>
         <h2 id="quint-title">Run Quint</h2>
         <p>
-          Inspect modules in one file. Run and Explore require
+          Select Quint files or a folder for Structure. Run and Explore use only
+          the current file and require
           <code>init</code> and <code>step</code> actions.
         </p>
         <div class="sourcebar">
           <label for="source" id="source-name">order.qnt</label>
+          <select hidden id="edit-file" aria-label="Edit file"></select>
           <button type="button" id="structure">Structure</button>
-          <button type="button" id="browse">Open .qnt</button>
+          <button type="button" id="browse">Open .qnt</button
+          ><button id="browse-folder" type="button">Folder</button>
         </div>
         <input
           id="model"
+          multiple
           hidden
           type="file"
           accept=".qnt"
@@ -129,13 +134,22 @@
         <span id="spec-mode"></span>
         <button id="spec-close" aria-label="Close structure">Esc</button>
       </div>
+      <details hidden id="spec-issues">
+        <summary></summary>
+        <div></div>
+      </details>
       <div class="spec-panes">
         <div class="spec-diagram">
           <div id="actions" role="group" aria-label="Actions"></div>
           <div id="body-tree"></div>
         </div>
         <div class="spec-code">
-          <div>Quint source <span id="spec-location"></span></div>
+          <div>
+            <span id="spec-title">Quint source</span
+            ><select id="spec-file" aria-label="Source file"></select
+            ><button id="spec-jump" hidden></button
+            ><span id="spec-location"></span>
+          </div>
           <pre id="spec-text" tabindex="0"></pre>
         </div>
       </div>

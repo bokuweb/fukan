@@ -1,0 +1,121 @@
+.impact-controls {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+}
+.impact-controls :is(input, select) {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 9px;
+  font:
+    12px Inter,
+    sans-serif;
+}
+.impact-controls select {
+  flex: 1.4;
+  font-family: ui-monospace, monospace;
+}
+.impact button {
+  border: 0;
+  background: transparent;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+.impact .impact-definition,
+.impact-list {
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.impact .impact-definition {
+  width: 100%;
+  padding-block: 14px;
+}
+.impact button:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint);
+  color: var(--accent);
+}
+.impact svg {
+  height: 15px;
+  width: 15px;
+  flex: none;
+  color: var(--accent);
+}
+.impact code {
+  font:
+    550 12px ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.impact h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text);
+  font-size: 12px;
+  margin: 18px 4px 8px;
+  overflow-wrap: anywhere;
+}
+.impact h3 span {
+  font-size: 11px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.impact-list > div {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+}
+.impact-list > div + div {
+  border-top: 1px solid var(--line);
+}
+.impact-list button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.impact-list button + button {
+  gap: 3px;
+  font-size: 11px;
+  color: var(--positive);
+  padding: 6px;
+}
+.impact-list button + button svg {
+  color: inherit;
+}
+.impact-list > div:has(.impact-chain) {
+  flex-wrap: wrap;
+}
+.impact-chain {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 100%;
+  padding: 5px 10px;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.impact .impact-chain button {
+  flex: none;
+  min-height: 25px;
+  padding: 4px 7px;
+  font:
+    11px ui-monospace,
+    monospace;
+  background: var(--control);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.impact .impact-chain button:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint);
+  color: var(--accent);
+}
