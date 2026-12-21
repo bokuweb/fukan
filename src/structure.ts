@@ -1,6 +1,21 @@
 import type { Spec, SpecNode } from "./spec";
 import type { Provenance } from "./provenance";
 import "./structure.css";
+import type { Dependencies } from "./dependencies";
+import type { ModuleInfo } from "./modules";
+import { relations } from "./relations";
+import {
+  createElement,
+  Workflow,
+  ArrowRightLeft,
+  ShieldCheck,
+  Boxes,
+} from "lucide";
+
+export type Project = {
+  graph: ModuleInfo[];
+  views: (Spec & { data: Dependencies })[];
+};
 
 type Context = {
   id: number;
@@ -15,8 +30,74 @@ function item<K extends keyof HTMLElementTagNameMap>(tag: K, text = "") {
   return element;
 }
 
-export function showStructure(spec: Spec, source: string, context?: Context) {
+export function showStructure(
+  { graph, views }: Project,
+  source: string,
+  context?: Context,
+  variables = false,
+) {
   const dialog = document.querySelector<HTMLDialogElement>("#spec")!;
+  const picker = document.querySelector<HTMLSelectElement>("#spec-module")!;
+  const nav = document.getElementById("spec-views")!;
+  const name = document.getElementById("spec-name")!;
+  name.hidden = views.length !== 1;
+  name.textContent = views[0]?.name ?? "";
+  picker.replaceChildren(...views.map((v) => new Option(v.name, v.name)));
+  picker.selectedIndex = views.length - 1;
+  let active = !views.length ? "Modules" : variables ? "Variables" : "Actions";
+  const icons = {
+    Actions: Workflow,
+    Variables: ArrowRightLeft,
+    Invariants: ShieldCheck,
+    Modules: Boxes,
+  };
+  nav.replaceChildren();
+  for (const [label, icon] of Object.entries(icons)) {
+    const button = item("button");
+    button.append(createElement(icon), label);
+    button.disabled = !views.length && label !== "Modules";
+    button.onclick = () => {
+      active = label;
+      render();
+    };
+    nav.append(button);
+  }
+  document.getElementById("spec-close")!.onclick = () => dialog.close();
+  let observer: ResizeObserver | undefined;
+  const filter: { action?: string } = {};
+  dialog.onclose = () => observer?.disconnect();
+  function render() {
+    observer?.disconnect();
+    for (const button of nav.querySelectorAll("button"))
+      button.ariaPressed = String(button.textContent === active);
+    picker.hidden = views.length < 2 || active === "Modules";
+    const spec = views[picker.selectedIndex];
+    const runtime =
+      active === "Actions" && spec === views.at(-1) ? context : undefined;
+    document.getElementById("spec-mode")!.textContent = runtime
+      ? "Explored · S" + runtime.id
+      : "Static view";
+    for (const id of ["actions", "body-tree", "spec-text", "spec-location"])
+      document.getElementById(id)!.replaceChildren();
+    document.getElementById("actions")!.ariaLabel =
+      active === "Variables" ? "Action filter" : active;
+    if (active === "Actions") showActions(spec, source, filter, runtime);
+    else observer = relations(active, source, graph, filter, spec?.data);
+  }
+  picker.onchange = () => {
+    filter.action = undefined;
+    render();
+  };
+  dialog.showModal();
+  render();
+}
+
+function showActions(
+  spec: Spec,
+  source: string,
+  filter: { action?: string },
+  context?: Context,
+) {
   const tabs = document.getElementById("actions")!;
   const tree = document.getElementById("body-tree")!;
   const code = document.getElementById("spec-text")!;
@@ -24,20 +105,13 @@ export function showStructure(spec: Spec, source: string, context?: Context) {
   const ranges = new Map<string, HTMLElement>();
   const buttons = new Map<string, HTMLButtonElement>();
   const owners = new Map<string, SpecNode>();
-  document.getElementById("spec-name")!.textContent = spec.name;
-  document.getElementById("spec-mode")!.textContent = context
-    ? "Explored · S" + context.id
-    : "Static view";
-  document.getElementById("spec-close")!.onclick = () => dialog.close();
-  tabs.replaceChildren();
-  code.replaceChildren();
-  tree.replaceChildren();
   let current: SpecNode | undefined;
 
   function select(node: SpecNode, fromSource = false) {
     const owner = owners.get(node.id)!;
     if (current !== owner) {
       current = owner;
+      filter.action = owner.label;
       for (const action of spec.actions)
         buttons.get(action.id)!.ariaPressed = String(owner === action);
       tree.replaceChildren(...owner.children.map(draw));
@@ -145,9 +219,11 @@ export function showStructure(spec: Spec, source: string, context?: Context) {
     offset = end;
   }
   code.append(source.slice(offset));
-  dialog.showModal();
+
   const initial =
-    spec.actions.find((a) => a.label === "step") ?? spec.actions[0];
+    spec.actions.find((a) => a.label === filter.action) ??
+    spec.actions.find((a) => a.label === "step") ??
+    spec.actions[0];
   if (initial) select(initial);
   else {
     location.textContent = "";

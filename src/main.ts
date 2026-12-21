@@ -7,7 +7,8 @@ import dispatch from "../examples/dispatch.qnt?raw";
 import type { RunPlan } from "./guide-run";
 import checkout from "../examples/checkout.qnt?raw";
 import { showStructure } from "./structure";
-import type { Spec } from "./spec";
+import type { Project } from "./structure";
+import warehouse from "../examples/warehouse.qnt?raw";
 import type { Provenance } from "./provenance";
 import type { Space } from "./space";
 import { mount } from "./explorer";
@@ -688,7 +689,7 @@ el("attach").onclick = () => {
 };
 
 type QuintResult =
-  | { spec: Spec }
+  | { spec: Project }
   | { space: Space; provenance: Provenance }
   | { trace: unknown }
   | { error: string };
@@ -890,7 +891,12 @@ function execute(
       if ("error" in result) return fail(result.error);
       try {
         if ("spec" in result)
-          return showStructure(result.spec, src, explorer?.context(src));
+          return showStructure(
+            result.spec,
+            src,
+            explorer?.context(src),
+            location.search === "?dependencies" && src === warehouse,
+          );
         if ("space" in result) {
           const session = openSpace(
             result.space,
@@ -930,7 +936,11 @@ function execute(
 switchView("trace");
 draw();
 
-if (location.search === "?structure") {
+if (location.search === "?dependencies") {
+  loadModule(warehouse, "warehouse.qnt");
+  dialog.showModal();
+  structure.click();
+} else if (location.search === "?structure") {
   loadModule(checkout, "checkout.qnt");
   dialog.showModal();
   structure.click();

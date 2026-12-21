@@ -12,6 +12,9 @@ import { toItf } from "@informalsystems/quint/dist/src/itf";
 
 import type { QuintError } from "@informalsystems/quint/dist/src/quintError";
 
+import { dependencies } from "./dependencies";
+import { moduleGraph } from "./modules";
+import { sourceRanges } from "./provenance";
 import { structure } from "./spec";
 import { explore } from "./explore";
 
@@ -41,6 +44,20 @@ function run(request: Request) {
     throw new Error(`${location}${error.code}  ${error.message}`);
   }
   check(parsed.errors);
+  if (request.structure) {
+    const range = sourceRanges(source, parsed.sourceMap);
+    const graph = moduleGraph(parsed.modules, range);
+    if (graph.some((m) => m.links.some((l) => !l.resolved)))
+      return { spec: { graph, views: [] } };
+    const { modules, table, errors } =
+      parsePhase3importAndNameResolution(parsed);
+    check(errors);
+    const views = modules.map((module) => ({
+      ...structure(source, parsed.sourceMap, module, table),
+      data: dependencies(module, modules, table, range),
+    }));
+    return { spec: { graph, views } };
+  }
   if (
     parsed.modules.some((m) =>
       m.declarations.some((d) => "fromSource" in d && d.fromSource),
@@ -52,11 +69,6 @@ function run(request: Request) {
     parsePhase3importAndNameResolution(parsed),
   );
   check(errors);
-  if (request.structure) {
-    if (modules.length !== 1)
-      throw Error("Structure requires one standalone Quint module.");
-    return { spec: structure(source, parsed.sourceMap, modules[0], table) };
-  }
   const { maxSteps, explore: branch, invariant } = request;
   if (!Number.isSafeInteger(maxSteps) || maxSteps < 1 || maxSteps > 100)
     throw new Error("Choose a step limit between 1 and 100.");

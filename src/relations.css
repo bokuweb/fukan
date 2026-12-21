@@ -1,0 +1,245 @@
+#spec-views {
+  display: flex;
+  gap: 2px;
+  background: var(--control);
+  padding: 3px;
+  border-radius: 10px;
+  margin: auto;
+}
+#spec-views button {
+  font-size: 12px;
+  border: 0;
+  min-height: 32px;
+  padding: 0 11px;
+  gap: 6px;
+  color: var(--muted);
+  background: transparent;
+}
+#spec-views svg {
+  width: 15px;
+  height: 15px;
+}
+#spec-views button:is(:hover, [aria-pressed="true"]) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--card-shadow);
+}
+#spec-views button[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+#spec-module {
+  max-width: 150px;
+  font: 12px monospace;
+  padding: 0 8px;
+}
+#spec #spec-mode {
+  margin-left: 0;
+}
+#actions span,
+.dep-note,
+.dep-sheet p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.dep-sheet {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38% 42%;
+  justify-content: space-between;
+  gap: 0;
+  margin: 10px 2% 0;
+}
+.dep-sheet > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.dep-sheet path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent) 46%, var(--border));
+  stroke-width: 1.7;
+}
+.dep-sheet path.active {
+  stroke: var(--accent);
+  stroke-width: 2.3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dep-sheet path.active {
+    stroke-dasharray: 7 4;
+    animation: dep-flow 0.7s linear infinite;
+  }
+}
+@keyframes dep-flow {
+  to {
+    stroke-dashoffset: -11;
+  }
+}
+.dep-sheet > div {
+  --tone: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.dep-sheet > div:last-child {
+  --tone: var(--positive);
+}
+.dep-sheet h3 {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  font-weight: 650;
+  color: var(--muted);
+  margin: 0 0 2px;
+}
+.dep-sheet button {
+  position: relative;
+  text-align: left;
+  min-height: 74px;
+  padding: 13px;
+  gap: 12px;
+  justify-content: flex-start;
+  box-shadow: var(--card-shadow);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition:
+    opacity 0.16s,
+    border-color 0.16s;
+}
+.dep-sheet button::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--surface);
+  background: var(--tone);
+  border-radius: 50%;
+}
+.dep-sheet > div:last-child button::after {
+  left: 0;
+}
+.dep-sheet button.warning {
+  --tone: #c4771a;
+}
+.dep-sheet button:is(:hover, [aria-pressed="true"], :focus-visible) {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 7%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 12%, transparent);
+}
+.dep-sheet button svg {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  flex: none;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
+  border-radius: 9px;
+}
+.dep-sheet code {
+  font:
+    600 14px ui-monospace,
+    monospace;
+}
+.dep-sheet span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.dep-sheet small {
+  display: block;
+  margin-top: 5px;
+  font:
+    400 11px/1.45 Inter,
+    sans-serif;
+  color: var(--muted);
+}
+.dep-sheet .dim {
+  opacity: 0.46;
+}
+.dep-sheet path.dim {
+  opacity: 0.15;
+}
+.dep-note {
+  margin: 26px 2%;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+@media (max-width: 1050px) {
+  .spec-top {
+    flex-wrap: wrap;
+  }
+  #spec-views {
+    order: 1;
+    width: 100%;
+  }
+  #spec-views button {
+    flex: 1;
+  }
+  #spec #spec-mode {
+    margin-left: auto;
+  }
+  .dep-sheet button svg {
+    display: none;
+  }
+  .dep-sheet button {
+    padding: 9px;
+    min-height: 60px;
+  }
+}
+@media (max-width: 760px) {
+  #spec-views button {
+    padding: 0 2px;
+    font-size: 11px;
+  }
+  #spec-views svg {
+    display: none;
+  }
+  #spec-module {
+    max-width: 26vw;
+  }
+  .dep-sheet {
+    margin: 2px 0;
+    grid-template-columns: 40% 43%;
+  }
+  .dep-sheet > div {
+    gap: 10px;
+  }
+  .dep-sheet h3 {
+    letter-spacing: 0.5px;
+    font-size: 9px;
+  }
+  .dep-sheet code {
+    font-size: 12px;
+  }
+  .dep-sheet small {
+    font-size: 10px;
+  }
+  #spec .spec-top {
+    gap: 6px;
+  }
+  #spec-mode {
+    font-size: 10px;
+  }
+}
+#spec-text span[data-related] {
+  color: var(--positive);
+  background: color-mix(in srgb, var(--positive) 10%, transparent);
+}
+.dep-sheet small {
+  background: transparent;
+  padding: 0;
+}
+@media (max-width: 360px) {
+  #spec #spec-mode {
+    display: none;
+  }
+  #spec-close {
+    margin-left: auto;
+  }
+}
