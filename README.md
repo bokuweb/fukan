@@ -2,7 +2,7 @@
 
 Explore a Quint state space, run a single simulation or open a recorded trace in your browser. Select a step to see what changed, then attach a [Tenkei](https://github.com/bokuweb/tenkei) report to find where an implementation diverged. Files stay in the browser.
 
-![Choosing between shipping and refunding after a payment retry](docs/explorer.png)
+![A refund path with a previous shipping branch shown in teal](docs/explorer.png)
 
 ## Try it
 
@@ -31,11 +31,25 @@ The theme selector in the header follows the system by default and remembers **L
 
 For your own model, choose **Run Quint**, load a standalone module and choose **Explore**. Fukan searches breadth first from the initial states. **Max steps** bounds the depth. The worker also caps each search at 128 states, 256 transitions, 128 attempts per alternative per expansion and 8,192 evaluations overall. **Partial** means some branches may remain unexplored. A cutoff does not establish that a state is terminal. Exploration does not prove invariants.
 
+## Find untried transitions
+
+Append `?progress` to the local URL to see a checkout with four of six transitions tried. Select **cancel** to take the shortest path ending in that transition. Undo returns to the previous route and keeps the visit recorded.
+
+Open the **tried** meter on **Map** to see the remaining transitions or choose **All**. Violet lines show the current path. Teal lines show transitions tried on other paths. Two different ways to reach the same state count separately. Previewing a choice leaves the counts unchanged. They cover only the graph discovered within the exploration limits.
+
+![Exploration progress showing two remaining transitions](docs/progress.png)
+
+## Resume an exploration
+
+Choose **Save session** to download a `.fukan.json` file. Use **Open file** or drop the file onto Fukan to resume. Try the [saved checkout](examples/checkout.fukan.json) and switch to **Compare** to see the pinned shipment alongside the refund.
+
+The file contains the discovered graph and its variable values, the current and pinned paths, selected step, view, watched variable and exploration progress. Saved invariant results are labeled **Saved**. Opening the file does not run Quint. The source editor, undo history and Tenkei report are excluded. Use **Save ITF** to export only the active path for replay.
+
 ## Follow a transition
 
 Append `?motion` to the local URL to replay a declined payment, a successful retry and shipment. If your system prefers reduced motion, press **Play** to start.
 
-- In **Map**, dashed arrows show available choices and solid violet arrows show the path taken. Hover or focus a branch, an outgoing edge or its destination to preview the changes. The preview leaves your path and watched value untouched.
+- In **Map**, dashed arrows show untried choices from the selected state and solid violet arrows show the path taken. Hover or focus a branch, an outgoing edge or its destination to preview the changes. The preview leaves your path and watched value untouched.
 - Step forward or back in **Map** or **Path** to follow the moving marker. A jump to a distant step skips the animation. Playback speed controls the transition timing.
 - Select a variable name in the inspector to watch its value. Each segment covers consecutive steps with the same value. Click a segment to go to its start or use **Previous change** and **Next change** to skip repeats. The watch follows branch changes and clears when you load another trace or exploration.
 
@@ -69,7 +83,7 @@ Use a standalone module with `init` and `step` actions. Each run samples one exe
 
 ## Open your own trace
 
-Choose **Open ITF** and select a JSON file with a nonempty array of state objects under `states`. To regenerate the included trace with the Quint CLI, run
+Choose **Open file** and select a JSON file with a nonempty array of state objects under `states`. To regenerate the included trace with the Quint CLI, run
 
 ```sh
 npx quint run examples/order.qnt --backend=typescript --max-samples=1 --max-steps=5 --out-itf=examples/order.itf.json
