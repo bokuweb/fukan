@@ -121,7 +121,15 @@ The theme selector in the header follows the system by default and remembers **L
 
 ![Variable histories with the payment retry selected](docs/values.png)
 
-For your own model, choose **Run Quint**, load the model files and choose **Explore**. Fukan searches breadth first from the initial states. **Max steps** bounds the depth. The worker also caps each search at 128 states, 256 transitions, 128 attempts per alternative per expansion and 8,192 evaluations overall. **Partial** means some branches may remain unexplored. A cutoff does not establish that a state is terminal. Exploration does not prove invariants.
+## Expand part of a state space
+
+Open **Examples → Expand one branch** or append `?frontier` to the local URL. The [binary tree](examples/frontier.qnt) starts with seven visible states. Select **Expand S4** to discover S7 and S8. The other three leaves stay on the frontier. Use **Frontier** to search those states or **Explore +1 step** to expand every eligible state once.
+
+![The selected branch and its unexpanded siblings](docs/frontier.png)
+
+For your own model, choose **Run Quint** and load the model files. **Start small** explores one step. **Explore** searches breadth first up to **Max steps**. Both start with at most 128 states and 256 transitions. Look for a plus sign on states you can expand. **Find a state** filters by frontier or known invariant violations and follows a shortest discovered path to your selection.
+
+Manual expansion can grow the map to 1,024 states, 2,048 transitions or depth 100. Each request allows 8,192 evaluations and up to 128 attempts per alternative at each state. **Partial** means some branches may remain unexplored. A state at a cutoff may still have successors. Exploration does not prove invariants.
 
 ## Choose a branch
 
@@ -165,9 +173,9 @@ Open the **tried** meter on **Map** to see the remaining transitions or choose *
 
 Choose **Save session** to download a `.fukan.json` file. Use **Open file** or drop the file onto Fukan to resume. Try the [saved checkout](examples/checkout.fukan.json) and switch to **Compare** to see the pinned shipment alongside the refund.
 
-**Save with source** includes the Quint files supplied to Explore, the entry file and the depth limit. This includes the contents of all selected model files, so review them before sharing. Opening the session only loads the recorded graph. Choose **Re-run saved model** to check it against the included files. Fukan restores Flow, Source and reference links if the recorded states, transitions and check results match. A mismatch leaves the saved exploration in place. Your editor stays separate.
+**Save with source** includes the Quint files supplied to Explore, the entry file, the initial depth and the ordered batches of expanded state IDs. This includes the contents of all selected model files, so review them before sharing. Opening the session only loads the recorded graph. Choose **Re-run saved model** to check it against the included files. Fukan restores Flow, Source and reference links if the recorded states, transitions and check results match. A mismatch leaves the saved exploration in place. Your editor stays separate.
 
-**Explore +1 step** reruns the same snapshot with one more level of depth. It appears when a state reached the depth limit and the limit is below 100. The current path, pinned path, watched value and progress carry forward if the earlier graph matches. The other exploration limits still apply. A new exploration clears undo history and playback stops.
+Expansion keeps your current and pinned paths, history, zoom, watched value and progress. A shorter route can change a state's depth while its ID stays the same. After cancellation, the next request rebuilds the last successful exploration from the original files and expansion history. Your editor can contain different changes.
 
 Sessions saved in Guide reopen there with playback stopped. Older viewers that predate Guide can read the session if you switch to Map before saving.
 

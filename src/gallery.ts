@@ -3,6 +3,13 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?frontier",
+    title: "Expand one branch",
+    description:
+      "Start with seven states. Grow one branch without exploring its siblings.",
+    diagram: `<g class="blue"><path d="M22 36C49 36 41 17 70 17M22 36C49 36 41 55 70 55M78 17H132"/><circle cx="15" cy="36" r="7"/><circle cx="74" cy="17" r="6"/><circle cx="74" cy="55" r="6" stroke-dasharray="3 3"/></g><g class="green"><circle cx="144" cy="17" r="12"/><path d="M139 17H149M144 12V22"/></g>`,
+  },
+  {
     mode: "?guards",
     title: "Why can’t I ship?",
     description:

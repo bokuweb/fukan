@@ -124,6 +124,12 @@
           <button id="cancel" type="button">Cancel</button>
           <button id="run" title="Run (Ctrl or ⌘ + Enter)">Run</button>
           <button
+            id="start-small"
+            title="Explore just one step, then expand individual states"
+          >
+            Start small
+          </button>
+          <button
             class="primary"
             id="explore"
             title="Find reachable states up to Max steps"
@@ -178,6 +184,9 @@
         />
         <button aria-label="Close search">Esc</button>
       </form>
+      <div id="state-filters">
+        <button>All</button><button>Frontier</button><button>Violations</button>
+      </div>
       <div id="results"></div>
       <p>Choose a state to trace a shortest path from an initial state.</p>
     </dialog>
@@ -346,6 +355,17 @@
           </div>
           <div id="detail"></div>
         </div>
+        <div id="frontier" hidden>
+          <button
+            id="browse-frontier"
+            title="Find states that can be expanded"
+          ></button>
+          <button
+            id="expand-state"
+            class="primary"
+            title="Explore only this state one step further"
+          ></button>
+        </div>
         <div id="model-tools" hidden>
           <button
             id="save-model"
@@ -354,7 +374,12 @@
             Save with source
           </button>
           <button id="restore-model">Re-run saved model</button>
-          <button id="extend-model">Explore +1 step</button>
+          <button
+            id="extend-model"
+            title="Expand every state on the frontier by one step"
+          >
+            Explore +1 step
+          </button>
         </div>
         <div id="report">
           <button id="attach">＋ Attach Tenkei report</button>

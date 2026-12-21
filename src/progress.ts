@@ -1,3 +1,4 @@
+import { renderPage } from "./paged-list";
 import { ArrowRight, ChevronDown, X, createElement } from "lucide";
 import type { Space } from "./space";
 import { title } from "./trace";
@@ -85,7 +86,8 @@ export function progress(
       box.append(element("small", limit ? limit + " limit" : "Terminal"));
     return box;
   }
-  const rows = space.edges.map(({ from, to, label }, i) => {
+  function makeRow(i: number) {
+    const { from, to, label } = space.edges[i];
     const row = element("button");
     const action = element("code", label);
     row.title = "S" + from + " · " + label + " → S" + to;
@@ -100,18 +102,18 @@ export function progress(
       choose(i);
       dialog.close();
     };
+    const tried = taken.has(i);
+    row.lastElementChild!.textContent = tried ? "Tried" : "Untried";
+    row.classList.toggle("done", tried);
     return row;
-  });
+  }
   function show(onlyNew: boolean) {
     untried.ariaPressed = String(onlyNew);
     all.ariaPressed = String(!onlyNew);
-    const visible = rows.filter((row, i) => {
-      const tried = taken.has(i);
-      row.lastElementChild!.textContent = tried ? "Tried" : "Untried";
-      row.classList.toggle("done", tried);
-      return !tried || !onlyNew;
-    });
-    list.replaceChildren(...visible);
+    const visible = space.edges.flatMap((_, i) =>
+      onlyNew && taken.has(i) ? [] : [i],
+    );
+    renderPage(list, visible, makeRow);
     if (!visible.length)
       list.append(
         element(

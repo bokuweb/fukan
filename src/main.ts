@@ -1,3 +1,5 @@
+import frontier from "../examples/frontier.qnt?raw";
+import { canExpand } from "./frontier";
 import "./style.css";
 import { flowPanel } from "./flow";
 import { watch, showValue } from "./watch";
@@ -13,7 +15,7 @@ import type { Project } from "./structure";
 import warehouse from "../examples/warehouse.qnt?raw";
 import type { Provenance, Runtime } from "./provenance";
 import type { Space } from "./space";
-import { mount } from "./explorer";
+import { mount, type Continuity } from "./explorer";
 import order from "../examples/order.qnt?raw";
 import example from "../examples/order.itf.json";
 import {
@@ -490,11 +492,13 @@ document.addEventListener("click", (e) => {
   if (btn) select(Number(btn.dataset.i));
 });
 const finder = document.querySelector<HTMLDialogElement>("#finder")!;
-el("find").onclick = () => {
+el("browse-frontier").onclick = () => findState(true);
+el("find").onclick = () => findState(false);
+function findState(frontierOnly: boolean) {
   stop();
   finder.showModal();
-  explorer?.search();
-};
+  explorer?.search(frontierOnly);
+}
 const progressDialog =
   document.querySelector<HTMLDialogElement>("#progress-dialog")!;
 el("progress").onclick = () => {
@@ -571,16 +575,22 @@ function openSpace(
   saved?: Session,
   provenance?: Provenance,
   model = saved?.model,
+  carry?: Continuity,
 ) {
+  live?.terminate();
+  live = undefined;
   snapshot = model;
   el("model-tools").hidden = !model;
   el("restore-model").hidden = !!provenance;
   el("save-model").hidden = !provenance;
-  el("extend-model").hidden =
-    !provenance ||
-    !model ||
-    model.maxSteps >= 100 ||
-    !space.nodes.some((n) => n.limit === "depth");
+  const pending = space.nodes.flatMap((_, i) =>
+    canExpand(space, i) ? [i] : [],
+  );
+  el("extend-model").hidden = !provenance || !pending.length;
+  el("extend-model").onclick = () => revisit(pending);
+  el("frontier").hidden = !provenance || !pending.length;
+  el("browse-frontier").textContent = "Frontier · " + pending.length;
+  el("expand-state").onclick = () => revisit([explorer!.current()]);
   simulation = undefined;
   switchView("space");
   el("file").title = saved ? "Saved exploration · " + filename : filename;
@@ -596,8 +606,15 @@ function openSpace(
     inspect,
     saved,
     provenance,
+    carry,
   );
+  const paused = carry ? [...stops] : [];
   explorer.begin();
+  if (paused.length) {
+    paused.forEach((i) => stops.add(i));
+    markStops();
+    paintStops();
+  }
   if (saved && saved.view !== "space") {
     switchView(saved.view);
     draw();
@@ -617,9 +634,12 @@ function load(
   readId++;
   stops.clear();
   if (cursor === undefined) {
+    live?.terminate();
+    live = undefined;
     explorer = undefined;
     snapshot = undefined;
     el("model-tools").hidden = true;
+    el("frontier").hidden = true;
     simulation = flowPanel(runtime, parsed);
     el("source-toggle").hidden = true;
     el("source-toggle").onclick = null;
@@ -642,7 +662,7 @@ function load(
 el("demo").onclick = () => {
   if (
     documents.length < 2 &&
-    [checkout, dispatch, guards].includes(source.value)
+    [checkout, dispatch, guards, frontier].includes(source.value)
   ) {
     invariant.value = "";
     source.value = order;
@@ -761,6 +781,7 @@ const model = el("model") as HTMLInputElement;
 const invariant = el("invariant") as HTMLInputElement;
 const steps = el("steps") as HTMLInputElement;
 const run = el("run") as HTMLButtonElement;
+const small = document.querySelector<HTMLButtonElement>("#start-small")!;
 const explore = document.querySelector<HTMLButtonElement>("#explore")!;
 const quintError = el("quint-error");
 let filename = "order.qnt";
@@ -838,6 +859,7 @@ function busy(label?: string) {
     invariant,
     run,
     explore,
+    small,
   ])
     control.disabled = !!label;
   run.textContent = label === "Running…" ? label : "Run";
@@ -867,11 +889,13 @@ folder.onchange = () => {
   if (!files.length) return fail("No Quint files in this folder.");
   openFiles(files, false, true);
 };
+let live: Worker | undefined;
 let active: { worker: Worker; timeout: number } | undefined;
-function finish() {
+function finish(keep = false) {
   if (!active) return;
   clearTimeout(active.timeout);
-  active.worker.terminate();
+  active.worker.onmessage = active.worker.onerror = null;
+  if (!keep) active.worker.terminate();
   active = undefined;
   busy();
 }
@@ -881,7 +905,7 @@ dialog.onclose = () => {
     busy();
   }
 };
-dialog.oncancel = finish;
+dialog.oncancel = () => finish();
 el("cancel").onclick = () => {
   finish();
   dialog.close();
@@ -892,6 +916,10 @@ function demo(mode = "") {
   if (["?flow", "?instances", "?nested"].includes(mode))
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
+    "?frontier": (session) => {
+      session.followLabel("left");
+      session.followLabel("right");
+    },
     "?guards": () => el("flow-toggle").click(),
     "?source": () => el("source-toggle").click(),
     "?guide": (session) => {
@@ -919,17 +947,25 @@ function demo(mode = "") {
   const checkName = mode === "?check" ? "noRefund" : "";
   const guidedDemo = mode === "?guide";
   const modelSource =
-    mode === "?guards" ? guards : guidedDemo ? dispatch : checkout;
+    mode === "?frontier"
+      ? frontier
+      : mode === "?guards"
+        ? guards
+        : guidedDemo
+          ? dispatch
+          : checkout;
   const file =
-    mode === "?guards"
-      ? "guards.qnt"
-      : guidedDemo
-        ? "dispatch.qnt"
-        : "checkout.qnt";
-  const depth = guidedDemo ? 8 : 5;
+    mode === "?frontier"
+      ? "frontier.qnt"
+      : mode === "?guards"
+        ? "guards.qnt"
+        : guidedDemo
+          ? "dispatch.qnt"
+          : "checkout.qnt";
+  const depth = mode === "?frontier" ? 2 : guidedDemo ? 8 : 5;
   if (
     documents.length < 2 &&
-    [order, checkout, dispatch, guards].includes(source.value)
+    [order, checkout, dispatch, guards, frontier].includes(source.value)
   ) {
     invariant.value = checkName;
     source.value = modelSource;
@@ -961,8 +997,8 @@ form.onsubmit = (event) => {
   execute(
     currentFiles(),
     documents.length > 1 ? entry.value : filename,
-    steps.valueAsNumber,
-    event.submitter === explore
+    event.submitter === small ? 1 : steps.valueAsNumber,
+    event.submitter === explore || event.submitter === small
       ? { invariant: invariant.value.trim() }
       : undefined,
   );
@@ -970,38 +1006,55 @@ form.onsubmit = (event) => {
 const recheck = document.querySelector<HTMLDialogElement>("#recheck")!;
 const message = recheck.querySelector("p")!;
 const dismiss = recheck.querySelector("button")!;
-recheck.oncancel = finish;
+recheck.oncancel = () => finish();
 dismiss.onclick = () => {
   finish();
   recheck.close();
 };
-function revisit(extend: boolean) {
+function revisit(batch?: number[]) {
   if (!explorer || !snapshot || active) return;
   stop();
   const saved = currentSession();
-  const depth = snapshot.maxSteps + Number(extend);
-  el("recheck-title").textContent = extend
-    ? "Exploring to depth " + depth + "…"
+  const model = batch
+    ? {
+        ...snapshot,
+        initialSteps: snapshot.initialSteps ?? snapshot.maxSteps,
+        expansions: [...(snapshot.expansions ?? []), batch],
+        maxSteps: Math.max(
+          snapshot.maxSteps,
+          ...batch.map((id) => saved.space.nodes[id].depth + 1),
+        ),
+      }
+    : snapshot;
+  el("recheck-title").textContent = batch
+    ? "Expanding frontier…"
     : "Checking saved states…";
-  message.textContent =
-    "Running " + snapshot.entry + " and comparing the recorded path.";
+  message.textContent = batch
+    ? "Looking for new transitions in " + model.entry
+    : "Running " + model.entry + " and comparing the recorded path.";
   dismiss.textContent = "Cancel";
+  recheck.classList.toggle("quick", !!batch);
   recheck.showModal();
-  execute(snapshot.files, snapshot.entry, depth, {
+  execute(model.files, model.entry, model.initialSteps ?? model.maxSteps, {
     invariant: saved.space.check?.name ?? "",
-    resume: { saved, extend },
+    resume: { saved, batch, model },
     onExplore: () => {
-      if (!extend) el("flow-toggle").click();
-      notifySession(
-        extend
-          ? "Explored to depth " + depth
-          : "Source and references restored",
-      );
+      if (!batch) {
+        el("flow-toggle").click();
+        notifySession("Source and references restored");
+      } else {
+        const added =
+          currentSession().space.nodes.length - saved.space.nodes.length;
+        notifySession(
+          added
+            ? "+" + added + " new state" + (added === 1 ? "" : "s")
+            : "No new states",
+        );
+      }
     },
   });
 }
-el("restore-model").onclick = () => revisit(false);
-el("extend-model").onclick = () => revisit(true);
+el("restore-model").onclick = () => revisit();
 function execute(
   files: typeof documents,
   file: string,
@@ -1010,7 +1063,11 @@ function execute(
     | "structure"
     | {
         invariant: string;
-        resume?: { saved: Session; extend: boolean };
+        resume?: {
+          saved: Session;
+          batch?: number[];
+          model: NonNullable<Session["model"]>;
+        };
         onExplore?: (session: ReturnType<typeof mount>) => void;
       },
 ) {
@@ -1024,9 +1081,13 @@ function execute(
   }
   if (run.disabled) return;
   try {
-    const worker = new Worker(new URL("./quint.worker.ts", import.meta.url), {
-      type: "module",
-    });
+    const reuse = resume?.batch && live;
+    const worker =
+      reuse ||
+      new Worker(new URL("./quint.worker.ts", import.meta.url), {
+        type: "module",
+      });
+    if (reuse) live = undefined;
     busy(
       discover
         ? "Exploring…"
@@ -1036,7 +1097,7 @@ function execute(
     );
     const complete = (result: QuintResult) => {
       if (worker !== active?.worker) return;
-      finish();
+      finish("space" in result);
       if ("error" in result) return reportError(result.error);
       try {
         if ("spec" in result)
@@ -1053,7 +1114,7 @@ function execute(
           );
         if ("space" in result) {
           const saved =
-            resume && resumeSession(resume.saved, result.space, resume.extend);
+            resume && resumeSession(resume.saved, result.space, resume.batch);
           const flowOpen = !el("flow").hidden;
           const sourceOpen = !el("run-source").hidden;
           const session = openSpace(
@@ -1061,15 +1122,22 @@ function execute(
             saved?.name ?? file,
             saved,
             result.provenance,
-            { files: structuredClone(files), entry: file, maxSteps },
+            resume?.model ?? {
+              files: structuredClone(files),
+              entry: file,
+              maxSteps,
+            },
+            resume?.batch ? explorer?.continuity() : undefined,
           );
-          if (resume?.extend && (flowOpen || sourceOpen))
+          live = worker;
+          if (resume?.batch && (flowOpen || sourceOpen))
             el(flowOpen ? "flow-toggle" : "source-toggle").click();
           if (discover) exploration.onExplore?.(session);
         } else load(result.trace, file, undefined, result.runtime);
         if (resume) recheck.close();
         else dialog.close();
       } catch (error) {
+        worker.terminate();
         reportError(String(error));
       }
     };
@@ -1085,15 +1153,18 @@ function execute(
     worker.onmessage = ({ data }: MessageEvent<QuintResult>) => complete(data);
 
     worker.postMessage(
-      exploration === "structure"
-        ? { structure: true, files }
-        : {
-            files,
-            entry: file,
-            maxSteps,
-            explore: discover,
-            invariant: discover ? exploration.invariant : undefined,
-          },
+      reuse
+        ? { expand: resume!.batch }
+        : exploration === "structure"
+          ? { structure: true, files }
+          : {
+              files,
+              entry: file,
+              maxSteps,
+              explore: discover,
+              expansions: resume?.model.expansions,
+              invariant: discover ? exploration.invariant : undefined,
+            },
     );
   } catch (error) {
     finish();
@@ -1117,7 +1188,7 @@ function projectDemo(mode: string) {
   const check = queues ? "bothSafe" : "stockSafe";
   if (
     !documents.length &&
-    [order, checkout, dispatch, guards].includes(source.value)
+    [order, checkout, dispatch, guards, frontier].includes(source.value)
   ) {
     loadFiles(project);
     invariant.value = check;
@@ -1157,6 +1228,7 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?frontier",
     "?guards",
     "?explore",
     "?source",
