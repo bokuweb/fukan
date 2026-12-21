@@ -30,7 +30,7 @@
       <button id="examples" title="Example gallery" aria-label="Examples">
         Examples
       </button>
-      <button id="open" title="Open an ITF trace or Fukan session">
+      <button id="open" title="Open a Quint model, ITF trace or Fukan session">
         Open file
       </button>
       <button
@@ -50,21 +50,24 @@
           <option value="dark">Dark</option>
         </select>
       </label>
-      <input type="file" hidden accept=".json,.itf" />
+      <input type="file" hidden accept=".json,.itf,.qnt" />
     </header>
     <div id="session-notice" role="status" hidden></div>
-    <div id="drop-zone" hidden>Drop an ITF trace or Fukan session</div>
+    <div id="drop-zone" hidden>
+      Drop a Quint model, ITF trace or Fukan session
+    </div>
     <div id="error" role="alert" hidden></div>
     <dialog aria-labelledby="quint-title">
       <form>
         <h2 id="quint-title">Run Quint</h2>
         <p>
-          Use a standalone module with <code>init</code> and
-          <code>step</code> actions.
+          Inspect a standalone module. Run and Explore require
+          <code>init</code> and <code>step</code> actions.
         </p>
         <div class="sourcebar">
-          <label for="source" id="source-name">order.qnt</label
-          ><button type="button" id="browse">Open .qnt</button>
+          <label for="source" id="source-name">order.qnt</label>
+          <button type="button" id="structure">Structure</button>
+          <button type="button" id="browse">Open .qnt</button>
         </div>
         <input
           id="model"
@@ -117,6 +120,23 @@
           </button>
         </div>
       </form>
+    </dialog>
+    <dialog id="spec" aria-label="Specification structure">
+      <div class="spec-top">
+        <strong>Structure</strong><code id="spec-name"></code>
+        <span id="spec-mode"></span>
+        <button id="spec-close" aria-label="Close structure">Esc</button>
+      </div>
+      <div class="spec-panes">
+        <div class="spec-diagram">
+          <div id="actions" role="group" aria-label="Actions"></div>
+          <div id="body-tree"></div>
+        </div>
+        <div class="spec-code">
+          <div>Quint source <span id="spec-location"></span></div>
+          <pre id="spec-text" tabindex="0"></pre>
+        </div>
+      </div>
     </dialog>
     <dialog id="finder" aria-label="Find a state">
       <form method="dialog" class="search-bar">
