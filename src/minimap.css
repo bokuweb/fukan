@@ -1,0 +1,58 @@
+#map .map-tools button.zoom-percent {
+  width: 49px;
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#map .map-tools.compact button.zoom-percent {
+  width: 38px;
+  font-size: 11px;
+}
+#map .map-tools [aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+#map button.map-overview {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  width: clamp(126px, 18%, 188px);
+  aspect-ratio: 1.65;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border, var(--line));
+  box-shadow: 0 3px 10px #14192312;
+  background: var(--surface, white);
+  cursor: crosshair;
+}
+.map-overview svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.map-overview path {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.6;
+  stroke-width: 1.25;
+}
+.map-overview rect {
+  fill: var(--muted);
+  fill-opacity: 0.56;
+}
+.map-overview rect[data-active] {
+  fill: var(--accent);
+  fill-opacity: 1;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.map-overview rect.viewport {
+  fill: var(--accent);
+  fill-opacity: 0.08;
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}

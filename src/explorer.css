@@ -19,27 +19,6 @@
   align-items: center;
   gap: 9px;
 }
-#views {
-  margin-left: auto;
-  background: #f1f2f7;
-  padding: 3px;
-  border-radius: 10px;
-  gap: 3px;
-}
-#views button {
-  min-height: 29px;
-  font-size: 12px;
-  padding: 0 10px;
-  border: none;
-  color: var(--muted);
-  background: none;
-}
-#views [aria-pressed="true"] {
-  color: #5136bf;
-  background: white;
-  box-shadow: 0 1px 4px #20213920;
-  border-radius: 7px;
-}
 #spacebar {
   justify-content: space-between;
   padding: 7px 24px;

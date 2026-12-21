@@ -1,0 +1,141 @@
+#gallery {
+  width: min(800px, 95vw);
+  max-height: 90dvh;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  padding: 20px;
+  border-radius: 18px;
+  h2 {
+    font-size: 20px;
+    letter-spacing: -0.65px;
+    line-height: 30px;
+    font-weight: 630;
+    margin: 0 0 18px 2px;
+  }
+  > button {
+    position: absolute;
+    right: 18px;
+    top: 20px;
+    min-height: 30px;
+    width: 30px;
+    padding: 0;
+    background: transparent;
+    color: var(--muted);
+    border: none;
+  }
+  > button:hover {
+    background: var(--line);
+  }
+  > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  > div button {
+    text-align: left;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    align-items: center;
+    padding: 6px 6px 16px;
+    gap: 6px;
+    background: transparent;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    color: inherit;
+    &:is(:hover, :focus-visible) {
+      border-color: var(--accent);
+      box-shadow: 0 3px 12px #12172a0c;
+    }
+    &:is(:hover, :focus-visible) svg:last-child {
+      color: var(--accent);
+    }
+  }
+  b {
+    font-weight: 620;
+    letter-spacing: -0.3px;
+    font-size: 14px;
+    padding-left: 8px;
+  }
+  span {
+    grid-column: 1/-1;
+    grid-row: 3;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+    font-weight: 400;
+    padding-inline: 8px;
+  }
+  > div svg:last-child {
+    color: var(--muted);
+    margin-right: 8px;
+  }
+  > div svg:first-child {
+    grid-column: 1/-1;
+    width: 100%;
+    height: 108px;
+    padding: 14px;
+    margin-bottom: 8px;
+    border-radius: 7px;
+    background: radial-gradient(var(--line) 0.8px, transparent 1px) center/12px
+      12px color-mix(in srgb, var(--muted) 5%, transparent);
+    color: color-mix(in srgb, var(--muted) 75%, transparent);
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: var(--surface, #fff);
+    path {
+      fill: none;
+    }
+    path[fill] {
+      fill: currentColor;
+    }
+    .red path:first-child {
+      fill: var(--surface, #fff);
+    }
+    .blue {
+      color: var(--accent);
+    }
+    .green {
+      color: var(--positive, #0b977e);
+    }
+    .red {
+      color: var(--failure, #d74044);
+    }
+  }
+  @media (max-width: 700px) {
+    > div {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    padding: 12px;
+    > button {
+      top: 12px;
+      right: 12px;
+    }
+    h2 {
+      margin-bottom: 12px;
+    }
+    > div svg:first-child {
+      height: 74px;
+      padding: 6px;
+      margin-bottom: 2px;
+    }
+    b {
+      font-size: 13px;
+      padding-left: 3px;
+    }
+    span {
+      font-size: 12px;
+      padding-inline: 3px;
+    }
+    > div svg:last-child {
+      display: none;
+    }
+    > div button {
+      grid-template-columns: minmax(0, 1fr);
+      padding-bottom: 10px;
+    }
+  }
+}

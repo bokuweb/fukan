@@ -79,38 +79,6 @@
   width: 175px;
   font: 13px monospace;
 }
-@media (max-width: 650px) {
-  section nav:has(#compare-view:not([hidden])) #file {
-    display: none;
-  }
-  #views:has(#compare-view:not([hidden])) {
-    margin: 0 auto 0 0;
-  }
-  #views:has(#compare-view:not([hidden])) button {
-    gap: 4px;
-    padding-inline: 6px;
-  }
-}
-@media (max-width: 425px) {
-  #views:has(#compare-view:not([hidden])) svg {
-    display: none;
-  }
-  #views button {
-    font-size: 11px;
-  }
-  #pin {
-    font-size: 11px;
-    padding-inline: 6px;
-  }
-}
-:root #map .map-scene button[data-node][data-violation].current {
-  background: linear-gradient(145deg, #c03b58, #94213e);
-  border-color: var(--failure);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--failure) 14%, transparent);
-}
-:root #map .map-scene button[data-node][data-violation]:not(.current) {
-  border-color: var(--failure);
-}
 @media (max-width: 1020px) {
   section:has(#comparison:not([hidden])) {
     height: auto;

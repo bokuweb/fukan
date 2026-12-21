@@ -1,0 +1,81 @@
+import { ArrowUpRight, X, createElement } from "lucide";
+import "./gallery.css";
+
+const examples = [
+  {
+    mode: "",
+    title: "Inspect a trace",
+    description: "See what changed on a payment retry.",
+    diagram: `<path d="M18 36H162"/><circle cx="18" cy="36" r="6"/><circle cx="66" cy="36" r="6"/><circle cx="162" cy="36" r="6"/>
+    <g class="blue"><circle cx="114" cy="36" r="17" opacity=".15" fill="currentColor"/><circle cx="114" cy="36" r="11"/><path d="m109 36 3 3 7-7"/></g>`,
+  },
+  {
+    mode: "?explore",
+    title: "Explore the map",
+    description: "Choose a branch and preview its effects.",
+    diagram: `<path d="M30 36C65 36 55 16 90 16S115 36 150 36"/>
+    <path class="blue" d="M30 36C65 36 55 56 90 56S115 36 150 36"/>
+    <rect x="15" y="26" width="30" height="20" rx="6"/><rect x="75" y="6" width="30" height="20" rx="6"/><rect x="135" y="26" width="30" height="20" rx="6"/>
+    <rect class="blue" x="75" y="46" width="30" height="20" rx="6"/><path class="blue" d="M85 56h10m-4-4 4 4-4 4"/>`,
+  },
+  {
+    mode: "?motion",
+    title: "Replay a path",
+    description: "Watch the order status change at each step.",
+    diagram: `<path d="M18 56H162M18 15H162" stroke-dasharray="2 5"/><path class="green" d="M18 48H52V30H87V44H124V20H162"/>
+    <g class="blue"><path d="M87 8V64"/><circle cx="87" cy="44" r="5"/><path d="M82 8h10l-5 6Z" fill="currentColor"/></g>`,
+  },
+  {
+    mode: "?compare",
+    title: "Compare paths",
+    description: "Find where shipping and refunding diverge.",
+    diagram: `<path d="M20 36H68"/><path class="blue" d="M68 36C105 36 92 15 126 15H156"/><path class="green" d="M68 36C105 36 92 57 126 57H156"/>
+    <circle cx="20" cy="36" r="6"/><circle cx="68" cy="36" r="6"/>
+    <rect class="blue" x="129" y="6" width="32" height="18" rx="5"/><rect class="green" x="129" y="48" width="32" height="18" rx="5"/>`,
+  },
+  {
+    mode: "?check",
+    title: "Check an invariant",
+    description: "Trace a refund that breaks a model rule.",
+    diagram: `<path d="M26 36H74Q96 36 104 25T140 14"/><path class="red" d="M74 36Q96 36 104 47T140 58"/>
+    <circle cx="26" cy="36" r="6"/><circle cx="74" cy="36" r="6"/><circle cx="140" cy="14" r="6"/>
+    <g class="red"><path d="M137 41Q140 36 143 41L154 60Q156 64 151 64H129Q124 64 126 60Z"/><path d="M140 47V54M140 58V59" stroke-width="2.4"/></g>`,
+  },
+  {
+    mode: "?progress",
+    title: "Track progress",
+    description: "Find transitions you haven’t tried yet.",
+    diagram: `<g stroke-width="12"><path d="M30 28H150M30 46H150" opacity=".25"/><path class="blue" d="M30 28H126"/><path class="green" d="M30 46H103"/></g>`,
+  },
+];
+
+export function gallery(open: (mode: string) => void) {
+  const dialog = document.querySelector<HTMLDialogElement>("#gallery")!;
+  const heading = document.createElement("h2");
+  heading.id = "gallery-title";
+  heading.textContent = "Examples";
+  dialog.setAttribute("aria-labelledby", heading.id);
+  const close = document.createElement("button");
+  close.ariaLabel = "Close examples";
+  close.append(createElement(X, { width: 17, height: 17 }));
+  close.onclick = () => dialog.close();
+  const cards = document.createElement("div");
+  for (const example of examples) {
+    const card = document.createElement("button");
+    card.innerHTML = `<svg viewBox="0 0 180 72" aria-hidden="true">${example.diagram}</svg>
+    <b>${example.title}</b><span>${example.description}</span>`;
+    card.append(
+      createElement(ArrowUpRight, {
+        width: 15,
+        height: 15,
+        "aria-hidden": "true",
+      }),
+    );
+    card.onclick = () => {
+      dialog.close();
+      open(example.mode);
+    };
+    cards.append(card);
+  }
+  dialog.replaceChildren(heading, close, cards);
+}

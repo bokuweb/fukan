@@ -1,253 +1,99 @@
-.theme {
-  display: grid;
-  place-items: center;
-  position: relative;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  color: var(--muted);
-  border-radius: 9px;
-}
-#theme {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  padding: 0;
-}
-.theme:hover {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-.theme:focus-within {
-  outline: 2px solid var(--accent);
-}
-@media (max-width: 520px) {
-  header button svg {
-    display: none;
-  }
-  header #demo svg {
-    display: block;
-  }
-  header #demo {
-    font-size: 0;
-    gap: 0;
-  }
-}
-@media (max-width: 400px) {
-  header button {
-    padding-inline: 6px;
-  }
-  header {
-    gap: 4px;
-  }
-}
-:root[data-theme="dark"] {
-  --line: #333540;
-  --accent: #b19bff;
-  --muted: #a7adbf;
-  --text: #f1f2fa;
-  --surface: #1b1c23;
-  --control: #262832;
-  --border: #414553;
-  --violet-bg: #342d51;
-  --violet-line: #8571cc;
+:root {
+  --text: #202123;
+  --muted: #686b71;
+  --line: #e6e6e4;
+  --border: #dededc;
+  --surface: white;
+  --control: #f5f5f4;
+  --accent: #345cea;
+  --tint: #edf2ff;
+  --active-line: #acc0ff;
+  --canvas: #f8f9fa;
+  --dots: #dcdfe3;
+  --ink: #1a1b1d;
+  --paper: #fff;
+  --card-shadow: 0 1px 2px #1319210a, 0 4px 10px -6px #07132622;
   background: var(--surface);
   color: var(--text);
-
-  button,
-  select,
-  .map-tools,
-  #steps {
-    background: var(--control);
-    border-color: var(--border);
-  }
-  button:hover:enabled,
-  select:hover,
-  #choices button:hover,
-  #find:hover {
-    background: var(--violet-bg);
-    border-color: var(--violet-line);
-    color: var(--text);
-  }
-  .primary,
-  #play {
-    background: #694be0;
-    border-color: #8063ed;
-  }
-  .primary:hover:enabled,
-  #play:hover:enabled {
-    background: #593bc9;
-  }
-  #demo,
-  #download,
-  #prev,
-  #next,
-  #results button,
-  #finder .search-bar button {
-    background: transparent;
-    color: #c5c9d9;
-  }
-  #demo,
-  #download,
-  #prev,
-  #next {
-    border-color: transparent;
-  }
-  :is(
-      #demo,
-      #download,
-      #prev,
-      #next,
-      #results button,
-      #finder .search-bar button
-    ):hover:enabled {
-    background: var(--violet-bg);
-  }
-  #views,
-  .editor,
-  #finder p {
-    background: #14151b;
-  }
-  #views [aria-pressed="true"],
-  #step,
-  #state-id,
-  #sample,
-  #trail button[aria-current],
-  #filter:is(:hover, [aria-pressed="true"]) {
-    background: var(--violet-bg);
-    color: #c7b7ff;
-    border-color: #655496;
-  }
-  #choice-count,
-  #limit,
-  #filter,
-  kbd,
-  #lines {
-    background: var(--control);
-    color: var(--muted);
-  }
-  #find,
-  #choices button small,
-  .field code {
-    color: #c5c9d9;
-  }
-  #find,
-  .editor {
-    border-color: var(--border);
-  }
-  .field {
-    border-color: var(--line);
-  }
+}
+:root[data-theme="dark"] {
+  --text: #f2f3f5;
+  --muted: #a1a4aa;
+  --line: #2e3034;
+  --border: #393c41;
+  --surface: #191a1d;
+  --control: #232528;
+  --accent: #8aaaff;
+  --tint: #223150;
+  --active-line: #405c95;
+  --canvas: #121315;
+  --dots: #303236;
+  --ink: #f4f5f7;
+  --paper: #141517;
+  --card-shadow: 0 1px 2px #0002, 0 4px 12px #0002;
   #coverage,
   mark {
-    background: #173a32;
-    color: #74e4bd;
+    background: #153931;
+    color: #81dfbb;
   }
   #coverage.partial,
   #limit.limited {
     background: #40321e;
-    color: #ffcc79;
+    color: #ffd180;
   }
   #failure:not(:empty),
   #error,
   del,
   #quint-error {
-    background: #482631;
-    color: #ffa8b3;
-  }
-  dialog {
-    background: var(--surface);
-    box-shadow:
-      0 0 0 1px var(--border),
-      0 24px 90px #0008;
+    background: #45222a;
+    color: #ffacb7;
   }
   dialog::backdrop {
-    background: #070711a8;
+    background: #060708a6;
   }
   #finder input {
-    background: transparent;
     color: inherit;
-  }
-  #finder input::placeholder {
-    color: var(--muted);
+    background: transparent;
   }
   #results b {
     color: var(--text);
   }
-  .editor:focus-within {
-    border-color: var(--accent);
+  .editor,
+  #finder p {
+    background: var(--canvas);
   }
-  #map,
-  #canvas {
-    background: radial-gradient(#353743 0.85px, transparent 1px) center/19px
-      19px #13141a;
-  }
-  #canvas button,
-  #map .map-scene [data-node] {
-    color: var(--text);
-    background: #252732;
-    border-color: #484c5c;
-    box-shadow: 0 4px 14px #0003;
-  }
-  #map .map-scene [data-node]:is(.possible, .visited),
-  #canvas button.past {
-    border-color: var(--violet-line);
-  }
-  #canvas button:hover,
-  #map .map-scene [data-node]:hover {
-    border-color: var(--accent);
-  }
-  #canvas button:focus-visible {
-    outline-color: var(--accent);
-  }
-  #canvas button.selected,
-  #map .map-scene [data-node].current {
-    background: linear-gradient(145deg, #7455ee, #5838c5);
-    border-color: #a087ff;
-    box-shadow:
-      0 0 0 4px #9674ff30,
-      0 8px 24px #0004;
-    color: white;
-  }
-  #map [data-node].current :is(svg, small) {
-    color: white;
-  }
-  #canvas button.bad {
-    border-color: #ff7288;
-  }
-  #canvas button.bad.selected {
-    background: #aa2b44;
-  }
-  #canvas button:not(.selected, .past, .bad) :is(svg, small),
-  #map [data-node]:not(.current, .possible, .visited) :is(svg, small) {
+  #lines,
+  kbd,
+  #limit:not(.limited) {
+    background: var(--control);
     color: var(--muted);
   }
-  #canvas em {
-    background: #13141a;
-    color: var(--muted);
+  header img {
+    filter: invert(1);
   }
-  .map-scene > svg > path:not(.taken, .possible) {
-    stroke: #737b91;
-  }
-  #map .map-scene [data-edge] {
-    color: #c5c9d9;
-    background: #20222b;
-    border-color: var(--border);
-  }
-  #map .map-scene [data-edge]:is(.possible, .taken, :hover) {
-    background: var(--violet-bg);
-    color: #d0c2ff;
-    border-color: var(--violet-line);
-  }
-  #rail {
-    background: linear-gradient(
-      to right,
-      var(--accent) var(--progress),
-      #424552 var(--progress)
-    );
-  }
-  #ticks i:not(.done, .fault)::after {
-    background: #676d83;
-  }
+}
+.theme {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+  border-radius: 8px;
+}
+#theme {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  padding: 0;
+}
+.theme:hover {
+  background: var(--control);
+  color: var(--text);
+}
+.theme:focus-within {
+  outline: 2px solid var(--accent);
 }

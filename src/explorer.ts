@@ -390,6 +390,7 @@ export function mount(
   }
   return {
     select,
+    watch: map.watch,
     search,
     labels: () => route.edges.map((i) => space.edges[i].label),
     pin: () => setPin(pinned ?? route),
