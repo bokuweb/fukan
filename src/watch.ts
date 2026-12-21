@@ -24,6 +24,8 @@ export function watch(
   const name = document.createElement("code");
   name.title = name.textContent = key;
   const value = document.createElement("output");
+  const forecast = document.createElement("span");
+  forecast.hidden = true;
   const count = document.createElement("small");
   count.textContent =
     changes.length + (changes.length === 1 ? " change" : " changes");
@@ -36,14 +38,35 @@ export function watch(
   const runs = [0, ...changes].map((step, i) => {
     const marker = document.createElement("button");
     marker.title = marker.ariaLabel = "Step " + step + " · " + values[step];
+    const label = document.createElement("span");
+    label.textContent = values[step];
+    marker.append(label);
     marker.style.flexGrow = String((changes[i] ?? states.length) - step);
     marker.onclick = () => seek(step);
     track.append(marker);
     return marker;
   });
-  root.replaceChildren(icon(Eye), name, value, count, prev, next, stop, track);
+  root.replaceChildren(
+    icon(Eye),
+    name,
+    value,
+    forecast,
+    count,
+    prev,
+    next,
+    stop,
+    track,
+  );
 
-  return (index: number) => {
+  function preview(state?: State) {
+    forecast.hidden = !state;
+    if (!state) return;
+    const next = show(fields(state).get(key));
+    forecast.title = forecast.textContent =
+      next === value.textContent ? "No change" : "→ " + next;
+  }
+
+  function focus(index: number) {
     value.textContent = value.title = values[index];
     const before = changes.findLast((step) => step < index);
     const after = changes.findIndex((step) => step > index);
@@ -54,6 +77,12 @@ export function watch(
     const active = runs[after < 0 ? changes.length : after];
     track.querySelector(".active")?.classList.remove("active");
     active.classList.add("active");
+    const start = changes[(after < 0 ? changes.length : after) - 1] ?? 0;
+    const end = changes[after] ?? states.length;
+    active.style.setProperty(
+      "--cursor",
+      ((index - start + 0.5) / (end - start)) * 100 + "%",
+    );
     if (
       active.offsetLeft < track.scrollLeft ||
       active.offsetLeft + active.offsetWidth >
@@ -61,7 +90,8 @@ export function watch(
     )
       track.scrollLeft =
         active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2;
-  };
+  }
+  return { focus, preview };
 }
 
 export function showValue(card: HTMLElement, state: State, key?: string) {

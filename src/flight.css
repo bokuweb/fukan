@@ -1,0 +1,37 @@
+#map .flight-trail {
+  pointer-events: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+#map .map-pulse {
+  box-shadow:
+    0 0 0 4px var(--active-line),
+    0 0 14px var(--accent);
+}
+#map .map-pulse::before {
+  content: none;
+}
+#canvas .beam::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  translate: 0 -50%;
+  width: 32px;
+  height: 6px;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  background: linear-gradient(90deg, transparent, var(--accent));
+}
+@media (prefers-reduced-motion: no-preference) {
+  #map .map-scene > svg > path.highlight {
+    stroke-dasharray: 10 5;
+    animation: flow 0.7s linear infinite;
+  }
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -15;
+    }
+  }
+}

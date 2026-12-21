@@ -88,6 +88,22 @@ test("the mobile checkout fits above the watch controls", async ({ page }) => {
   await page.goto("/?workspace");
   const cards = page.locator("#map [data-node]");
   await expect(cards.locator("code")).toHaveCount(6);
-  for (const card of await cards.all())
-    await expect(card).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#map")).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() =>
+      page.locator("#map").evaluate((map) => {
+        const bounds = map.getBoundingClientRect();
+        const nodes = [...map.querySelectorAll("[data-node]")];
+        return nodes.filter((node) => {
+          const rect = node.getBoundingClientRect();
+          return (
+            rect.left >= bounds.left &&
+            rect.right <= bounds.right &&
+            rect.top >= bounds.top &&
+            rect.bottom <= bounds.bottom
+          );
+        }).length;
+      }),
+    )
+    .toBe(6);
 });

@@ -1,0 +1,166 @@
+#fork {
+  width: min(800px, 96vw);
+  padding: 0;
+  overflow: hidden;
+  display: none;
+}
+#fork[open] {
+  display: flex;
+  flex-direction: column;
+}
+#fork > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+#fork h2 {
+  font-size: 18px;
+  letter-spacing: -0.04em;
+}
+#fork button[aria-label="Close outcomes"] {
+  margin-left: auto;
+  border: none;
+  padding: 7px;
+}
+#fork > div:last-child {
+  overflow: auto;
+  max-height: 68dvh;
+}
+#fork table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 13px;
+}
+#fork :is(td, th) {
+  min-width: 154px;
+  padding: 15px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+#fork tbody tr:last-child > * {
+  border-bottom: 0;
+}
+#fork th {
+  position: sticky;
+  background: var(--canvas);
+  font-weight: 500;
+  color: var(--muted);
+}
+#fork th:first-child {
+  left: 0;
+  z-index: 1;
+  border-right: 1px solid var(--line);
+}
+#fork tbody th {
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+#fork thead th {
+  top: 0;
+  z-index: 2;
+  vertical-align: top;
+  background: var(--surface);
+}
+#fork thead th:first-child {
+  z-index: 3;
+  vertical-align: bottom;
+  font-size: 12px;
+  background: var(--canvas);
+}
+#fork strong,
+#fork small {
+  display: block;
+}
+#fork strong {
+  margin-top: 10px;
+  color: var(--text);
+  font-size: 15px;
+  letter-spacing: -0.025em;
+}
+#fork th b {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+}
+#fork th button {
+  min-height: 34px;
+  padding: 5px 11px;
+  max-width: 100%;
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+  font-weight: 600;
+  box-shadow: var(--card-shadow);
+}
+#fork th button svg {
+  flex: none;
+}
+#fork th button:is(:hover, :focus-visible) {
+  background: var(--accent);
+  color: var(--paper);
+}
+#fork col.active,
+#fork th:has(button:is(:hover, :focus-visible)) {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+#fork code {
+  font-size: 12px;
+  color: var(--muted);
+}
+#fork .changed {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 600;
+  box-decoration-break: clone;
+}
+#fork .violation {
+  color: light-dark(#be123c, #fda4af);
+}
+
+@media (max-width: 650px) {
+  #fork {
+    max-width: 96vw;
+  }
+  #fork table {
+    table-layout: fixed;
+  }
+  #fork :is(th, td) {
+    min-width: 0;
+    padding: 10px 4px;
+    font-size: 11px;
+  }
+  #fork strong {
+    font-size: 12px;
+  }
+  #fork th:first-child {
+    font-size: 10px;
+    padding-left: 7px;
+  }
+  #fork code {
+    font-size: 10px;
+  }
+  #fork th button {
+    gap: 3px;
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #fork[open] .changed {
+    display: inline-block;
+    animation: reveal-change 280ms 110ms ease-out backwards;
+  }
+  @keyframes reveal-change {
+    from {
+      opacity: 0;
+      transform: translateX(-6px);
+    }
+  }
+}

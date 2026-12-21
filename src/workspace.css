@@ -858,3 +858,42 @@ dialog::backdrop {
 #panel-icon {
   color: var(--muted);
 }
+#outcomes {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 27px;
+  gap: 5px;
+  color: var(--accent);
+  background: var(--tint);
+  border-color: transparent;
+}
+#outcomes:hover {
+  border-color: var(--active-line);
+}
+#trail button svg {
+  color: var(--muted);
+  height: 13px;
+}
+#trail button[aria-current] svg {
+  color: var(--accent);
+}
+#trail button:has(svg) {
+  gap: 4px;
+  padding-inline: 6px;
+}
+
+@media (max-width: 520px) {
+  #journey #pin {
+    font-size: 0;
+    gap: 0;
+    padding-inline: 7px;
+  }
+  #trail button:has(svg) {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  #trail {
+    gap: 1px;
+  }
+}

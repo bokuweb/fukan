@@ -37,6 +37,14 @@ The theme selector in the header follows the system by default and remembers **L
 
 For your own model, choose **Run Quint**, load a standalone module and choose **Explore**. Fukan searches breadth first from the initial states. **Max steps** bounds the depth. The worker also caps each search at 128 states, 256 transitions, 128 attempts per alternative per expansion and 8,192 evaluations overall. **Partial** means some branches may remain unexplored. A cutoff does not establish that a state is terminal. Exploration does not prove invariants.
 
+## Choose a branch
+
+Open `?workspace` and press **C** or select **Outcomes**. At **Paid**, compare the current values with **ship** and **refund**. Shipping changes `observation.shipped` to `true`. Refunding changes `observation.paid` to `false`. The table flags known invariant violations and marks transitions you have tried.
+
+![Comparing shipment and refund before taking a branch](docs/outcomes.png)
+
+Choose an action in the column header to take it. **Esc** closes the table without changing your route. The fork icons along the path mark visits with multiple outgoing transitions. Use **Shift + ←** or **Shift + →** to jump between these visits. Taking a different branch replaces the rest of the route.
+
 ## Find untried transitions
 
 Append `?progress` to the local URL to see a checkout with four of six transitions tried. Select **cancel** to take the shortest path ending in that transition. Undo returns to the previous route and keeps the visit recorded.
@@ -55,9 +63,9 @@ The file contains the discovered graph and its variable values, the current and 
 
 Append `?motion` to the local URL to replay a declined payment, a successful retry and shipment. If your system prefers reduced motion, press **Play** to start.
 
-- In **Map**, dashed arrows show untried choices from the selected state and solid blue arrows show the path taken. Hover or focus a branch, an outgoing edge or its destination to preview the changes. The preview leaves your path and watched value untouched.
-- Step forward or back in **Map** or **Path** to follow the moving marker. A jump to a distant step skips the animation. Playback speed controls the transition timing.
-- Select a variable name in the inspector to show its value on each map and path card. Each segment covers consecutive steps with the same value. Click a segment to go to its start or use **Previous change** and **Next change** to skip repeats. The watch follows branch changes and clears when you load another trace or exploration.
+- In **Map**, dashed arrows show untried choices from the selected state and solid blue arrows show the path taken. Hover or focus a branch, an outgoing edge or its destination to preview the changes. The watch shows the predicted value beside the current one. Previewing leaves the path and exploration counts unchanged.
+- Step forward or back in **Map** or **Path** to follow the moving marker and its trail. When the marker arrives, a pulse highlights any change in the watched value. A jump to a distant step skips the animation. Playback speed controls the transition timing.
+- Select a variable name in the inspector to show its value on each map and path card. Each labeled segment covers consecutive steps with the same value. A pointer marks your position within the active segment. Click a segment to go to its start or use **Previous change** and **Next change** to skip repeats. The watch follows branch changes and clears when you load another trace or exploration.
 - Press **B** or use the bookmark button on an intermediate step to pause playback at that visit. Press **Play** to continue. Changing the route or loading another file clears these stops. Saved sessions omit them.
 
 ## Compare two paths

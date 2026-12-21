@@ -44,6 +44,7 @@ import {
   Undo2,
   Redo2,
   GitCompare,
+  Columns2,
   Network,
   GitBranch,
   Route,
@@ -97,6 +98,7 @@ for (const [id, icon] of Object.entries({
   redo: Redo2,
   "compare-view": GitCompare,
   find: Search,
+  outcomes: Columns2,
   sample: GitBranch,
   "space-view": Network,
   "trace-view": Route,
@@ -166,7 +168,7 @@ for (const mode of modes) {
   };
 }
 let watched: string | undefined;
-let focusWatch: ((index: number) => void) | undefined;
+let timeline: ReturnType<typeof watch> | undefined;
 function pathValues() {
   if (view === "trace")
     el("graph")
@@ -179,7 +181,7 @@ function showWatch(key?: string) {
   const strip = el("watch");
   strip.hidden = key === undefined;
   strip.replaceChildren();
-  focusWatch =
+  timeline =
     key === undefined
       ? undefined
       : watch(states, key, select, () => {
@@ -187,7 +189,7 @@ function showWatch(key?: string) {
           pathValues();
           inspect();
         });
-  focusWatch?.(index);
+  timeline?.focus(index);
 }
 el("detail").onclick = (event) => {
   const button = (event.target as Element).closest<HTMLButtonElement>(
@@ -302,7 +304,7 @@ function select(i: number, playing = false) {
     el("command").textContent = action(state, index);
   }
   markStops();
-  focusWatch?.(index);
+  timeline?.focus(index);
   inspect(undefined, undefined, move ? displayedState : undefined);
   displayedState = state;
   if (move) el("detail").style.setProperty("--travel", duration + "ms");
@@ -327,6 +329,7 @@ filter.onclick = () => {
   inspect();
 };
 function inspect(preview?: State, target?: number, departure?: State) {
+  timeline?.preview(preview);
   const origin = departure && fields(departure);
   el("detail").classList.toggle("preview", !!preview);
   const isChange = !!preview || index > 0;
@@ -396,8 +399,14 @@ el("progress").onclick = () => {
   stop();
   progressDialog.showModal();
 };
+const fork = document.querySelector<HTMLDialogElement>("#fork")!;
+const outcomes = el("outcomes");
+outcomes.onclick = () => {
+  stop();
+  explorer?.outcomes();
+};
 document.onkeydown = (e) => {
-  if (finder.open || progressDialog.open || library.open) return;
+  if (finder.open || progressDialog.open || library.open || fork.open) return;
   if (
     explorer &&
     !dialog.open &&
@@ -428,6 +437,8 @@ document.onkeydown = (e) => {
     e.ctrlKey
   )
     return;
+  if (!e.repeat && explorer && !outcomes.hidden && e.key.toLowerCase() === "c")
+    outcomes.click();
   if (!e.repeat && e.key.toLowerCase() === "f") focusButton.click();
   if (!e.repeat && e.key.toLowerCase() === "b") marker.click();
   if (e.key === "Escape") focusMode(false);
@@ -437,7 +448,9 @@ document.onkeydown = (e) => {
   }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
-    select(index + (e.key === "ArrowLeft" ? -1 : 1));
+    const direction = e.key === "ArrowLeft" ? -1 : 1;
+    if (e.shiftKey && explorer) explorer.seekBranch(direction);
+    else select(index + direction);
   }
 };
 function openSpace(space: Space, filename: string, saved?: Session) {
@@ -464,6 +477,7 @@ function openSpace(space: Space, filename: string, saved?: Session) {
 }
 function load(data: unknown, filename: string, cursor?: number) {
   const parsed = trace(data);
+  if (fork.open) fork.close();
   el("session-notice").hidden = true;
   parsed.forEach((s) => show(s));
   readId++;

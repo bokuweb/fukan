@@ -30,6 +30,28 @@
     background: color-mix(in srgb, currentColor 9%, transparent);
     margin-right: auto;
   }
+  > span {
+    max-width: 21%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--accent);
+    margin-right: auto;
+  }
+  &:has(> span:not([hidden])) {
+    output {
+      margin-right: 0;
+    }
+    small {
+      display: none;
+    }
+    code {
+      max-width: 27%;
+    }
+    output {
+      max-width: 16%;
+    }
+  }
   small {
     font:
       12px Inter,
@@ -49,6 +71,7 @@
   }
   div {
     position: relative;
+    margin-top: 4px;
     flex: 0 0 100%;
     display: flex;
     overflow: auto;
@@ -59,23 +82,45 @@
       min-width: 22px;
       min-height: 22px;
       padding: 0;
-      background: transparent;
+      position: relative;
+      background: var(--control);
       border: none;
+      border-radius: 5px;
       outline-offset: -2px;
       color: var(--muted);
-      &::before {
-        content: "";
-        width: 100%;
-        height: 5px;
-        border-radius: 4px;
-        background: color-mix(in srgb, currentColor 30%, transparent);
+      container-type: inline-size;
+      span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font:
+          11px ui-monospace,
+          monospace;
+        padding-inline: 6px;
       }
-      &:hover::before {
-        background: color-mix(in srgb, var(--accent) 60%, transparent);
+      @container (width < 50px) {
+        span {
+          visibility: hidden;
+        }
       }
-      &.active::before {
+      &:hover {
+        background: var(--tint);
+        color: var(--accent);
+      }
+      &.active {
+        color: var(--paper);
         background: var(--accent);
-        height: 7px;
+      }
+      &.active::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: var(--cursor);
+        translate: -50%;
+        width: 12px;
+        height: 5px;
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+        background: currentColor;
       }
     }
   }
@@ -91,5 +136,15 @@
     output {
       max-width: calc(45% - 60px);
     }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #watch div button {
+    transition:
+      color 160ms,
+      background-color 160ms;
+  }
+  #watch .active::after {
+    transition: left 300ms ease;
   }
 }
