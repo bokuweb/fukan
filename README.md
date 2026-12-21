@@ -76,7 +76,7 @@ Choose **Examples → Trace a stock check** or append `?flow` to try [the three-
 
 To run the example yourself, choose **Run Quint → Folder** and select `examples/fulfillment`. Set **Entry file** to `main.qnt`. Switching editor files leaves this choice intact. **Run** samples one path. **Explore** enumerates reachable states within the configured bounds. Enter `stockSafe` to check it during exploration. Imported checks can use qualified names such as `Policy::safe` when the import uses that alias.
 
-Both modes use the in-memory edits at execution time. Choose **Flow** and select a variable to see references from that snapshot. If two modules declare the same variable name, their state keys include the defining module. Saved sessions and ITF downloads omit the source snapshot.
+Both modes use the in-memory edits at execution time. Choose **Flow** and select a variable to see references from that snapshot. If two modules declare the same variable name, their state keys include the defining module. **Save session** and ITF downloads omit the source snapshot. Choose **Save with source** to include it.
 
 ### Compare two instances of one module
 
@@ -131,15 +131,27 @@ Open `?workspace` and press **C** or select **Outcomes**. At **Paid**, compare t
 
 Choose an action in the column header to take it. **Esc** closes the table without changing your route. The fork icons along the path mark visits with multiple outgoing transitions. Use **Shift + ←** or **Shift + →** to jump between these visits. Taking a different branch replaces the rest of the route.
 
+## Find out why a branch is blocked
+
+Choose **Examples → Why can’t I ship?** or append `?guards` to open [the dispatch model](examples/guards.qnt). In **Flow**, open **ship** under **Blocked at S0**. The order has one unit in stock and needs two. It also needs either approval or priority. The hold check already passes.
+
+- Select a condition to see the exact expression in the source, including definitions in other files.
+- Hover or focus **Preview restock** to trace a shortest recorded route to a state where **ship** is enabled. Preview leaves the current path and progress unchanged.
+- Choose **Take restock**, then take **approve** or **expedite**. **ship** moves to the available transitions. Step back to inspect the missing condition again.
+
+![Two recorded transitions that enable shipping, with the required stock and authorization checks](docs/guards.png)
+
+The route starts at the current state and ends before the blocked action. It may cross a state that violates the selected invariant. If no route appears, the explored graph contains no such path from here. Deeper exploration can reveal additional routes.
+
 ## Trace a branch to Quint
 
 Open `?source` or select **Source** in the inspector after exploring a Quint model. Preview **pay** from **Cart**, then choose **decline** and preview **pay** again. Each transition highlights its own range in the read-only source used for that exploration. Stepping back highlights the edge you crossed in reverse. Select a branch in the source or the guard list to locate matching edges on the map without taking a transition.
 
 ![The refund rule requires Paid while the selected state is Cart](docs/source.png)
 
-The guard list describes the selected state. **Enabled** means exploration recorded a transition from this state. **Blocked** means a supported guard failed. Fukan explains leading equality and inequality comparisons between a state field and a literal string, boolean or integer. A passing guard alone does not establish that the whole action succeeds. **Unknown** means the expression is unsupported. **Unevaluated** means the explorer did not attempt that alternative.
+The guard list describes the selected state. **Enabled** means exploration recorded a transition from this state. **Blocked** means a supported guard failed. Fukan follows named actions and helpers, groups conjunctions and alternatives, and handles negation, record fields, Boolean flags, scalar equality, integer comparisons, addition, subtraction and multiplication. A passing guard alone does not establish that the whole action succeeds. **Unknown** means the expression is unsupported or the analyzer reached its budget of 512 expression visits for that branch. **Unevaluated** means the explorer did not attempt that alternative.
 
-The source panel uses the original run even if you edit the module. Simulations, imported ITF files and saved sessions lack branch locations and omit the panel.
+The source panel uses the original run even if you edit the module. Simulations, imported ITF files and sessions without a verified source snapshot omit the panel.
 
 ## Find untried transitions
 
@@ -152,6 +164,10 @@ Open the **tried** meter on **Map** to see the remaining transitions or choose *
 ## Resume an exploration
 
 Choose **Save session** to download a `.fukan.json` file. Use **Open file** or drop the file onto Fukan to resume. Try the [saved checkout](examples/checkout.fukan.json) and switch to **Compare** to see the pinned shipment alongside the refund.
+
+**Save with source** includes the Quint files supplied to Explore, the entry file and the depth limit. This includes the contents of all selected model files, so review them before sharing. Opening the session only loads the recorded graph. Choose **Re-run saved model** to check it against the included files. Fukan restores Flow, Source and reference links if the recorded states, transitions and check results match. A mismatch leaves the saved exploration in place. Your editor stays separate.
+
+**Explore +1 step** reruns the same snapshot with one more level of depth. It appears when a state reached the depth limit and the limit is below 100. The current path, pinned path, watched value and progress carry forward if the earlier graph matches. The other exploration limits still apply. A new exploration clears undo history and playback stops.
 
 Sessions saved in Guide reopen there with playback stopped. Older viewers that predate Guide can read the session if you switch to Map before saving.
 
