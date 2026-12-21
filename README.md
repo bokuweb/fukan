@@ -284,6 +284,24 @@ Open `?graph` or choose **Dependency graph** from a violation with known inputs.
 
 Solid arrows show value inputs, dashed arrows show branch decisions and dotted arrows show guard references. A guard can reference several alternatives. **Replay** animates the flow toward the failed check. Reduced motion keeps the diagram static. On small screens, scroll or use **Fit graph** for an overview. The graph marks partial results when it reaches 40 nodes or 80 connections.
 
+### Find a passing path
+
+Open `?avoid` or choose **Find passing path** in a violation reached by a transition. Publishing after one review fails. Another review makes `reviews >= 2` true, so the same publish action passes. Compare the two paths and their inputs before choosing **Use this path**. **Undo** restores the original path.
+
+![The second review changes the condition that blocked a safe release](docs/avoidance.png)
+
+Fukan keeps as much of the path as possible and searches breadth first from each fork. It shows up to three passing routes. With source evidence, the final action must match a single known branch. Without it, matching uses action labels alone. If no match is known, a suggested fork only passes the next check.
+
+On a partial map with a runnable model, **Search deeper** expands up to 32 reachable passing states at a time. It stops at the first match or when it runs out of expandable states. The check covers the detour through the selected action. Earlier violations and later steps remain outside that claim.
+
+### Overlay failure graphs
+
+Open `?overlay` or choose **Overlay graphs** when two or three compared failures have traceable inputs. Both carts use a fee of 6. Select the changed total to compare 22 with 25 and jump to the charge on either path. **Differences** dims shared dependencies. **Replay** follows the flow from inputs to the failed check when motion is enabled.
+
+![Overlaid dependency graphs with a shared fee, separate carts and different totals](docs/overlay.png)
+
+A, B and C identify the selected paths. The overlay aligns writes by field, branch and assignment site, counting repeated writes backwards from each failure. Changed nodes have different values or explanations. Path-only nodes appear on a subset of paths. Unresolved writes stay separate. Each path contributes up to 40 nodes and 80 links.
+
 ## Run a Quint model
 
 1. Choose **Run Quint**. Edit the example, choose **Open .qnt** for files in one directory or choose **Folder** for nested imports.
