@@ -25,11 +25,24 @@
     <header>
       <img src="/fukan.svg" width="30" height="30" alt="" /><strong
         >Fukan</strong
-      ><span class="sub">Model explorer</span>
-      <button id="demo" title="Trace demo">Trace demo</button>
+      ><span class="crumb">/</span> <span id="file-icon"></span
+      ><b id="file"></b>
+      <button id="examples" title="Example gallery" aria-label="Examples">
+        Examples
+      </button>
       <button id="open" title="Open an ITF trace or Fukan session">
-        Open file</button
-      ><button id="quint" class="primary">Run Quint</button>
+        Open file
+      </button>
+      <button
+        id="save-session"
+        title="Save session"
+        aria-label="Save session"
+        hidden
+      >
+        Save session
+      </button>
+      <button id="download" title="Save ITF" aria-label="Save ITF"></button>
+      <button id="quint" class="primary">Run Quint</button>
       <label class="theme">
         <select id="theme" aria-label="Color theme">
           <option value="system">System</option>
@@ -120,39 +133,42 @@
       <p>Choose a state to trace a shortest path from an initial state.</p>
     </dialog>
     <dialog id="progress-dialog" aria-label="Exploration progress"></dialog>
+    <dialog id="gallery" aria-label="Example gallery"></dialog>
     <main>
-      <section>
-        <nav>
-          <span id="file-icon"></span><b id="file"></b>
-          <div id="views">
-            <button id="space-view">Map</button
-            ><button id="trace-view" aria-pressed="true">Path</button
-            ><button id="values-view">Values</button>
-            <button id="compare-view" hidden>Compare</button>
-          </div>
-          <button id="sample">Explore demo</button><span id="count"></span>
-          <button
-            id="save-session"
-            title="Save session · All discovered states, paths and watch"
-            aria-label="Save session"
-            hidden
-          >
-            Save session
-          </button>
-          <button id="download" title="Save ITF" aria-label="Save ITF"></button>
-        </nav>
-        <div id="spacebar" hidden>
-          <div><span id="coverage"></span><span id="summary"></span></div>
-          <button
-            id="progress"
-            aria-haspopup="dialog"
-            aria-controls="progress-dialog"
-          ></button>
-          <button id="find" aria-label="Find a state">
-            Find state <kbd>⌘ K</kbd>
-          </button>
-          <select id="roots" aria-label="Initial state"></select>
+      <div id="tools">
+        <div id="views" role="group" aria-label="Views">
+          <button id="space-view">Map</button>
+          <button id="trace-view" aria-pressed="true">Path</button>
+          <button id="values-view">Values</button>
+          <button id="compare-view" hidden>Compare</button>
         </div>
+        <button id="demo" title="Return to trace demo" aria-label="Trace demo">
+          Reset demo
+        </button>
+      </div>
+      <section>
+        <nav class="workspace">
+          <b id="view-name"></b><span id="count"></span>
+          <button id="sample">Explore demo</button>
+          <div id="spacebar" hidden>
+            <div><span id="coverage"></span><span id="summary"></span></div>
+            <button
+              id="progress"
+              aria-haspopup="dialog"
+              aria-controls="progress-dialog"
+            ></button>
+            <button id="find" aria-label="Find a state">
+              Find state <kbd>⌘ K</kbd>
+            </button>
+            <select id="roots" aria-label="Initial state"></select>
+          </div>
+          <button
+            id="focus"
+            aria-pressed="false"
+            aria-label="Focus mode"
+            title="Focus mode (F)"
+          ></button>
+        </nav>
         <div id="comparison" hidden></div>
         <div id="lanes" hidden></div>
         <div id="map" hidden></div>
@@ -201,6 +217,12 @@
               title="Next step (→)"
             ></button>
             <code id="position"></code>
+            <button
+              id="breakpoint"
+              title="Pause at this step (B)"
+              aria-label="Pause at this step"
+              aria-pressed="false"
+            ></button>
             <select id="speed" aria-label="Playback speed">
               <option value="0.5">0.5×</option>
               <option value="1" selected>1×</option>
@@ -226,7 +248,8 @@
             <div id="choices"></div>
             <div id="limit" role="status"></div>
           </div>
-          <small id="command-label">Command</small>
+          <small id="command-label">Current state</small
+          ><strong id="trace-state"></strong>
           <h2 id="command"></h2>
           <div class="labels">
             <b id="variables">Variables</b

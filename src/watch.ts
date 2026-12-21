@@ -63,3 +63,15 @@ export function watch(
         active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2;
   };
 }
+
+export function showValue(card: HTMLElement, state: State, key?: string) {
+  card.querySelector(".card-value")?.remove();
+  if (key === undefined) return;
+  const value = fields(state).get(key);
+  const chip = document.createElement("code");
+  chip.className = "card-value";
+  chip.textContent = show(value);
+  chip.title = key + " = " + chip.textContent;
+  if (typeof value === "boolean") chip.dataset.boolean = String(value);
+  card.append(chip);
+}

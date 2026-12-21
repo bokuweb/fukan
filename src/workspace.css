@@ -1,0 +1,860 @@
+body {
+  letter-spacing: -0.012em;
+}
+button,
+select,
+#steps,
+.editor {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+button,
+select {
+  font-size: 12px;
+  font-weight: 550;
+  min-height: 32px;
+  letter-spacing: -0.012em;
+  border-radius: 8px;
+  padding-inline: 11px;
+  gap: 7px;
+}
+button:hover:enabled,
+select:hover {
+  background: var(--control);
+  border-color: var(--border);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.primary,
+#play {
+  border: 1px solid transparent;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 1px 2px #0002;
+}
+.primary:hover:enabled,
+#play:hover:enabled {
+  background: color-mix(in srgb, var(--ink) 87%, var(--paper));
+  border-color: transparent;
+}
+header {
+  height: 60px;
+  padding-inline: 20px;
+  gap: 9px;
+}
+header img {
+  width: 27px;
+  height: 27px;
+}
+header strong {
+  font-size: 19px;
+  font-weight: 690;
+  letter-spacing: -0.85px;
+}
+.crumb {
+  font-size: 19px;
+  font-weight: 300;
+  color: var(--border);
+  margin: 0 5px;
+}
+#file-icon {
+  display: flex;
+  color: var(--muted);
+}
+#file {
+  font-size: 13px;
+  font-weight: 520;
+}
+#examples {
+  margin-left: auto;
+}
+#examples,
+#download,
+#save-session,
+#focus,
+#demo,
+#prev,
+#next,
+#breakpoint,
+#undo,
+#redo,
+#reset {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+header button {
+  white-space: nowrap;
+}
+#examples:hover,
+#download:hover,
+#save-session:hover,
+#focus:hover,
+#demo:hover,
+#prev:hover:enabled,
+#next:hover:enabled,
+#breakpoint:hover:enabled,
+#undo:hover:enabled,
+#redo:hover:enabled,
+#reset:hover:enabled {
+  background: var(--control);
+  color: var(--text);
+}
+#quint {
+  padding-inline: 14px;
+}
+header .theme {
+  margin-left: 4px;
+}
+main {
+  grid-template-columns: 78px minmax(0, 1fr) clamp(340px, 27vw, 420px);
+}
+#tools {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  border-right: 1px solid var(--line);
+  padding: 13px 8px;
+  gap: 12px;
+  overflow: auto;
+}
+#views {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: none;
+  padding: 0;
+  margin: 0;
+  gap: 7px;
+}
+#views button,
+#demo {
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 11px;
+  min-height: 55px;
+  font-weight: 520;
+  margin: 0;
+  color: var(--muted);
+  background: none;
+}
+#demo {
+  font-size: 10px;
+}
+#views svg,
+#demo svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.65;
+}
+#views button:hover,
+#demo:hover {
+  background: var(--control);
+  color: var(--text);
+}
+#views button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  box-shadow: none;
+  font-weight: 620;
+}
+nav {
+  height: 52px;
+  gap: 12px;
+  font-size: 13px;
+  padding: 0 20px;
+}
+.workspace {
+  white-space: nowrap;
+}
+.workspace b {
+  font-weight: 610;
+  font-size: 14px;
+  letter-spacing: -0.4px;
+}
+#count {
+  margin: 0;
+  font-size: 12px;
+}
+#spacebar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 1;
+  border: none;
+  padding: 0;
+  flex-wrap: nowrap;
+}
+#spacebar #summary {
+  font-size: 12px;
+}
+#spacebar #coverage {
+  font-size: 11px;
+  font-weight: 550;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 6px;
+}
+#coverage:before {
+  width: 6px;
+  height: 6px;
+}
+#spacebar #roots {
+  min-width: 0;
+  max-width: 135px;
+}
+#spacebar #find {
+  color: var(--muted);
+  background: var(--control);
+  border: 0;
+  box-shadow: none;
+  font-size: 12px;
+}
+#spacebar #find:hover {
+  color: var(--text);
+}
+#find kbd {
+  color: var(--muted);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+#progress {
+  border-color: var(--line);
+}
+#sample {
+  margin-left: auto;
+  background: var(--tint);
+  color: var(--accent);
+  border: 0;
+  border-radius: 7px;
+}
+#sample:hover {
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+}
+#focus {
+  width: 30px;
+  padding: 0;
+  flex: none;
+}
+body.focused main {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+}
+body.focused :is(header, #tools, aside) {
+  display: none;
+}
+body.focused {
+  height: 100dvh;
+}
+body.focused main section {
+  height: 100%;
+  min-height: 0;
+}
+body.focused #focus {
+  background: var(--tint);
+  color: var(--accent);
+}
+body.focused #comparison {
+  max-height: none;
+  flex: 1;
+}
+#map,
+#canvas {
+  background: radial-gradient(var(--dots) 0.8px, transparent 1px) center/18px
+    18px var(--canvas);
+}
+#map .map-tools {
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+#map .map-tools button {
+  background: transparent;
+  color: var(--muted);
+}
+#map .map-tools button:hover {
+  background: var(--control);
+  color: var(--text);
+}
+#map .map-scene button[data-node],
+#canvas button {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  gap: 9px;
+  align-content: center;
+}
+#map .map-scene button[data-node] b,
+#canvas button b {
+  font-size: 17px;
+  font-weight: 610;
+  letter-spacing: -0.04em;
+}
+#map .map-scene button[data-node] small,
+#canvas button small {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+  font-weight: 530;
+}
+#map .map-scene button[data-node] svg,
+#canvas button svg {
+  width: 16px;
+  color: var(--muted);
+}
+#map .map-scene button[data-node]:is(.possible, .visited),
+#canvas .past {
+  border-color: var(--active-line);
+}
+#map .map-scene button[data-node].visited :is(svg, small),
+#canvas .past :is(svg, small) {
+  color: var(--accent);
+}
+#map .map-scene button[data-node].current,
+#canvas button.selected {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent),
+    0 5px 18px -6px #245bf038;
+}
+#map .map-scene button[data-node].current :is(svg, small),
+#canvas button.selected :is(svg, small) {
+  color: var(--accent);
+  font-weight: 650;
+}
+#map .map-scene button[data-node].current svg,
+#canvas .selected svg {
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, var(--accent) 25%, transparent)
+  );
+}
+#map .map-scene button[data-node].current:not([data-violation]) b,
+#canvas button.selected:not(.bad) b {
+  color: var(--accent);
+}
+#canvas button.bad,
+#map .map-scene button[data-node][data-violation] {
+  border-color: var(--failure);
+}
+#canvas button.bad.selected,
+:root #map .map-scene button[data-node][data-violation].current {
+  background: var(--surface);
+  border-color: var(--failure);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--failure) 16%, transparent);
+}
+#canvas button.bad :is(svg, b, small),
+#map .map-scene button[data-node][data-violation] :is(svg, b, small) {
+  color: var(--failure);
+}
+#canvas #graph div span {
+  color: color-mix(in srgb, var(--muted) 42%, var(--line));
+}
+#canvas #graph .past + span {
+  color: var(--accent);
+}
+#canvas #graph em {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 7px;
+  border-radius: 6px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+#canvas #graph .past + span em {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--active-line);
+}
+#map .map-scene button[data-edge] {
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  border-color: var(--border);
+}
+#map .map-scene button[data-edge]:is(.taken, .possible) {
+  background: var(--tint);
+  border-color: var(--active-line);
+  color: var(--accent);
+}
+:root #map .map-scene button[data-edge].highlight {
+  background: #315ae8;
+  color: white;
+}
+.map-scene > svg > path:not(.taken, .possible, .highlight) {
+  stroke: color-mix(in srgb, var(--muted) 55%, var(--line));
+}
+aside nav {
+  gap: 8px;
+}
+#step,
+#state-id,
+#choice-count,
+#filter {
+  background: var(--control);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 540;
+  border-radius: 6px;
+}
+#step {
+  margin-left: auto;
+  padding: 5px 8px;
+}
+#inspect {
+  padding: 22px 20px;
+}
+#trace-state,
+#current-state {
+  font-size: 25px;
+  letter-spacing: -1px;
+  font-weight: 620;
+}
+#trace-state {
+  display: block;
+  margin: 7px 0;
+}
+#command {
+  font-size: 12px;
+  color: var(--accent);
+  border-radius: 5px;
+  background: var(--tint);
+  padding: 4px 7px;
+  width: fit-content;
+  letter-spacing: 0;
+}
+#inspect #command-label,
+.branch-header,
+.labels b {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.state-heading {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  margin: 0 0 25px;
+}
+#state-id {
+  background: var(--tint);
+  color: var(--accent);
+}
+#choices button {
+  gap: 4px 9px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px #10101006;
+}
+#choices button b {
+  color: var(--text);
+  font-size: 13px;
+}
+#choices button code,
+#choices button small {
+  font-size: 11px;
+  color: var(--muted);
+}
+#choices button svg {
+  color: var(--muted);
+}
+#choices button:hover {
+  background: var(--control);
+  border-color: var(--border);
+}
+#choices button.preview :is(b, svg) {
+  color: var(--accent);
+}
+#limit:not(.limited) {
+  background: var(--control);
+  color: var(--muted);
+  font-size: 12px;
+  padding: 12px;
+}
+.labels {
+  height: 42px;
+  padding-bottom: 9px;
+}
+#filter:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint);
+  color: var(--accent);
+}
+.field {
+  padding: 11px 0;
+  border-color: var(--line);
+  gap: 4px;
+}
+.field code {
+  font-size: 11.5px;
+  color: var(--text);
+}
+.field > code:last-child {
+  color: var(--text);
+  gap: 4px;
+}
+#detail button[data-watch] svg {
+  color: var(--muted);
+}
+#report {
+  padding: 15px 20px;
+}
+#report #attach {
+  min-height: 34px;
+  font-size: 12px;
+  color: var(--muted);
+}
+footer {
+  padding: 15px 20px;
+  flex: none;
+}
+footer .controls {
+  gap: 6px;
+}
+#play {
+  width: 83px;
+  border-radius: 17px;
+}
+#speed,
+#breakpoint {
+  min-height: 31px;
+  color: var(--muted);
+}
+#speed {
+  margin-left: 0;
+}
+#breakpoint {
+  margin-left: auto;
+  padding: 0;
+  width: 32px;
+}
+#breakpoint[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+}
+#breakpoint[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+#graph button[data-pause]::after,
+#trail button[data-pause]::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: 5px;
+  border-radius: 1px;
+  background: #ed9136;
+  width: 8px;
+  height: 12px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
+}
+#graph button[data-pause],
+#trail button[data-pause] {
+  position: relative;
+}
+#rail {
+  margin: 5px 10px 14px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--progress),
+    var(--line) var(--progress)
+  );
+}
+#ticks i:not(.done)::after {
+  background: var(--border);
+}
+#ticks i[data-pause]::after {
+  background: #ed9136;
+  width: 10px;
+  height: 10px;
+}
+#ticks i.fault::after {
+  background: var(--failure);
+}
+#rail input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  box-shadow:
+    0 0 0 1px var(--active-line),
+    0 1px 4px #14192130;
+}
+#trail button[aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--active-line);
+}
+#pin {
+  font-size: 11px;
+}
+dialog {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 70px #10121a30;
+}
+dialog::backdrop {
+  background: #1d202738;
+  backdrop-filter: blur(5px);
+}
+@media (max-width: 1160px) {
+  #spacebar #summary {
+    display: none;
+  }
+}
+@media (max-width: 1020px) {
+  main {
+    display: grid;
+    grid-template-columns: 66px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  #tools {
+    grid-row: 1/3;
+    justify-content: flex-start;
+    padding-inline: 4px;
+  }
+  #demo {
+    margin-top: 12px;
+  }
+  #tools #views {
+    margin: 0;
+  }
+  #tools #views button {
+    padding-inline: 0;
+  }
+  section,
+  aside {
+    grid-column: 2;
+  }
+  section:has(#journey:not([hidden])) {
+    min-height: 510px;
+  }
+  section:has(#journey:not([hidden])):has(#watch:not([hidden])) {
+    min-height: 600px;
+  }
+  #tools #views button svg {
+    display: block;
+  }
+}
+@media (max-width: 760px) {
+  main {
+    display: block;
+  }
+  #tools,
+  #tools #views,
+  #tools #views button,
+  #demo {
+    flex-direction: row;
+    align-items: center;
+  }
+  #tools {
+    height: 43px;
+    padding: 4px 10px;
+    gap: 6px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #tools #views {
+    gap: 2px;
+  }
+  #tools #views button {
+    min-height: 30px;
+    padding-inline: 9px;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+  #demo {
+    margin: 0 0 0 auto;
+    font-size: 0;
+    min-height: 30px;
+    width: 30px;
+    gap: 0;
+  }
+  #demo svg {
+    width: 15px;
+  }
+  header {
+    height: 51px;
+    padding-inline: 12px;
+    gap: 4px;
+  }
+  header #file-icon,
+  .crumb,
+  header #file {
+    display: none;
+  }
+  header button:is(#open, #examples, #save-session) {
+    font-size: 0;
+    gap: 0;
+    padding: 0;
+    width: 31px;
+    border: 0;
+  }
+  header button:is(#open, #examples, #save-session, #download) svg {
+    display: block;
+  }
+  #quint {
+    padding-inline: 10px;
+  }
+  header .theme {
+    margin-left: 0;
+  }
+  nav {
+    padding: 0 12px;
+    height: 46px;
+    gap: 7px;
+  }
+  #spacebar {
+    gap: 5px;
+  }
+  #spacebar #roots {
+    max-width: 78px;
+  }
+  #spacebar #find {
+    font-size: 0;
+    gap: 0;
+    width: 29px;
+  }
+  #spacebar #find kbd {
+    display: none;
+  }
+  #view-name {
+    font-size: 13px;
+  }
+  #spacebar:has(#roots:not([hidden])) #coverage {
+    display: none;
+  }
+  footer {
+    padding-inline: 12px;
+  }
+  #inspect {
+    padding: 16px;
+  }
+  footer .controls {
+    gap: 3px;
+  }
+  #prev,
+  #next {
+    width: 28px;
+  }
+  #breakpoint {
+    width: 26px;
+  }
+  #play {
+    width: 70px;
+  }
+  #position {
+    margin-left: 2px;
+    font-size: 11px;
+  }
+  #speed {
+    padding: 0 3px;
+  }
+}
+@media (max-width: 520px) {
+  #tools #views button svg {
+    display: none;
+  }
+  #tools #views button {
+    font-size: 11px;
+    padding-inline: 7px;
+  }
+  .workspace:has(#spacebar:not([hidden])) #view-name {
+    display: none;
+  }
+  header img {
+    width: 24px;
+    height: 24px;
+  }
+  header strong {
+    font-size: 17px;
+  }
+  header #quint svg {
+    display: none;
+  }
+  #map .map-scene.compact button[data-node] b {
+    font-size: 15px;
+  }
+}
+@media (max-width: 375px) {
+  header {
+    padding-inline: 6px;
+    flex-wrap: nowrap;
+  }
+  header strong {
+    display: none;
+  }
+  #count {
+    display: none;
+  }
+  #play {
+    width: 34px;
+    gap: 0;
+    font-size: 0;
+    padding: 0;
+  }
+}
+#canvas button:has(.card-value),
+#map .map-scene button[data-node]:has(.card-value) {
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.card-value {
+  grid-column: 1/-1;
+  display: block;
+  justify-self: start;
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: var(--muted);
+  background: var(--control);
+}
+.card-value[data-boolean="true"] {
+  color: var(--positive);
+  background: color-mix(in srgb, var(--positive) 10%, transparent);
+}
+.card-value[data-boolean]::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  margin-right: 5px;
+  vertical-align: 1px;
+  border-radius: 50%;
+}
+#map .map-scene.compact button[data-node]:has(.card-value) {
+  gap: 1px;
+  padding: 4px 9px;
+}
+#map .map-tools button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+}
+#canvas #graph .beam {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 12px 4px #346aff60;
+}
+#panel-icon {
+  color: var(--muted);
+}

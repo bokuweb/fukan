@@ -1,5 +1,5 @@
 import "./style.css";
-import { watch } from "./watch";
+import { watch, showValue } from "./watch";
 import "./motion.css";
 import "./session.css";
 import { parseSession, type Session } from "./session";
@@ -8,12 +8,24 @@ import type { Space } from "./space";
 import { mount } from "./explorer";
 import order from "../examples/order.qnt?raw";
 import example from "../examples/order.itf.json";
-import { action, divergence, fields, show, trace, record } from "./trace";
+import {
+  action,
+  divergence,
+  fields,
+  show,
+  trace,
+  record,
+  title,
+} from "./trace";
 
 import { drawGraph, focusStep } from "./graph";
 import {
   createElement,
   FolderOpen,
+  LayoutGrid,
+  Maximize2,
+  Minimize2,
+  Bookmark,
   FileJson,
   PanelRight,
   Activity,
@@ -40,6 +52,8 @@ import {
 import { drawLanes } from "./lanes";
 import type { State } from "./trace";
 import "./theme";
+import { gallery } from "./gallery";
+import "./workspace.css";
 const el = (id: string) => document.getElementById(id)!;
 const input = document.querySelector<HTMLInputElement>("header input")!;
 const escape = (v: string) =>
@@ -66,6 +80,9 @@ const glyph = (icon: typeof Play) =>
   });
 for (const [id, icon] of Object.entries({
   open: FolderOpen,
+  examples: LayoutGrid,
+  focus: Maximize2,
+  breakpoint: Bookmark,
   quint: Terminal,
   prev: StepBack,
   next: StepForward,
@@ -127,6 +144,12 @@ let view: View = "trace";
 let focusLanes: ((index: number) => void) | undefined;
 function switchView(next: View) {
   view = next;
+  el("view-name").textContent = {
+    space: "State map",
+    trace: "Execution path",
+    values: "Variable history",
+    compare: "Compare paths",
+  }[view];
   el("map").hidden = el("spacebar").hidden = view !== "space";
   el("canvas").hidden = view !== "trace";
   el("lanes").hidden = view !== "values";
@@ -144,8 +167,15 @@ for (const mode of modes) {
 }
 let watched: string | undefined;
 let focusWatch: ((index: number) => void) | undefined;
+function pathValues() {
+  if (view === "trace")
+    el("graph")
+      .querySelectorAll<HTMLButtonElement>("button")
+      .forEach((card, i) => showValue(card, states[i], watched));
+}
 function showWatch(key?: string) {
   watched = key;
+  explorer?.watch(key);
   const strip = el("watch");
   strip.hidden = key === undefined;
   strip.replaceChildren();
@@ -154,6 +184,7 @@ function showWatch(key?: string) {
       ? undefined
       : watch(states, key, select, () => {
           showWatch();
+          pathValues();
           inspect();
         });
   focusWatch?.(index);
@@ -166,6 +197,7 @@ el("detail").onclick = (event) => {
   const key = button.dataset.watch;
   stop();
   showWatch(key === watched ? undefined : key);
+  pathValues();
   for (const item of el("detail").querySelectorAll<HTMLButtonElement>(
     "button[data-watch]",
   ))
@@ -180,12 +212,20 @@ function draw() {
     "save-session",
   ])
     el(id).hidden = !explorer;
-  for (const id of ["sample", "count", "command-label", "command", "rail"])
+  for (const id of [
+    "sample",
+    "count",
+    "command-label",
+    "command",
+    "trace-state",
+    "rail",
+  ])
     el(id).hidden = !!explorer;
   el("file").textContent = name;
   el("count").textContent =
     states.length + (states.length === 1 ? " state" : " states");
   if (view === "trace") drawGraph(states, issue?.step, explorer?.labels());
+  pathValues();
   focusLanes = view === "values" ? drawLanes(states, issue?.step) : undefined;
   rail.max = String(states.length - 1);
   rail.disabled = play.disabled = states.length === 1;
@@ -201,10 +241,52 @@ function draw() {
   el("attach").textContent = issue ? "Remove report" : "Attach Tenkei report";
   if (!issue) el("attach").prepend(glyph(Paperclip));
   select(index);
+  paintStops();
 }
+const stops = new Set<number>();
+const marker = el("breakpoint") as HTMLButtonElement;
+function markStops() {
+  marker.ariaPressed = String(stops.has(index));
+  marker.disabled = index === 0 || index === states.length - 1;
+  marker.title = marker.disabled
+    ? "Choose an intermediate step to pause here"
+    : stops.has(index)
+      ? "Remove pause (B)"
+      : "Pause at this step (B)";
+}
+function paintStops() {
+  for (const selector of ["#trail button", "#ticks i", "#graph button"]) {
+    document
+      .querySelectorAll(selector)
+      .forEach((item, i) => item.toggleAttribute("data-pause", stops.has(i)));
+  }
+}
+marker.onclick = () => {
+  stop();
+  if (stops.has(index)) stops.delete(index);
+  else stops.add(index);
+  markStops();
+  paintStops();
+};
+const focusButton = el("focus");
+function focusMode(enabled: boolean) {
+  document.body.classList.toggle("focused", enabled);
+  focusButton.ariaPressed = String(enabled);
+  focusButton.title = enabled ? "Exit focus mode (Esc)" : "Focus mode (F)";
+  focusButton.replaceChildren(glyph(enabled ? Minimize2 : Maximize2));
+  if (view === "trace") focusStep(index);
+  focusLanes?.(index);
+}
+focusButton.onclick = () => focusMode(focusButton.ariaPressed !== "true");
+const library = el("gallery") as HTMLDialogElement;
+gallery((mode) => (mode ? demo(mode) : el("demo").click()));
+el("examples").onclick = () => {
+  stop();
+  library.showModal();
+};
 let displayedState: State | undefined;
 function select(i: number, playing = false) {
-  if (!playing || i >= states.length - 1) stop();
+  if (!playing || stops.has(i) || i >= states.length - 1) stop();
   const previous = index;
   index = Math.min(states.length - 1, Math.max(0, i));
   const state = states[index];
@@ -215,7 +297,11 @@ function select(i: number, playing = false) {
     : Math.abs(index - previous) === 1
       ? { reverse: index < previous, duration }
       : undefined;
-  if (!explorer) el("command").textContent = action(state, index);
+  if (!explorer) {
+    el("trace-state").textContent = title(state, index);
+    el("command").textContent = action(state, index);
+  }
+  markStops();
   focusWatch?.(index);
   inspect(undefined, undefined, move ? displayedState : undefined);
   displayedState = state;
@@ -311,7 +397,7 @@ el("progress").onclick = () => {
   progressDialog.showModal();
 };
 document.onkeydown = (e) => {
-  if (finder.open || progressDialog.open) return;
+  if (finder.open || progressDialog.open || library.open) return;
   if (
     explorer &&
     !dialog.open &&
@@ -342,6 +428,9 @@ document.onkeydown = (e) => {
     e.ctrlKey
   )
     return;
+  if (!e.repeat && e.key.toLowerCase() === "f") focusButton.click();
+  if (!e.repeat && e.key.toLowerCase() === "b") marker.click();
+  if (e.key === "Escape") focusMode(false);
   if (e.code === "Space" && e.target === document.body) {
     e.preventDefault();
     if (!e.repeat) play.click();
@@ -378,6 +467,7 @@ function load(data: unknown, filename: string, cursor?: number) {
   el("session-notice").hidden = true;
   parsed.forEach((s) => show(s));
   readId++;
+  stops.clear();
   if (cursor === undefined) {
     explorer = undefined;
     el("file").title = filename;
@@ -567,6 +657,12 @@ const form = dialog.querySelector("form")!;
 el("sample").onclick = () => demo();
 function demo(mode = "") {
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
+    "?workspace": (session) => {
+      session.followLabel("decline");
+      session.followLabel("pay");
+      showWatch("observation.paid");
+      inspect();
+    },
     "?compare": compareCheckout,
     "?motion": playCheckout,
     "?progress": (session) => {
@@ -666,11 +762,17 @@ function execute(
     fail(String(error));
   }
 }
+switchView("trace");
 draw();
 
 if (
-  ["?explore", "?compare", "?check", "?motion", "?progress"].includes(
-    location.search,
-  )
+  [
+    "?explore",
+    "?compare",
+    "?check",
+    "?motion",
+    "?progress",
+    "?workspace",
+  ].includes(location.search)
 )
   demo(location.search);

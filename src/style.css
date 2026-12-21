@@ -14,9 +14,7 @@
     system-ui,
     sans-serif;
   color: #222333;
-  --line: #e5e6ee;
-  --accent: #6549e9;
-  --muted: #687083;
+
   accent-color: var(--accent);
 }
 body {
@@ -103,23 +101,6 @@ nav {
 header strong {
   font-size: 21px;
   letter-spacing: -0.9px;
-}
-.sub {
-  margin-left: 6px;
-  padding-left: 16px;
-  border-left: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 13px;
-}
-#demo {
-  margin-left: auto;
-}
-#demo,
-#download,
-#prev,
-#next {
-  border-color: transparent;
-  color: #53596d;
 }
 main {
   display: grid;
@@ -500,10 +481,6 @@ dialog .controls label {
   }
 }
 @media (max-width: 690px) {
-  .sub,
-  #demo svg {
-    display: none;
-  }
   header,
   nav,
   footer,
