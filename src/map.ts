@@ -119,8 +119,13 @@ export function drawMap(
     id.textContent = "S" + i + (limit ? " · limit" : "");
     const name = document.createElement("b");
     const text = title(state, i);
+    const incoming = space.edges.find((e) => e.to === i);
+    const changed = (key: string) =>
+      incoming &&
+      show(space.nodes[incoming.from].state[key]) !== show(state[key]);
     const summary = Object.entries(state)
       .filter(([key]) => key !== "command" && key !== "action")
+      .sort(([a], [b]) => Number(!!changed(b)) - Number(!!changed(a)))
       .slice(0, 2);
     name.textContent = text;
     if (text === "State " + i && summary.length) {

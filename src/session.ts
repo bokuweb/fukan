@@ -12,6 +12,11 @@ export type Session = {
   taken: number[];
   view: "guide" | "space" | "trace" | "values" | "compare";
   watched?: string;
+  model?: {
+    files: { path: string; source: string }[];
+    entry: string;
+    maxSteps: number;
+  };
 };
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -117,6 +122,27 @@ function validateRoute(value: unknown, space: Space): asserts value is Route {
   }
 }
 
+function validateModel(value: unknown): asserts value is Session["model"] {
+  if (value === undefined) return;
+  requireValid(record(value), "the saved model");
+  const { files, entry, maxSteps } = value;
+  requireValid(
+    Array.isArray(files) &&
+      files.every(
+        (file) =>
+          record(file) &&
+          typeof file.path === "string" &&
+          file.path.length > 0 &&
+          typeof file.source === "string",
+      ) &&
+      new Set(files.map((file) => file.path)).size === files.length &&
+      files.some((file) => file.path === entry) &&
+      index(maxSteps, 101) &&
+      maxSteps > 0,
+    "the saved model",
+  );
+}
+
 export function parseSession(data: unknown): Session {
   requireValid(record(data) && data.format === "fukan/1", "the file format");
   const {
@@ -130,7 +156,9 @@ export function parseSession(data: unknown): Session {
     taken,
     view,
     watched,
+    model,
   } = data;
+  validateModel(model);
   requireValid(
     typeof name === "string" &&
       (watched === undefined || typeof watched === "string") &&
@@ -168,5 +196,47 @@ export function parseSession(data: unknown): Session {
     taken,
     view,
     watched,
+    ...(model && { model }),
   };
+}
+
+export function resumeSession(
+  saved: Session,
+  space: Space,
+  extend: boolean,
+): Session {
+  const old = saved.space;
+  const same = (a: unknown, b: unknown) =>
+    JSON.stringify(a) === JSON.stringify(b);
+  const expanding = (id: number) => extend && old.nodes[id]?.limit === "depth";
+  const compatible =
+    same(old.vars, space.vars) &&
+    same(old.roots, space.roots) &&
+    old.initialLimited === space.initialLimited &&
+    old.check?.name === space.check?.name &&
+    (extend || old.nodes.length === space.nodes.length) &&
+    old.nodes.every(({ depth, state, limit }, id) => {
+      const next = space.nodes[id];
+      return (
+        next?.depth === depth &&
+        same(next.state, state) &&
+        (expanding(id) || next.limit === limit) &&
+        old.check?.violations.includes(id) ===
+          space.check?.violations.includes(id)
+      );
+    }) &&
+    old.edges.every(({ from, to, label }, id) => {
+      const next = space.edges[id];
+      return next?.from === from && next.to === to && next.label === label;
+    }) &&
+    space.edges
+      .slice(old.edges.length)
+      .every(
+        ({ from }) => extend && (from >= old.nodes.length || expanding(from)),
+      );
+  if (!compatible)
+    throw Error(
+      "The new exploration does not match the saved states and transitions.",
+    );
+  return { ...saved, space };
 }

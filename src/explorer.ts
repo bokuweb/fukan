@@ -177,6 +177,15 @@ export function mount(
   }
   const trail = byId("trail");
   const limit = byId("limit");
+  const blocked = byId("blocked-toggle");
+  blocked.onclick = () => {
+    byId("flow-toggle").click();
+    const summary = document.querySelector<HTMLElement>(
+      ".blocked-branches summary",
+    );
+    summary?.focus({ preventScroll: true });
+    summary?.parentElement?.scrollIntoView({ block: "nearest" });
+  };
   const rootSelect = document.querySelector<HTMLSelectElement>("#roots")!;
   const reasons = new Set(
     space.nodes.flatMap((n) => (n.limit ? [limits[n.limit]] : [])),
@@ -214,7 +223,7 @@ export function mount(
   result.onclick = null;
   if (check) {
     const { violations } = check;
-    const name = saved ? "Saved · " + check.name : check.name;
+    const name = saved && !provenance ? "Saved · " + check.name : check.name;
     result.disabled = !violations.length;
     result.classList.toggle("failed", !!violations.length);
     result.replaceChildren(
@@ -248,6 +257,9 @@ export function mount(
     space.nodes.map((n) => n.state),
     {
       space,
+      provenance,
+      reveal: panel?.reveal,
+      locate: map.locate,
       take,
       highlight: (edge) => {
         map.highlight(edge);
@@ -439,6 +451,22 @@ export function mount(
         : "Terminal state · No enabled transitions",
     );
     limit.classList.toggle("limited", !!node.limit);
+    const count =
+      provenance?.byState[id].filter(
+        (guard, i) =>
+          guard.status === "failed" &&
+          !outgoing[id].some((e) => provenance.byEdge[e].includes(i)),
+      ).length ?? 0;
+    blocked.hidden = !count;
+    if (count)
+      blocked.replaceChildren(
+        icon(GitFork),
+        "Why " +
+          count +
+          (count === 1 ? " branch is" : " branches are") +
+          " blocked",
+        icon(ChevronRight),
+      );
     return move;
   }
   return {

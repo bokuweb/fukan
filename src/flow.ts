@@ -12,7 +12,8 @@ import { show, type State } from "./trace";
 import type { Space } from "./space";
 import "./flow.css";
 
-import type { Runtime } from "./provenance";
+import { blockedBranches } from "./guard-panel";
+import type { Runtime, Provenance, Guard } from "./provenance";
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -30,6 +31,9 @@ export function flowPanel(
   states: State[],
   route?: {
     space: Space;
+    locate: (matches: ReadonlySet<number>) => void;
+    provenance?: Provenance;
+    reveal?: (guard: Guard, index: number) => void;
     take: (edge: number) => void;
     highlight: (edge?: number) => void;
   },
@@ -73,7 +77,8 @@ export function flowPanel(
   intro.append(
     element("small", project.graph.find((m) => m.name === entry)?.path),
   );
-  root.append(intro, choices, details);
+  const blocked = element("div");
+  root.append(intro, choices, blocked, details);
   function render(edge?: number) {
     if (root.hidden) return;
     const preview = edge === undefined ? undefined : route?.space.edges[edge];
@@ -89,6 +94,7 @@ export function flowPanel(
       element("code", name(to)),
       element("strong", preview?.label ?? label),
     );
+    blocked.hidden = !!preview;
     details.replaceChildren(heading);
     const list = element("div", "", "flow-values");
     const observations = new Map<string, string>();
@@ -184,6 +190,25 @@ export function flowPanel(
   function update() {
     if (root.hidden) return;
     choices.replaceChildren();
+    if (route?.provenance)
+      blocked.replaceChildren(
+        blockedBranches(
+          route.space,
+          route.provenance,
+          current,
+          (edge) => {
+            pinned = edge;
+            route.highlight(edge);
+            render(edge);
+            choices
+              .querySelector<HTMLButtonElement>(`[data-edge="${edge}"]`)
+              ?.focus({ preventScroll: true });
+            details.scrollIntoView({ block: "nearest" });
+          },
+          route.locate,
+          route.reveal,
+        ),
+      );
     route?.space.edges.forEach((e, i) => {
       if (e.from !== current) return;
       const button = element("button");
@@ -233,11 +258,13 @@ export function flowPanel(
     toggle.ariaPressed = String(!root.hidden);
     inspector.hidden = !root.hidden;
     pinned = undefined;
+    route?.locate(new Set());
     route?.highlight();
     update();
   };
   return {
     select(id: number, previous?: number, action = "Initial") {
+      if (!root.hidden) route?.locate(new Set());
       current = id;
       prior = previous;
       label = action;

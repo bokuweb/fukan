@@ -92,3 +92,43 @@
     animation: appear 0.18s ease-out;
   }
 }
+#model-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+}
+#model-tools button {
+  font-size: 11px;
+  min-height: 27px;
+  gap: 6px;
+  color: var(--accent);
+  border: 1px solid var(--active-line);
+  background: var(--tint);
+}
+#model-tools #save-model {
+  color: var(--muted);
+  border-color: transparent;
+  background: none;
+}
+#model-tools button:hover {
+  border-color: var(--accent);
+}
+#recheck {
+  width: min(390px, 92vw);
+  padding: 22px;
+}
+#recheck h2 {
+  font-size: 17px;
+}
+#recheck p {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#recheck button {
+  margin-left: auto;
+}

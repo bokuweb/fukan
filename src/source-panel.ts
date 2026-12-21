@@ -1,4 +1,5 @@
-import type { Provenance } from "./provenance";
+import { requirements } from "./guard-panel";
+import type { Guard, Provenance } from "./provenance";
 import type { Space } from "./space";
 import "./source-panel.css";
 
@@ -50,6 +51,10 @@ export function sourcePanel(
   const listing = element("pre");
   listing.tabIndex = 0;
   listing.ariaLabel = "Read-only Quint source";
+  const snippet = element("pre");
+  const back = element("button", "Back to step");
+  back.hidden = true;
+  header.append(back);
   const heading = element("b");
   const guards = element("div");
   const matches = element("div");
@@ -87,8 +92,29 @@ export function sourcePanel(
   });
   listing.append(source.slice(offset, file?.end));
 
+  function resetSource() {
+    snippet.replaceWith(listing);
+    back.hidden = true;
+  }
+  back.onclick = () => mark(active);
+  function reveal(guard: Guard, index: number) {
+    if (root.hidden) toggle.click();
+    mark([index], true);
+    const { start, end } = guard;
+    if (start === undefined || end === undefined || start === end) return;
+    const origin = files.find((f) => start >= f.start && end <= f.end);
+    if (!origin) return;
+    listing.replaceWith(snippet);
+    back.hidden = false;
+    const selected = element("mark", source.slice(start, end));
+    const before = source.slice(origin.start, start);
+    snippet.replaceChildren(before, selected, source.slice(end, origin.end));
+    line.textContent = origin.path + " · L" + before.split("\n").length;
+    snippet.scrollTop = selected.offsetTop - snippet.clientHeight / 3;
+  }
   function mark(indices: number[], manual = false) {
     if (root.hidden) return;
+    resetSource();
     const selected = new Set(indices);
     ranges.forEach((range, i) => {
       range.ariaPressed = String(selected.has(i));
@@ -133,11 +159,16 @@ export function sourcePanel(
         ...new Set(edges[i].map((id) => space.edges[id].label)),
       ].join(" / ");
       const enabled = edges[i].some((id) => space.edges[id].from === state);
-      const caption = element("strong", label);
+      const caption = element(
+        "strong",
+        guard.label || label || "Branch " + (i + 1),
+      );
       if (enabled || guard.status === "failed")
         caption.append(element("small", enabled ? "Enabled" : "Blocked"));
       button.append(caption);
-      if (guard.expression) button.append(element("code", guard.expression));
+      if (guard.children) button.append(requirements(guard));
+      else if (guard.expression)
+        button.append(element("code", guard.expression));
       if (guard.actual !== undefined && guard.expected !== undefined)
         button.append(
           element(
@@ -160,6 +191,7 @@ export function sourcePanel(
     else refresh();
   };
   return {
+    reveal,
     select(id: number, edge?: number) {
       state = id;
       active = edge === undefined ? [] : byEdge[edge];

@@ -135,3 +135,41 @@
 #run-source strong small {
   font-weight: 450;
 }
+#run-source .guard-group,
+#run-source .guard-leaf {
+  grid-column: 1/-1;
+  width: 100%;
+}
+#run-source .guard-leaf svg {
+  width: 14px;
+  height: 14px;
+}
+#run-source .guard-leaf span {
+  color: var(--muted);
+  background: none;
+  text-transform: none;
+  padding: 0;
+}
+#run-source .guard-leaf strong {
+  font-size: 11px;
+}
+#run-source pre mark {
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--tint);
+}
+#run-source > div:first-child:has(button:not([hidden])) {
+  font-size: 0;
+}
+#run-source > div:first-child button {
+  font-size: 11px;
+  padding: 4px 8px;
+  min-height: 26px;
+  white-space: nowrap;
+}
+#run-source > div:first-child:has(button:not([hidden])) code {
+  font-size: 11px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}

@@ -56,7 +56,7 @@ test("an unsupported condition is unknown and a cutoff is unevaluated", async ({
   await page.locator("textarea").fill(`module bounded {
     var x: int
     action init = x' = 0
-    action step = all { x < 3, x' = x + 1 }
+    action step = all { x.in(Set(0,1)), x' = x + 1 }
   }`);
   await page.locator("#steps").fill("1");
   await page.locator("#explore").click();

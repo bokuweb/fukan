@@ -3,6 +3,13 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?guards",
+    title: "Why can’t I ship?",
+    description:
+      "Find the missing conditions and preview a route that enables shipping.",
+    diagram: `<g class="blue"><rect x="8" y="10" width="42" height="20" rx="6"/><rect x="8" y="42" width="42" height="20" rx="6"/><path d="M50 20C76 20 63 36 92 36M50 52C76 52 63 36 92 36M114 36H145"/></g><g class="green"><circle cx="103" cy="36" r="11"/><path d="m98 36 4 4 6-8"/></g><g class="red"><rect x="145" y="32" width="21" height="16" rx="4"/><path d="M150 32V27a6 6 0 0 1 12 0v5"/></g>`,
+  },
+  {
     mode: "?nested",
     title: "Compare two queues",
     description: "Trace two limits through nested counters.",
