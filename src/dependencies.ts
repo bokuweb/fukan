@@ -4,7 +4,8 @@ import type {
 } from "@informalsystems/quint/dist/src/ir/quintIr";
 import type { LookupTable } from "@informalsystems/quint/dist/src/names/base";
 
-export type Ref = { name: string; start: number; end: number };
+type Site = { name: string; start: number; end: number };
+export type Ref = Site & { via?: Site[] };
 type Write = Ref & { inputs: Ref[] };
 export type Dependencies = {
   variables: Ref[];
@@ -99,7 +100,15 @@ export function dependencies(
         );
       }
       active.add(target.id);
-      const reads = visit(target.expr, nested);
+      const step = {
+        name: target.name,
+        start: range(target).start,
+        end: range(target.expr).end,
+      };
+      const reads = visit(target.expr, nested).map((read) => ({
+        ...read,
+        via: [step, ...(read.via ?? [])],
+      }));
       active.delete(target.id);
       if (reusable) expanded.set(target.id, reads);
       return unique([...args.flat(), ...reads]);

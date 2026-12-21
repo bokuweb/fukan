@@ -3,8 +3,7 @@ import type {
   QuintModule,
 } from "@informalsystems/quint/dist/src/ir/quintIr";
 import type { LookupTable } from "@informalsystems/quint/dist/src/names/base";
-import type { SourceMap } from "@informalsystems/quint/dist/src/parsing/quintParserFrontend";
-import { sourceRanges } from "./provenance";
+import type { sourceRanges } from "./provenance";
 
 export type Spec = { name: string; actions: SpecNode[] };
 export type SpecNode = {
@@ -28,11 +27,10 @@ export type SpecNode = {
 
 export function structure(
   source: string,
-  sourceMap: SourceMap,
+  range: ReturnType<typeof sourceRanges>,
   module: QuintModule,
   table: LookupTable,
 ): Spec {
-  const range = sourceRanges(source, sourceMap);
   function node(
     expr: { id: bigint },
     kind: SpecNode["kind"],

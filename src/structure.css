@@ -230,3 +230,110 @@
     display: none;
   }
 }
+#spec-issues {
+  background: var(--control);
+  padding: 9px 18px;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+  max-height: 19%;
+  overflow: auto;
+}
+#spec-issues summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#spec-issues:not([open]) summary {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#spec-issues p {
+  font-size: 12px;
+  margin: 0.35em 0;
+}
+#spec-file,
+#edit-file,
+#browse-folder,
+#spec-jump {
+  font-size: 12px;
+  min-height: 30px;
+  max-width: 55%;
+  padding: 0 9px;
+}
+#spec-file,
+#edit-file {
+  font-family: ui-monospace, monospace;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+#edit-file {
+  flex: 1;
+}
+#spec-jump {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--tint);
+  border-color: transparent;
+}
+#spec-location {
+  white-space: nowrap;
+  flex: none;
+}
+#spec-file:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#spec .spec-code > div {
+  gap: 7px;
+}
+#spec #actions[aria-label="Modules"] button {
+  font:
+    550 12px Inter,
+    sans-serif;
+  white-space: nowrap;
+}
+#spec #actions[aria-label="Modules"] button:first-of-type {
+  margin-left: auto;
+}
+#spec .dep-sheet small {
+  padding: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+#spec .dep-sheet button {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  #spec-file,
+  #spec-jump,
+  #edit-file,
+  #browse-folder,
+  #browse {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  .sourcebar {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  #edit-file {
+    min-width: 64px;
+  }
+  #spec #actions[aria-label="Modules"] {
+    font-size: 11px;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  #spec #actions[aria-label="Modules"] button {
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  #spec #spec-views button {
+    font-size: clamp(9px, 2.8vw, 11px);
+  }
+  #spec #spec-views button span {
+    white-space: nowrap;
+  }
+}

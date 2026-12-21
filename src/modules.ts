@@ -5,6 +5,7 @@ type Target = { name: string; path?: string };
 
 export type ModuleInfo = Range & {
   name: string;
+  path: string;
   links: (Range &
     Target & {
       kind: "import" | "instance" | "export";
@@ -13,12 +14,26 @@ export type ModuleInfo = Range & {
     })[];
 };
 
+function importPath(file: string, from: string) {
+  if (!from || from.startsWith("/")) return;
+  const parts = file.split("/").slice(0, -1);
+  for (const segment of from.split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      if (!parts.pop()) return;
+    } else parts.push(segment);
+  }
+  const path = parts.join("/");
+  return path.endsWith(".qnt") ? path : path + ".qnt";
+}
+
 export function moduleGraph(
   modules: QuintModule[],
   range: (node: { id: bigint }) => Range,
+  paths: Map<string, string>,
 ): ModuleInfo[] {
-  const local = new Set(modules.map((module) => module.name));
   return modules.map((module) => {
+    const path = paths.get(module.name)!;
     const bindings = new Map<string, Target>();
     const links: ModuleInfo["links"] = [];
     for (const decl of module.declarations) {
@@ -26,20 +41,25 @@ export function moduleGraph(
       if (kind !== "import" && kind !== "instance" && kind !== "export")
         continue;
       const { protoName, qualifiedName: alias } = decl;
-      const path = kind === "export" ? undefined : decl.fromSource;
+      const from = kind === "export" ? undefined : decl.fromSource;
       const target =
-        path !== undefined
-          ? { name: protoName, path }
+        from !== undefined
+          ? { name: protoName, path: from }
           : (bindings.get(protoName) ?? { name: protoName });
       if (kind !== "export") bindings.set(alias ?? protoName, target);
+      const expected =
+        target.path === undefined ? path : importPath(path, target.path);
+      const resolved =
+        expected !== undefined && paths.get(target.name) === expected;
       links.push({
         kind,
-        ...target,
+        name: target.name,
+        path: resolved ? expected : target.path,
         ...(alias && { alias }),
-        resolved: target.path === undefined && local.has(target.name),
+        resolved,
         ...range(decl),
       });
     }
-    return { name: module.name, ...range(module), links };
+    return { name: module.name, path, ...range(module), links };
   });
 }
