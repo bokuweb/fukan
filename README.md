@@ -39,13 +39,28 @@ Append `?dependencies` to the local URL to open [warehouse.qnt](examples/warehou
 
 - **Variables** follows the selected action. Select `revenue′` in `step`. The new revenue depends on the current revenue and on stock and orders through `batch`. The guard reads `paused`, so it appears on the left without a line to an assignment. Switch to `init` to see writes with no state inputs.
 - **Invariants** shows the state variables each invariant reads through expressions and helpers. Select `balanced` to locate the check and its two inputs. Quint values such as `batch` have a separate **Named value** label.
-- **Modules** shows imports, instances and exports in the file. Select a link target to locate the declaration. Use the module picker in the other views to switch context. Missing modules and imports from other files appear as **Unresolved**. In that case only the module map is available.
+- **Modules** shows imports, instances and exports. Choose a target to locate the import, then **Definition** to open its declaration. The module picker sets the context for Actions, Variables and Invariants.
+- **References** lists the actions, values and invariants that use a state variable. Search by file, module, name or kind of use. Each row shows a representative read or an assignment.
 
 These are static references across alternatives. The diagram does not establish which branches can run or whether an invariant holds. Instances of the same module share the original variable declarations.
 
 ![Inputs to the next revenue value and the corresponding Quint assignment](docs/dependencies.png)
 
 ![The balanced invariant reads stock and revenue](docs/invariants.png)
+
+### Follow references across files
+
+Append `?project` to open the [four-file example](examples/project). For a local project, choose **Run Quint → Folder**, select the common parent of the Quint files and click **Structure**. For files in one directory, you can also select several `.qnt` files with **Open file** or drop them together. Press **Esc** to switch files in the editor and reopen **Structure** after editing. Edits stay in memory.
+
+1. In **Modules**, select **Used by** and choose `Stock`. Both `Audit` and `Orders` import it. Select a connection's destination to inspect the corresponding import.
+2. In **Invariants**, choose `Audit` and select `Stock::reserved`. Its declaration opens in `lib/stock.qnt`. Two invariants use it indirectly.
+3. Choose **References** in the source header and select `validOrder`. Follow the buttons for `withinBudget` and `cost` to see how the check reaches the stock variable through `orders.qnt`. **Indirect** jumps straight to the read.
+
+![The modules that import Stock](docs/project.png)
+
+![Following an invariant through two definitions to Stock::reserved](docs/references.png)
+
+Fukan resolves relative imports only within the selected files. Folder selection preserves subdirectories. Module names must be unique across the project. Missing targets and cycles appear in the module map. In a multi-file project, modules independent of those issues remain available. **Run** and **Explore** still use only the current file.
 
 ## Run to a decision
 
