@@ -26,30 +26,8 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-export function flowPanel(
-  runtime: Runtime | undefined,
-  states: State[],
-  route?: {
-    space: Space;
-    locate: (matches: ReadonlySet<number>) => void;
-    provenance?: Provenance;
-    reveal?: (guard: Guard, index: number) => void;
-    take: (edge: number) => void;
-    highlight: (edge?: number) => void;
-  },
-) {
-  const root = document.getElementById("flow")!;
-  const toggle = document.getElementById("flow-toggle")!;
-  const inspector = document.getElementById("inspect")!;
-  const source = document.getElementById("source-toggle")!;
-  toggle.hidden = !runtime;
-  toggle.ariaPressed = "false";
-  toggle.onclick = null;
-  root.hidden = true;
-  root.replaceChildren();
-  if (!runtime) return;
-  const { project, bindings, checkStart, entry } = runtime;
-  const check = route?.space.check;
+export function invariantInfo(runtime: Runtime) {
+  const { project, checkStart } = runtime;
   const owner = project.views.find(
     (v) =>
       v.instance === runtime.checkInstance &&
@@ -65,6 +43,35 @@ export function flowPanel(
       )
       .map(siteKey),
   );
+  return { owner, invariant, inputs };
+}
+
+export function flowPanel(
+  runtime: Runtime | undefined,
+  states: State[],
+  route?: {
+    space: Space;
+    locate: (matches: ReadonlySet<number>) => void;
+    provenance?: Provenance;
+    reveal?: (guard: Guard, index: number) => void;
+    take: (edge: number) => void;
+    explain: () => void;
+    highlight: (edge?: number) => void;
+  },
+) {
+  const root = document.getElementById("flow")!;
+  const toggle = document.getElementById("flow-toggle")!;
+  const inspector = document.getElementById("inspect")!;
+  const source = document.getElementById("source-toggle")!;
+  toggle.hidden = !runtime;
+  toggle.ariaPressed = "false";
+  toggle.onclick = null;
+  root.hidden = true;
+  root.replaceChildren();
+  if (!runtime) return;
+  const { project, bindings, entry } = runtime;
+  const check = route?.space.check;
+  const { owner, invariant, inputs } = invariantInfo(runtime);
   const valid = (id: number) => !check?.violations.includes(id);
   const keys = new Map(bindings.map((b) => [b.name, b]));
   let current = 0;
@@ -173,6 +180,11 @@ export function flowPanel(
           });
       }
       details.append(card);
+      if (!ok && !preview && route) {
+        const why = element("button", "Explain violation", "flow-why");
+        why.onclick = route.explain;
+        details.append(why);
+      }
     }
     if (route && edge !== undefined && preview) {
       const take = element(

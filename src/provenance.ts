@@ -12,6 +12,7 @@ export type Guard = {
   operator?: "all" | "any" | "not";
   children?: Guard[];
   expression?: string;
+  fields?: string[];
   actual?: string;
   expected?: string;
 };
@@ -28,6 +29,7 @@ type Evidence = {
   branches: { start: number; end: number }[];
   byEdge: number[][];
   byState: Guard[][];
+  byCheck?: Guard[];
 };
 
 export function sourceRanges(source: string, sourceMap: SourceMap) {
@@ -50,6 +52,7 @@ export function evidence(
   sourceMap: SourceMap,
   steps: QuintEx[],
   table: LookupTable,
+  predicate?: QuintEx,
 ) {
   const range = sourceRanges(source, sourceMap);
   const guards = steps.map(
@@ -60,5 +63,15 @@ export function evidence(
     byEdge: [],
     byState: [],
   };
-  return { data, guards };
+  function explainCheck(state: State, passed: boolean) {
+    if (!predicate) return;
+    const detail = explainGuard(predicate, state, table, source, range);
+    const checks = (data.byCheck ??= []);
+    checks.push(
+      detail.status === (passed ? "passed" : "failed")
+        ? detail
+        : { status: "unknown" },
+    );
+  }
+  return { data, guards, explainCheck };
 }

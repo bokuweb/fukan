@@ -3,7 +3,7 @@ import type { LookupTable } from "@informalsystems/quint/dist/src/names/base";
 import type { Guard, sourceRanges } from "./provenance";
 import { record, show, type State } from "./trace";
 
-type Bindings = Map<bigint, unknown>;
+type Bindings = Map<bigint, { body: QuintEx; bindings: Bindings }>;
 
 function display(value: unknown) {
   return typeof value === "bigint" ? String(value) : show(value);
@@ -58,43 +58,54 @@ export function explainGuard(
   let remaining = 512;
   function definition(expr: QuintEx, bindings: Bindings) {
     const def = table.get(expr.id);
+    if (def?.kind === "param") return bindings.get(def.id);
     if (def?.kind !== "def") return;
     if (def.expr.kind !== "lambda") return { body: def.expr, bindings };
     if (expr.kind !== "app" || def.expr.params.length !== expr.args.length)
       return;
     const nested = new Map(bindings);
     def.expr.params.forEach((p, i) =>
-      nested.set(p.id, read(expr.args[i], bindings)),
+      nested.set(p.id, { body: expr.args[i], bindings }),
     );
     return { body: def.expr.expr, bindings: nested };
   }
 
-  function read(expr: QuintEx, bindings: Bindings): unknown {
+  function read(
+    expr: QuintEx,
+    bindings: Bindings,
+    paths: Set<string>,
+    suffix: string[] = [],
+  ): unknown {
     if (--remaining < 0) return;
     if (expr.kind === "int" || expr.kind === "str" || expr.kind === "bool")
       return expr.value;
     const target = definition(expr, bindings);
-    if (target) return read(target.body, target.bindings);
+    if (target) return read(target.body, target.bindings, paths, suffix);
     if (expr.kind === "name") {
       const def = table.get(expr.id);
-      if (def?.kind === "param") return bindings.get(def.id);
-      if (def?.kind === "var" && Object.hasOwn(state, def.name))
-        return scalar(state[def.name]);
+      if (def?.kind !== "var" || !Object.hasOwn(state, def.name)) return;
+      let value = state[def.name];
+      for (const key of suffix) {
+        if (!record(value) || !Object.hasOwn(value, key)) return;
+        value = value[key];
+      }
+      paths.add(
+        [def.name, ...suffix]
+          .map((key) => (/^\w+$/.test(key) ? key : JSON.stringify(key)))
+          .join("."),
+      );
+      return scalar(value);
     }
     if (expr.kind !== "app" || !expr.args.length) return;
     const [left, right] = expr.args;
-    const a = read(left, bindings);
-    if (
-      expr.opcode === "field" &&
-      record(a) &&
-      right.kind === "str" &&
-      Object.hasOwn(a, right.value)
-    )
-      return scalar(a[right.value]);
+    if (expr.opcode === "field" && right?.kind === "str")
+      return read(left, bindings, paths, [right.value, ...suffix]);
+    if (suffix.length) return;
+    const a = read(left, bindings, paths);
     if (typeof a !== "bigint") return;
     if (expr.opcode === "iuminus") return -a;
     if (!right) return;
-    const b = read(right, bindings);
+    const b = read(right, bindings, paths);
     if (typeof b !== "bigint") return;
     switch (expr.opcode) {
       case "iadd":
@@ -112,6 +123,7 @@ export function explainGuard(
     const target = definition(expr, bindings);
     if (target) return visit(target.body, target.bindings);
     const site = range(expr);
+    const paths = new Set<string>();
     const leaf = { ...site, expression: source.slice(site.start, site.end) };
     if (expr.kind === "app") {
       const { opcode, args } = expr;
@@ -132,23 +144,31 @@ export function explainGuard(
         if (all && children.length <= 1) return children[0];
         return group(all ? "all" : opcode === "not" ? "not" : "any", children);
       }
-      if (args.length === 2) {
-        const a = read(args[0], bindings);
-        const b = read(args[1], bindings);
+      if (opcode === "implies" && args.length === 2) {
+        const [a, b] = args.map(
+          (arg) => visit(arg, bindings) ?? { status: "unknown" as const },
+        );
+        return group("any", [group("not", [a]), b]);
+      }
+      if (args.length === 2 && opcode !== "field") {
+        const a = read(args[0], bindings, paths);
+        const b = read(args[1], bindings, paths);
         const result = compare(opcode, a, b);
         if (result)
           return {
             ...leaf,
+            fields: [...paths],
             status: result[0] ? "passed" : "failed",
             actual: display(a),
             expected: result[1] + display(b),
           };
       }
     }
-    const value = read(expr, bindings);
+    const value = read(expr, bindings, paths);
     if (typeof value === "boolean")
       return {
         ...leaf,
+        fields: [...paths],
         status: value ? "passed" : "failed",
         actual: display(value),
         expected: "true",

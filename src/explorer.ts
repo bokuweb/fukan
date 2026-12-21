@@ -1,3 +1,4 @@
+import { explainViolation } from "./counterexample";
 import {
   createElement,
   ArrowRight,
@@ -268,6 +269,23 @@ export function mount(
   byId("reset").onclick = () => replace({ root: route.root, edges: [] });
   const result = byId("check-result") as HTMLButtonElement;
   const check = space.check;
+  const failures = new Set(check?.violations);
+  const why = byId("explain");
+  why.hidden = true;
+  let incidents: number[] = [];
+  const explain = () => {
+    if (!incidents.length) return;
+    explainViolation(
+      space,
+      route,
+      ids,
+      incidents,
+      provenance,
+      seek,
+      (at, edge) => replace(follow(space, route, at, edge)),
+    );
+  };
+  why.onclick = explain;
   result.hidden = !check;
   result.onclick = null;
   if (check) {
@@ -308,6 +326,7 @@ export function mount(
       space,
       provenance,
       reveal: panel?.reveal,
+      explain,
       locate: map.locate,
       take,
       highlight: (edge) => {
@@ -406,6 +425,19 @@ export function mount(
     }
     const prefix = ids.slice(0, index + 1);
     const edges = route.edges.slice(0, index);
+    incidents = failures.size
+      ? prefix.flatMap((s, i) =>
+          failures.has(s) && !failures.has(prefix[i - 1]) ? [i] : [],
+        )
+      : [];
+    why.hidden = !incidents.length;
+    if (incidents.length)
+      why.replaceChildren(
+        icon(GitFork),
+        "Explain violation",
+        "· Step " + incidents.at(-1),
+        icon(ChevronRight),
+      );
     for (const state of prefix) visited.add(state);
     for (const edge of edges) taken.add(edge);
     updateProgress();
