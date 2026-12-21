@@ -6,21 +6,53 @@ export function layers(
   width: number,
   height: number,
 ) {
-  const rows = new Map<number, number>();
-  const slots = space.nodes.map(({ depth }) => {
-    const index = rows.get(depth) ?? 0;
-    rows.set(depth, index + 1);
-    return index;
-  });
+  const children = space.nodes.map((): number[] => []);
+  const placed = new Set(space.roots);
+  for (const { from, to } of space.edges) {
+    if (
+      !placed.has(to) &&
+      space.nodes[to].depth === space.nodes[from].depth + 1
+    ) {
+      children[from].push(to);
+      placed.add(to);
+    }
+  }
+  const slots: number[] = [];
+  let leaves = 0;
+  function place(id: number) {
+    const row = children[id];
+    if (!row.length) {
+      slots[id] = leaves + 0.5;
+      leaves++;
+      return;
+    }
+    for (const child of row) place(child);
+    slots[id] = (slots[row[0]] + slots[row[row.length - 1]]) / 2;
+  }
+  space.roots.forEach(place);
+  const levels: number[][] = [];
+  space.nodes.forEach(({ depth }, id) => (levels[depth] ??= []).push(id));
+  for (const row of levels) {
+    row.sort((a, b) => slots[a] - slots[b]);
+    let previous = slots[row[0]],
+      position = 0;
+    for (const id of row) {
+      const slot = slots[id];
+      position += Math.min(slot - previous, 2);
+      previous = slot;
+      slots[id] = position;
+    }
+    for (const id of row) slots[id] += (leaves - position) / 2;
+  }
   const breadth = (vertical ? width : height) + 44;
   const stride = vertical ? height + 84 : width + 158;
-  const span = Math.max(...rows.values()) * breadth;
-  const length = (Math.max(...rows.keys()) + 1) * stride;
+  const span = leaves * breadth;
+  const length = levels.length * stride;
   const point = (advance: number, cross: number) =>
     vertical ? { x: cross, y: advance } : { x: advance, y: cross };
   const centers = space.nodes.map(({ depth }, i) => ({
     advance: stride * (depth + 0.5),
-    cross: span / 2 + (slots[i] - (rows.get(depth)! - 1) / 2) * breadth,
+    cross: slots[i] * breadth,
   }));
   const nodes = centers.map(({ advance, cross }) => ({
     ...point(advance, cross),
@@ -53,13 +85,19 @@ export function layers(
       };
     }
     const mid = (a.advance + b.advance) / 2;
-    const tag = point(mid, a.cross + delta);
+    const gap = b.cross - a.cross;
+    const offset =
+      Math.abs(gap) < breadth / 2
+        ? delta
+        : Math.sign(gap) * Math.min(breadth / 2, Math.abs(gap) / 2);
+    const tag = point(mid, a.cross + offset);
     return {
       ...tag,
       points: [
         point(a.advance + half, a.cross),
-        point(mid - 16, a.cross + delta),
-        point(mid + 16, a.cross + delta),
+        point(mid, a.cross),
+        tag,
+        point(mid, b.cross),
         point(b.advance - half, b.cross),
       ],
     };
