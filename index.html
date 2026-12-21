@@ -61,7 +61,7 @@
       <form>
         <h2 id="quint-title">Run Quint</h2>
         <p>
-          Inspect a standalone module. Run and Explore require
+          Inspect modules in one file. Run and Explore require
           <code>init</code> and <code>step</code> actions.
         </p>
         <div class="sourcebar">
@@ -123,7 +123,9 @@
     </dialog>
     <dialog id="spec" aria-label="Specification structure">
       <div class="spec-top">
-        <strong>Structure</strong><code id="spec-name"></code>
+        <strong>Structure</strong><code id="spec-name"></code
+        ><select id="spec-module" aria-label="Module"></select>
+        <div id="spec-views" role="group" aria-label="Structure views"></div>
         <span id="spec-mode"></span>
         <button id="spec-close" aria-label="Close structure">Esc</button>
       </div>
