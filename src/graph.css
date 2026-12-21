@@ -145,8 +145,11 @@
 #canvas .past + span em {
   color: var(--accent);
 }
-#canvas .beam::after {
-  content: "";
+#canvas .beam {
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
   position: absolute;
   width: 6px;
   height: 6px;
@@ -156,24 +159,6 @@
     0 0 0 2px var(--accent),
     0 0 12px 4px #8367ff9e;
   transform: translate(-50%, -50%);
-  animation: fall 0.5s ease-in-out both;
-}
-
-@keyframes travel {
-  0% {
-    left: 0;
-    top: 50%;
-    opacity: 0;
-  }
-  15%,
-  85% {
-    opacity: 1;
-  }
-  100% {
-    left: 100%;
-    top: 50%;
-    opacity: 0;
-  }
 }
 
 #canvas #graph div span {
@@ -195,23 +180,6 @@
   bottom: auto;
   transform: translateY(-50%);
   max-width: var(--gap);
-}
-
-@keyframes fall {
-  0% {
-    left: 50%;
-    top: 0;
-    opacity: 0;
-  }
-  15%,
-  85% {
-    opacity: 1;
-  }
-  100% {
-    left: 50%;
-    top: 100%;
-    opacity: 0;
-  }
 }
 
 @container (width < 640px) {
@@ -245,9 +213,6 @@
     transform: translateX(-50%);
     max-width: 100%;
   }
-  #canvas div:not(.down) > .beam::after {
-    animation-name: travel;
-  }
   #canvas #graph div.left span {
     left: auto;
     right: 100%;
@@ -255,8 +220,5 @@
   #canvas div.left:not(.down) span svg {
     left: -1px;
     transform: rotate(180deg);
-  }
-  #canvas div.left .beam::after {
-    animation-direction: reverse;
   }
 }

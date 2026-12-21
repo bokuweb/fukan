@@ -15,6 +15,8 @@ import type { Space } from "./space";
 import { show, title } from "./trace";
 
 let observer: ResizeObserver | undefined;
+type Move = { edge: number; reverse: boolean; duration: number };
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 function curve(points: Point[]) {
   let d = `M${points[0].x} ${points[0].y}`;
@@ -90,18 +92,31 @@ export function drawMap(
     if (space.check?.violations.includes(i))
       button.dataset.violation = space.check.name;
     button.onclick = () => visit(i);
-    button.onfocus = () => {
-      if (button.matches(":focus-visible")) reveal(i);
+    function previewNode() {
+      const edge = space.edges.findIndex(
+        (e) => e.from === current && e.to === i,
+      );
+      if (edge >= 0) preview(edge);
+    }
+    button.onpointermove = (event) => {
+      if (event.pointerType === "mouse") previewNode();
     };
+    button.onfocus = () => {
+      if (button.matches(":focus-visible")) {
+        reveal(i);
+        previewNode();
+      }
+    };
+    button.onblur = button.onpointerleave = () => preview();
     const id = document.createElement("small");
     id.textContent = "S" + i + (limit ? " · limit" : "");
     const name = document.createElement("b");
     const text = title(state, i);
-    const preview = Object.entries(state)
+    const summary = Object.entries(state)
       .slice(0, 2)
       .map(([key, v]) => key + "=" + show(v))
       .join(", ");
-    name.textContent = text === "State " + i && preview ? preview : text;
+    name.textContent = text === "State " + i && summary ? summary : text;
     button.title =
       "S" +
       i +
@@ -135,8 +150,12 @@ export function drawMap(
       centerY = y + node.offsetTop * scale;
     const marginX = (node.offsetWidth * scale) / 2 + 14,
       marginY = (node.offsetHeight * scale) / 2 + 16;
+    const room =
+      vertical && outgoing.has(id)
+        ? Math.min(130 * scale, Math.max(0, map.clientHeight - 2 * marginY))
+        : 0;
     const bottom =
-      map.clientHeight - (!vertical && centerX - marginX < 130 ? 46 : 0);
+      map.clientHeight - (!vertical && centerX - marginX < 130 ? 46 : room);
     const left = marginX + (vertical && centerY - marginY < 104 ? 40 : 0);
     x += Math.max(left, Math.min(map.clientWidth - marginX, centerX)) - centerX;
     if (centerY < marginY || centerY > bottom - marginY)
@@ -174,8 +193,52 @@ export function drawMap(
   control("Zoom in", Plus, () => zoom(1.25));
   control("Fit to view", Scan, () => fit());
 
+  let cancelMove: (() => void) | undefined;
+  function travel({ edge, reverse, duration }: Move, destination: HTMLElement) {
+    if (!map.clientWidth || reducedMotion.matches || duration <= 0) return;
+    const { path, tag } = links[edge];
+    const dot = document.createElement("i");
+    dot.className = "map-pulse";
+    dot.style.offsetPath = 'path("' + path.getAttribute("d") + '")';
+    dot.style.offsetRotate = reverse ? "reverse" : "auto";
+    scene.append(dot);
+    const flight = dot.animate(
+      {
+        offsetDistance: reverse ? ["100%", "0%"] : ["0%", "100%"],
+        opacity: [0, 1, 1, 1, 1, 0],
+      },
+      { duration: duration * 0.8, easing: "ease-in-out" },
+    );
+    const label = tag.animate(
+      {
+        boxShadow: ["none", "0 0 0 4px #977dff55", "none"],
+        borderColor: ["var(--accent)", "var(--accent)"],
+      },
+      { duration: duration * 0.8 },
+    );
+    const ring = destination.animate(
+      {
+        outline: ["2px solid var(--accent)", "2px solid transparent"],
+        outlineOffset: ["1px", "12px"],
+      },
+      { delay: duration * 0.64, duration: duration * 0.36, easing: "ease-out" },
+    );
+    function clear() {
+      ring.onfinish = null;
+      flight.cancel();
+      label.cancel();
+      ring.cancel();
+      dot.remove();
+      reducedMotion.removeEventListener("change", clear);
+      cancelMove = undefined;
+    }
+    cancelMove = clear;
+    reducedMotion.addEventListener("change", clear);
+    ring.onfinish = clear;
+  }
   let vertical: boolean | undefined;
   function resize() {
+    cancelMove?.();
     if (!map.clientWidth || !map.clientHeight) return;
     const narrow = map.clientWidth < 620;
     if (vertical === narrow) return reveal();
@@ -258,7 +321,8 @@ export function drawMap(
     for (const el of [path, tag, buttons[space.edges[edge].to]])
       el.classList.add("highlight");
   }
-  function focus(nodes: number[], edges: number[]) {
+  function focus(nodes: number[], edges: number[], move?: Move) {
+    cancelMove?.();
     current = nodes.at(-1);
     reveal();
     const visited = new Set(nodes),
@@ -301,6 +365,7 @@ export function drawMap(
           ),
         );
     });
+    if (move && current !== undefined) travel(move, buttons[current]);
   }
   return { focus, highlight };
 }

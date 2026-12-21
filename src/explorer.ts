@@ -11,7 +11,15 @@ import {
   RotateCcw,
 } from "lucide";
 import type { Space } from "./space";
-import { follow, path, shortest, toTrace, type Route } from "./routes";
+import {
+  follow,
+  path,
+  shortest,
+  toTrace,
+  traversal,
+  type Position,
+  type Route,
+} from "./routes";
 import { fields, show, title, type State } from "./trace";
 import { drawMap } from "./map";
 import "./explorer.css";
@@ -34,13 +42,15 @@ function describe(state: State) {
     .join(" · ");
 }
 function preview(from: State, to: State) {
-  const before = fields(from);
+  const before = fields(from),
+    after = fields(to);
   const changes = [];
-  for (const [key, v] of fields(to)) {
-    if (show(before.get(key)) !== show(v) && key !== "command")
-      changes.push(key + " = " + show(v));
+  for (const key of new Set([...after.keys(), ...before.keys()])) {
+    const value = after.get(key);
+    if (show(before.get(key)) !== show(value) && key !== "command")
+      changes.push({ key, value, text: key + " = " + show(value) });
   }
-  return changes.join(" · ");
+  return changes;
 }
 
 export function mount(
@@ -53,9 +63,9 @@ export function mount(
   let route: Route = { root: space.roots[0], edges: [] };
   let cursor = 0;
   let ids = path(space, route);
-  type Snapshot = { route: Route; cursor: number };
-  const past: Snapshot[] = [],
-    future: Snapshot[] = [];
+  let displayed: Position = { route, cursor };
+  const past: Position[] = [],
+    future: Position[] = [];
   let pinned: Route | undefined;
   let focusComparison: ((index: number) => void) | undefined;
   const pinButton = byId("pin");
@@ -79,7 +89,7 @@ export function mount(
     if (pinned) leaveComparison();
     setPin(pinned ? undefined : route);
   };
-  function travel(from: Snapshot[], to: Snapshot[]) {
+  function travel(from: Position[], to: Position[]) {
     const saved = from.pop();
     if (!saved) return;
     to.push({ route, cursor });
@@ -212,6 +222,8 @@ export function mount(
     highlighted = edge;
     const to = edge === undefined ? undefined : space.edges[edge].to;
     map.highlight(edge);
+    for (const choice of choices.querySelectorAll("button"))
+      choice.classList.toggle("preview", Number(choice.dataset.edge) === edge);
     inspect(to === undefined ? undefined : space.nodes[to].state, to);
   }
   function visit(id: number) {
@@ -258,7 +270,11 @@ export function mount(
     }
     onRoute(toTrace(space, route), position);
   }
-  function select(index: number) {
+  function select(index: number, duration: number) {
+    const next = { route, cursor: index };
+    const crossed = traversal(displayed, next);
+    displayed = next;
+    const move = crossed && { ...crossed, duration };
     highlighted = undefined;
     cursor = index;
     const id = ids[index];
@@ -274,7 +290,7 @@ export function mount(
       );
       focusComparison(cursor);
     }
-    map.focus(ids.slice(0, index + 1), route.edges.slice(0, index));
+    map.focus(ids.slice(0, index + 1), route.edges.slice(0, index), move);
     trail.querySelector("[aria-current]")?.removeAttribute("aria-current");
     const selected = trail.children[2 * index] as HTMLElement;
     selected.ariaCurrent = "step";
@@ -301,15 +317,16 @@ export function mount(
       const detail = document.createElement("small");
       const diff = preview(node.state, dest);
       const destination = title(dest, edge.to);
+      const summary = diff.map((change) => change.text).join(" · ");
       detail.textContent =
         edge.to === id
           ? "Same state"
           : destination === "State " + edge.to
-            ? diff || destination
+            ? summary || destination
             : destination;
 
       btn.title =
-        edge.label + " → S" + edge.to + " · " + (diff || detail.textContent);
+        edge.label + " → S" + edge.to + " · " + (summary || detail.textContent);
       const target = document.createElement("code");
       target.textContent = "S" + edge.to;
       btn.append(
@@ -319,6 +336,24 @@ export function mount(
         icon(ArrowRight),
         detail,
       );
+      if (destination !== "State " + edge.to && edge.to !== id) {
+        const effects = diff.filter(
+          ({ key, value }) =>
+            value !== destination ||
+            !/^(observation\.)?(status|phase|state|mode)$/.test(key),
+        );
+        if (effects.length) {
+          const extra = document.createElement("span");
+          extra.className = "effects";
+          for (const change of effects.slice(0, 2)) {
+            const chip = document.createElement("span");
+            chip.textContent = change.text.replace(/^observation\./, "");
+            extra.append(chip);
+          }
+          if (effects.length > 2) extra.append("+" + (effects.length - 2));
+          btn.append(extra);
+        }
+      }
       choices.append(btn);
     });
     const n = choices.childElementCount;
@@ -335,6 +370,7 @@ export function mount(
         : "Terminal state · No enabled transitions",
     );
     limit.classList.toggle("limited", !!node.limit);
+    return move;
   }
   return {
     select,

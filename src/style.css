@@ -247,7 +247,7 @@ h2 {
   color: #44495d;
   line-height: 1.7;
 }
-.field code:last-child {
+.field > code:last-child {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -475,9 +475,7 @@ dialog .controls label {
   dialog[open] {
     animation: appear 0.2s ease-out;
   }
-  mark {
-    animation: appear 0.24s ease-out;
-  }
+
   @keyframes appear {
     from {
       opacity: 0;

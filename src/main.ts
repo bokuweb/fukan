@@ -1,4 +1,6 @@
 import "./style.css";
+import { watch } from "./watch";
+import "./motion.css";
 import checkout from "../examples/checkout.qnt?raw";
 import type { Space } from "./space";
 import { mount } from "./explorer";
@@ -12,6 +14,7 @@ import {
   FolderOpen,
   FileJson,
   PanelRight,
+  Activity,
   Play,
   Pause,
   StepBack,
@@ -112,6 +115,35 @@ for (const mode of modes) {
     draw();
   };
 }
+let watched: string | undefined;
+let focusWatch: ((index: number) => void) | undefined;
+function showWatch(key?: string) {
+  watched = key;
+  const strip = el("watch");
+  strip.hidden = key === undefined;
+  strip.replaceChildren();
+  focusWatch =
+    key === undefined
+      ? undefined
+      : watch(states, key, select, () => {
+          showWatch();
+          inspect();
+        });
+  focusWatch?.(index);
+}
+el("detail").onclick = (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>(
+    "button[data-watch]",
+  );
+  if (!button) return;
+  const key = button.dataset.watch;
+  stop();
+  showWatch(key === watched ? undefined : key);
+  for (const item of el("detail").querySelectorAll<HTMLButtonElement>(
+    "button[data-watch]",
+  ))
+    item.ariaPressed = String(item.dataset.watch === watched);
+};
 function draw() {
   for (const id of ["space-view", "journey", "branch", "compare-view"])
     el(id).hidden = !explorer;
@@ -137,14 +169,24 @@ function draw() {
   if (!issue) el("attach").prepend(glyph(Paperclip));
   select(index);
 }
+let displayedState: State | undefined;
 function select(i: number, playing = false) {
   if (!playing || i >= states.length - 1) stop();
+  const previous = index;
   index = Math.min(states.length - 1, Math.max(0, i));
   const state = states[index];
   el("step").textContent = "Step " + index;
-  if (explorer) explorer.select(index);
-  else el("command").textContent = action(state, index);
-  inspect();
+  const duration = Math.min(980, 680 / Number(speed.value));
+  const move = explorer
+    ? explorer.select(index, duration)
+    : Math.abs(index - previous) === 1
+      ? { reverse: index < previous, duration }
+      : undefined;
+  if (!explorer) el("command").textContent = action(state, index);
+  focusWatch?.(index);
+  inspect(undefined, undefined, move ? displayedState : undefined);
+  displayedState = state;
+  if (move) el("detail").style.setProperty("--travel", duration + "ms");
   el("position").textContent = "Step " + index + " / " + (states.length - 1);
   rail.value = String(index);
   el("rail").style.setProperty(
@@ -157,7 +199,7 @@ function select(i: number, playing = false) {
   document.querySelector<HTMLButtonElement>("#prev")!.disabled = index === 0;
   document.querySelector<HTMLButtonElement>("#next")!.disabled =
     index === states.length - 1;
-  if (view === "trace") focusStep(index);
+  if (view === "trace") focusStep(index, move);
   focusLanes?.(index);
 }
 const filter = el("filter");
@@ -165,7 +207,9 @@ filter.onclick = () => {
   filter.ariaPressed = String(filter.ariaPressed !== "true");
   inspect();
 };
-function inspect(preview?: State, target?: number) {
+function inspect(preview?: State, target?: number, departure?: State) {
+  const origin = departure && fields(departure);
+  el("detail").classList.toggle("preview", !!preview);
   const isChange = !!preview || index > 0;
   el("variables").textContent = preview ? "Preview · S" + target : "Variables";
   const before = fields(states[preview ? index : index - 1] ?? {}),
@@ -184,8 +228,9 @@ function inspect(preview?: State, target?: number) {
     const pair = changed
       ? `<del>${escape(a)}</del>${glyph(ArrowRight).outerHTML}<mark>${escape(b)}</mark>`
       : escape(b);
+    const arrived = origin && show(origin.get(k)) !== b;
     rows.push(
-      `<div class="field"><code>${escape(k)}</code><code>${pair}</code></div>`,
+      `<div class="field${arrived ? " arriving" : ""}"><button data-watch="${escape(k)}" aria-pressed="${watched === k}" title="Watch ${escape(k)}" aria-label="Watch ${escape(k)}">${glyph(Activity).outerHTML}<code>${escape(k)}</code></button><code>${pair}</code></div>`,
     );
   }
   filter.textContent = "Changes " + count;
@@ -295,6 +340,7 @@ function load(data: unknown, filename: string, cursor?: number) {
   name = filename;
   issue = undefined;
   index = cursor ?? 0;
+  showWatch(cursor === undefined ? undefined : watched);
   el("error").hidden = true;
   draw();
 }
@@ -440,8 +486,20 @@ function demo(mode = "") {
   }
   execute(checkout, "checkout.qnt", 5, {
     invariant: checkName,
-    onExplore: mode === "?compare" ? compareCheckout : undefined,
+    onExplore:
+      mode === "?compare"
+        ? compareCheckout
+        : mode === "?motion"
+          ? playCheckout
+          : undefined,
   });
+}
+function playCheckout(session: ReturnType<typeof mount>) {
+  for (const label of ["decline", "pay", "ship"]) session.followLabel(label);
+  select(0);
+  showWatch("observation.status");
+  inspect();
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) start();
 }
 function compareCheckout(session: ReturnType<typeof mount>) {
   for (const label of ["decline", "pay", "ship"]) session.followLabel(label);
@@ -514,5 +572,5 @@ function execute(
 }
 draw();
 
-if (["?explore", "?compare", "?check"].includes(location.search))
+if (["?explore", "?compare", "?check", "?motion"].includes(location.search))
   demo(location.search);
