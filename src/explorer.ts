@@ -283,6 +283,8 @@ export function mount(
       provenance,
       seek,
       (at, edge) => replace(follow(space, route, at, edge)),
+      pinned,
+      replace,
     );
   };
   why.onclick = explain;
