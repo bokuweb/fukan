@@ -1,6 +1,6 @@
 # Fukan 俯瞰
 
-Explore a recorded Quint execution in your browser. Select a step to see what changed, then attach a [Tenkei](https://github.com/bokuweb/tenkei) report to find where an implementation diverged. Files stay in the browser.
+Run a Quint model or open a recorded trace in your browser. Select a step to see what changed, then attach a [Tenkei](https://github.com/bokuweb/tenkei) report to find where an implementation diverged. Files stay in the browser.
 
 ![Fukan showing a successful payment retry](docs/viewer.png)
 
@@ -17,6 +17,16 @@ Open the local URL printed by Vite. The example starts on a payment retry. Click
 
 Choose **Attach Tenkei report** and select [examples/order.tenkei.json](examples/order.tenkei.json). Step 4 turns red. The model marks the order as shipped while the simulated implementation reports false. The example report comes from Tenkei's Rust `conformance::check` with that single observation changed.
 
+## Run a Quint model
+
+1. Choose **Run Quint**. Edit the example or open a local `.qnt` file.
+2. Set the maximum number of transitions. The initial state counts as step 0.
+3. Choose **Run**. Select a card to inspect the variables at that step.
+
+Try setting the limit to 2 on the order example. The trace ends at **Paid** after the failed payment and retry. Run it again with a limit of 5 to reach **Delivered**.
+
+Use a standalone module with `init` and `step` actions. Each run samples one execution in a browser worker. Other branches may exist. A successful run replaces the trace and clears the attached report. If a run fails, you can correct the source or cancel to return to the previous trace.
+
 ## Open your own trace
 
 Choose **Open ITF** and select a JSON file with a nonempty array of state objects under `states`. To regenerate the included trace with the Quint CLI, run
@@ -25,7 +35,7 @@ Choose **Open ITF** and select a JSON file with a nonempty array of state object
 quint run examples/order.qnt --backend=typescript --max-samples=1 --max-steps=5 --out-itf=examples/order.itf.json
 ```
 
-Each card represents one recorded step. Repeated states appear separately. Edges use the destination state's `command` or `action` when available. Fukan does not infer unvisited branches or execute Quint models. The inspector compares adjacent model states.
+Each card represents one recorded step. Repeated states appear separately. Edges use the destination state's `command` or `action` when available. Fukan does not infer unvisited branches. The inspector compares adjacent model states.
 
 The optional Tenkei overlay accepts a single-history report with one divergence. It checks the step, command and expected value at the mismatch path against the loaded trace. These checks cannot establish full trace identity. Use a report from the same run with JSON-compatible commands and observations.
 

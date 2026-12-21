@@ -1,9 +1,10 @@
 import "./style.css";
+import order from "../examples/order.qnt?raw";
 import example from "../examples/order.itf.json";
 import { action, divergence, fields, show, title, trace } from "./trace";
 
 const el = (id: string) => document.getElementById(id)!;
-const input = document.querySelector("input")!;
+const input = document.querySelector<HTMLInputElement>("header input")!;
 const escape = (v: string) =>
   v
     .replaceAll("&", "&amp;")
@@ -94,6 +95,7 @@ document.addEventListener("click", (e) => {
 });
 document.onkeydown = (e) => {
   if (
+    dialog.open ||
     e.target instanceof HTMLInputElement ||
     e.metaKey ||
     e.altKey ||
@@ -146,5 +148,93 @@ el("attach").onclick = () => {
     issue = undefined;
     draw();
   } else choose(true);
+};
+
+type QuintResult = { trace: unknown } | { error: string };
+const dialog = document.querySelector("dialog")!;
+const source = el("source") as HTMLTextAreaElement;
+const model = el("model") as HTMLInputElement;
+const steps = el("steps") as HTMLInputElement;
+const run = el("run") as HTMLButtonElement;
+const quintError = el("quint-error");
+let filename = "order.qnt";
+source.value = order;
+
+function busy(label?: string) {
+  source.disabled = model.disabled = steps.disabled = run.disabled = !!label;
+  run.textContent = label ?? "Run";
+  quintError.hidden = true;
+}
+function fail(message: string) {
+  quintError.textContent = message;
+  quintError.hidden = false;
+}
+el("quint").onclick = () => {
+  stop();
+  quintError.hidden = true;
+  dialog.showModal();
+};
+model.onchange = async () => {
+  const file = model.files?.[0];
+  if (!file) return;
+  busy("Reading…");
+  try {
+    source.value = await file.text();
+    filename = file.name;
+    busy();
+  } catch (error) {
+    model.value = "";
+    busy();
+    fail(String(error));
+  }
+};
+
+let active: { worker: Worker; timeout: number } | undefined;
+function finish() {
+  if (!active) return;
+  clearTimeout(active.timeout);
+  active.worker.terminate();
+  active = undefined;
+  busy();
+}
+dialog.oncancel = finish;
+el("cancel").onclick = () => {
+  finish();
+  dialog.close();
+};
+dialog.querySelector("form")!.onsubmit = (event) => {
+  event.preventDefault();
+  if (run.disabled) return;
+  try {
+    const worker = new Worker(new URL("./quint.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    busy("Running…");
+    const complete = (result: QuintResult) => {
+      if (worker !== active?.worker) return;
+      finish();
+      if ("error" in result) return fail(result.error);
+      try {
+        load(result.trace, filename);
+        dialog.close();
+      } catch (error) {
+        fail(String(error));
+      }
+    };
+    active = {
+      worker,
+      timeout: window.setTimeout(
+        () => complete({ error: "Quint timed out. Try fewer steps." }),
+        30000,
+      ),
+    };
+    worker.onerror = (e) =>
+      complete({ error: e.message || "Quint failed to start." });
+    worker.onmessage = ({ data }: MessageEvent<QuintResult>) => complete(data);
+    worker.postMessage({ source: source.value, maxSteps: steps.valueAsNumber });
+  } catch (error) {
+    finish();
+    fail(String(error));
+  }
 };
 draw();

@@ -13,11 +13,40 @@
         <path d="M1 23 6 20.4 16 26 26 20.4 31 23 16 31Z" opacity=".4" />
       </svg>
       <strong>Fukan</strong><span class="sub">Trace explorer</span>
-      <button id="demo">Example</button
-      ><button id="open" class="primary">↑ &nbsp; Open ITF</button>
+      <button id="demo">Example</button>
+      <button id="quint">Run Quint</button>
+      <button id="open" class="primary">↑ &nbsp; Open ITF</button>
       <input type="file" hidden accept=".json,.itf" />
     </header>
     <div id="error" role="alert" hidden></div>
+    <dialog aria-labelledby="quint-title">
+      <form>
+        <h2 id="quint-title">Run Quint</h2>
+        <label for="source">Quint source</label>
+        <input
+          id="model"
+          type="file"
+          accept=".qnt"
+          aria-label="Open Quint file"
+        />
+        <textarea id="source" spellcheck="false" required></textarea>
+        <div id="quint-error" role="alert" hidden></div>
+        <div class="controls">
+          <label
+            >Max steps
+            <input
+              id="steps"
+              type="number"
+              min="1"
+              max="100"
+              value="5"
+              required
+          /></label>
+          <button id="cancel" type="button">Cancel</button>
+          <button id="run" class="primary">Run</button>
+        </div>
+      </form>
+    </dialog>
     <main>
       <section>
         <nav><b id="file"></b><span id="count"></span></nav>

@@ -340,3 +340,80 @@ h2 {
     padding: 3px;
   }
 }
+dialog {
+  width: min(680px, 94vw);
+  border: none;
+  border-radius: 14px;
+  color: inherit;
+  padding: clamp(14px, 3vw, 24px);
+}
+dialog::backdrop {
+  background: #21253566;
+}
+dialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+dialog h2 {
+  margin: 0;
+}
+dialog textarea,
+#steps {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px;
+  color: inherit;
+}
+dialog textarea {
+  height: 45dvh;
+  resize: vertical;
+  background: #f8f9fc;
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+  white-space: pre;
+}
+dialog .controls {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+dialog .controls label {
+  margin-right: auto;
+}
+#steps {
+  width: 5em;
+}
+#quint-error {
+  color: #a62940;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 18dvh;
+  overflow: auto;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+@media (max-width: 500px) {
+  header {
+    height: auto;
+    padding-block: 10px;
+    flex-wrap: wrap;
+  }
+  header button {
+    font-size: 13px;
+    padding: 9px 6px;
+  }
+  header svg {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  header strong {
+    flex-basis: 100%;
+  }
+  #demo {
+    margin-left: 0;
+  }
+}
