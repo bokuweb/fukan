@@ -3,6 +3,14 @@ import type { QuintEx } from "@informalsystems/quint/dist/src/ir/quintIr";
 import type { SourceMap } from "@informalsystems/quint/dist/src/parsing/quintParserFrontend";
 import type { State } from "./trace";
 import { explainGuard } from "./guards";
+import { assignments } from "./assignments";
+
+export type Assignment = {
+  target: string;
+  inputs: string[];
+  expression: string;
+  copy?: boolean;
+};
 
 export type Guard = {
   status: "passed" | "failed" | "unevaluated" | "unknown";
@@ -27,6 +35,7 @@ export type Runtime = {
 export type Provenance = Runtime & Evidence;
 type Evidence = {
   branches: { start: number; end: number }[];
+  assignments?: Assignment[][];
   byEdge: number[][];
   byState: Guard[][];
   byCheck?: Guard[];
@@ -60,6 +69,9 @@ export function evidence(
   );
   const data: Evidence = {
     branches: steps.map(range),
+    assignments: predicate
+      ? steps.map((step) => assignments(step, table, source, range))
+      : undefined,
     byEdge: [],
     byState: [],
   };

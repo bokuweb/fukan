@@ -3,6 +3,18 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?groups",
+    title: "Group search conditions",
+    description: "Combine AND and OR to find a risky release.",
+    diagram: `<path d="M46 14H103Q113 14 113 24V36H140M46 39H80V59H46M80 49H103Q113 49 113 39V36"/><g class="blue"><rect x="12" y="6" width="34" height="16" rx="5"/><rect x="12" y="31" width="34" height="16" rx="5"/><rect x="12" y="51" width="34" height="16" rx="5"/><circle cx="80" cy="49" r="6"/><circle cx="113" cy="36" r="6"/></g><g class="green"><circle cx="150" cy="36" r="11"/></g>`,
+  },
+  {
+    mode: "?lineage",
+    title: "Trace a value",
+    description: "Follow an overcharge back to the cart and its fees.",
+    diagram: `<path d="M36 14H71Q82 14 82 25V47Q82 58 71 58H36M82 36H128"/><g class="blue"><circle cx="26" cy="14" r="10"/><circle cx="26" cy="58" r="10"/><circle cx="82" cy="36" r="12"/></g><g class="red"><rect x="128" y="22" width="38" height="28" rx="7"/><path d="M147 29V37M147 42V43" stroke-width="3"/></g>`,
+  },
+  {
     mode: "?compound",
     title: "Combine conditions",
     description: "Find a live release with too few reviews.",

@@ -3,7 +3,7 @@ import type { LookupTable } from "@informalsystems/quint/dist/src/names/base";
 import type { Guard, sourceRanges } from "./provenance";
 import { record, show, type State } from "./trace";
 
-type Bindings = Map<bigint, { body: QuintEx; bindings: Bindings }>;
+export type Bindings = Map<bigint, { body: QuintEx; bindings: Bindings }>;
 
 function display(value: unknown) {
   return typeof value === "bigint" ? String(value) : show(value);
@@ -48,6 +48,30 @@ function group(
   return { operator, children, status: result() };
 }
 
+export function definition(
+  table: LookupTable,
+  expr: QuintEx,
+  bindings: Bindings,
+) {
+  const def = table.get(expr.id);
+  if (def?.kind === "param") return bindings.get(def.id);
+  if (def?.kind !== "def") return;
+  if (def.expr.kind !== "lambda") return { body: def.expr, bindings };
+  if (expr.kind !== "app" || def.expr.params.length !== expr.args.length)
+    return;
+  const nested = new Map(bindings);
+  def.expr.params.forEach((p, i) =>
+    nested.set(p.id, { body: expr.args[i], bindings }),
+  );
+  return { body: def.expr.expr, bindings: nested };
+}
+
+export function fieldPath(keys: string[]) {
+  return keys
+    .map((key) => (/^\w+$/.test(key) ? key : JSON.stringify(key)))
+    .join(".");
+}
+
 export function explainGuard(
   step: QuintEx,
   state: State,
@@ -56,20 +80,6 @@ export function explainGuard(
   range: ReturnType<typeof sourceRanges>,
 ): Guard {
   let remaining = 512;
-  function definition(expr: QuintEx, bindings: Bindings) {
-    const def = table.get(expr.id);
-    if (def?.kind === "param") return bindings.get(def.id);
-    if (def?.kind !== "def") return;
-    if (def.expr.kind !== "lambda") return { body: def.expr, bindings };
-    if (expr.kind !== "app" || def.expr.params.length !== expr.args.length)
-      return;
-    const nested = new Map(bindings);
-    def.expr.params.forEach((p, i) =>
-      nested.set(p.id, { body: expr.args[i], bindings }),
-    );
-    return { body: def.expr.expr, bindings: nested };
-  }
-
   function read(
     expr: QuintEx,
     bindings: Bindings,
@@ -79,7 +89,7 @@ export function explainGuard(
     if (--remaining < 0) return;
     if (expr.kind === "int" || expr.kind === "str" || expr.kind === "bool")
       return expr.value;
-    const target = definition(expr, bindings);
+    const target = definition(table, expr, bindings);
     if (target) return read(target.body, target.bindings, paths, suffix);
     if (expr.kind === "name") {
       const def = table.get(expr.id);
@@ -89,11 +99,7 @@ export function explainGuard(
         if (!record(value) || !Object.hasOwn(value, key)) return;
         value = value[key];
       }
-      paths.add(
-        [def.name, ...suffix]
-          .map((key) => (/^\w+$/.test(key) ? key : JSON.stringify(key)))
-          .join("."),
-      );
+      paths.add(fieldPath([def.name, ...suffix]));
       return scalar(value);
     }
     if (expr.kind !== "app" || !expr.args.length) return;
@@ -120,7 +126,7 @@ export function explainGuard(
   function visit(expr: QuintEx, bindings: Bindings): Guard | undefined {
     if (--remaining < 0) return { status: "unknown" };
     if (expr.kind === "app" && expr.opcode === "assign") return;
-    const target = definition(expr, bindings);
+    const target = definition(table, expr, bindings);
     if (target) return visit(target.body, target.bindings);
     const site = range(expr);
     const paths = new Set<string>();

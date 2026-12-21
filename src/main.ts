@@ -1,3 +1,4 @@
+import billing from "../examples/billing.qnt?raw";
 import release from "../examples/release.qnt?raw";
 import type { Strategy, SearchResult, Continuation } from "./strategy";
 import { openTarget, resetTarget, showResult } from "./target";
@@ -680,7 +681,9 @@ function load(
 el("demo").onclick = () => {
   if (
     documents.length < 2 &&
-    [checkout, dispatch, guards, frontier, release].includes(source.value)
+    [checkout, dispatch, guards, frontier, release, billing].includes(
+      source.value,
+    )
   ) {
     invariant.value = "";
     source.value = order;
@@ -935,6 +938,26 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?lineage": (session) => {
+      for (const label of ["addItem", "quote", "charge"])
+        session.followLabel(label);
+      el("explain").click();
+      el("trace-inputs").click();
+    },
+    "?groups": () =>
+      chooseTarget({
+        kind: "all",
+        conditions: [
+          { kind: "field", field: "phase", op: "=", value: "Live" },
+          {
+            kind: "any",
+            conditions: [
+              { kind: "field", field: "reviews", op: "=", value: "0" },
+              { kind: "violation" },
+            ],
+          },
+        ],
+      }),
     "?counterexample": (session) => {
       session.followLabel("review");
       session.followLabel("publish");
@@ -984,6 +1007,8 @@ function demo(mode = "") {
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
+      "?lineage": [billing, "billing.qnt", 4, "withinLimit"],
+      "?groups": [release, "release.qnt", 1, "safeRelease"],
       "?compound": [release, "release.qnt", 1, "safeRelease"],
       "?counterexample": [release, "release.qnt", 4, "safeRelease"],
       "?check": [checkout, "checkout.qnt", 5, "noRefund"],
@@ -995,7 +1020,7 @@ function demo(mode = "") {
   ];
   if (
     documents.length < 2 &&
-    [order, checkout, dispatch, guards, frontier, release].includes(
+    [order, checkout, dispatch, guards, frontier, release, billing].includes(
       source.value,
     )
   ) {
@@ -1266,7 +1291,7 @@ function projectDemo(mode: string) {
   const check = queues ? "bothSafe" : "stockSafe";
   if (
     !documents.length &&
-    [order, checkout, dispatch, guards, frontier, release].includes(
+    [order, checkout, dispatch, guards, frontier, release, billing].includes(
       source.value,
     )
   ) {
@@ -1308,6 +1333,8 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?lineage",
+    "?groups",
     "?counterexample",
     "?compound",
     "?target",
