@@ -76,7 +76,19 @@ Choose **Examples → Trace a stock check** or append `?flow` to try [the three-
 
 To run the example yourself, choose **Run Quint → Folder** and select `examples/fulfillment`. Set **Entry file** to `main.qnt`. Switching editor files leaves this choice intact. **Run** samples one path. **Explore** enumerates reachable states within the configured bounds. Enter `stockSafe` to check it during exploration. Imported checks can use qualified names such as `Policy::safe` when the import uses that alias.
 
-Both modes use the in-memory edits at execution time. Choose **Flow** and select a variable to see references from that snapshot. If two modules declare the same variable name, their state keys include the defining module. The reference view groups parameterized instances by their original declaration. Saved sessions and ITF downloads omit the source snapshot.
+Both modes use the in-memory edits at execution time. Choose **Flow** and select a variable to see references from that snapshot. If two modules declare the same variable name, their state keys include the defining module. Saved sessions and ITF downloads omit the source snapshot.
+
+### Compare two instances of one module
+
+Choose **Examples → Compare two queues** or append `?instances` to open [the two-file model](examples/instances). Both queues use the same `Counter` declaration. East has a limit of 1 and West has a limit of 2.
+
+1. Preview **east** again. Select **bothSafe** to see East rise from 1 to 2 while West stays at 0.
+2. Select **West::count** and open **References**. **Definition** shows the shared variable. **Binding** jumps to the import that sets West’s limit.
+3. Close Structure and choose **Take west** to commit the safe branch. The exported path keeps both qualified variables.
+
+Run and Explore distinguish directly named instances. In Explore, set the invariant to `East::safe` or `West::safe` to check one queue in isolation.
+
+![Preview of bothSafe with separate limits and values for East and West](docs/instances.png)
 
 ## Run to a decision
 

@@ -1,3 +1,4 @@
+import { siteKey, bindingAt } from "./instances";
 import {
   createElement,
   Variable,
@@ -25,19 +26,19 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "") {
 export function impact(
   project: Project,
   jump: (ref: Ref) => void,
-  initial?: number,
+  initial?: string,
 ) {
   const bar = document.getElementById("actions")!;
   const tree = document.getElementById("body-tree")!;
   const picker = element("select");
   picker.ariaLabel = "State variable";
-  const variables = new Map<number, Ref>();
+  const variables = new Map<string, Ref>();
   for (const { name, data } of project.views) {
     for (const variable of data.variables) {
       if (variable.name.includes("::")) continue;
       const qualified = name + "::" + variable.name;
-      variables.set(variable.start, { ...variable, name: qualified });
-      picker.add(new Option(qualified, String(variable.start)));
+      variables.set(siteKey(variable), { ...variable, name: qualified });
+      picker.add(new Option(qualified, siteKey(variable)));
     }
   }
   if (!variables.size) {
@@ -67,7 +68,7 @@ export function impact(
   }
 
   function showVariable() {
-    const variable = variables.get(Number(picker.value))!;
+    const variable = variables.get(picker.value)!;
     const results = element("div");
     results.className = "impact";
     const definition = element("button");
@@ -81,35 +82,52 @@ export function impact(
     definition.onclick = () => locate(definition, variable);
     const groups = element("div");
     results.append(definition, groups);
+    const binding = bindingAt(project.graph, variable.instance);
+    if (binding) {
+      const instance = element("button");
+      instance.className = "instance-link";
+      instance.append(
+        createElement(ArrowUpRight),
+        element("code", binding.name + " · " + binding.parameters),
+        element("small", "Binding"),
+      );
+      instance.onclick = () => locate(instance, binding);
+      results.insertBefore(instance, groups);
+    }
     tree.replaceChildren(results);
     tree.scrollTop = 0;
     locate(definition, variable);
-    const references = project.views.flatMap(({ name, data, actions }) => {
-      const local = data.variables.find((v) => v.start === variable.start);
-      if (!local) return [];
-      const usages: Usage[] = [];
-      for (const action of data.actions) {
-        const body = actions.find((a) => a.start === action.start)?.children[0];
-        const owner = { ...action, end: body?.end ?? action.end };
-        for (const site of action.reads)
-          if (site.name === local.name)
-            usages.push({ owner, site, kind: "Read" });
-        for (const site of action.writes)
-          if (site.name === local.name)
-            usages.push({ owner, site, kind: "Write" });
-      }
-      for (const check of data.checks) {
-        for (const site of check.reads)
-          if (site.name === local.name)
-            usages.push({
-              owner: check,
-              site,
-              kind: check.kind === "val" ? "Value" : "Invariant",
-            });
-      }
-      const path = project.graph.find((m) => m.name === name)!.path;
-      return [{ name, path, usages }];
-    });
+    const references = project.views.flatMap(
+      ({ name, template, data, actions }) => {
+        const local = data.variables.find(
+          (v) => siteKey(v) === siteKey(variable),
+        );
+        if (!local) return [];
+        const usages: Usage[] = [];
+        for (const action of data.actions) {
+          const body = actions.find((a) => a.start === action.start)
+            ?.children[0];
+          const owner = { ...action, end: body?.end ?? action.end };
+          for (const site of action.reads)
+            if (site.name === local.name && site.instance === local.instance)
+              usages.push({ owner, site, kind: "Read" });
+          for (const site of action.writes)
+            if (site.name === local.name && site.instance === local.instance)
+              usages.push({ owner, site, kind: "Write" });
+        }
+        for (const check of data.checks) {
+          for (const site of check.reads)
+            if (site.name === local.name && site.instance === local.instance)
+              usages.push({
+                owner: check,
+                site,
+                kind: check.kind === "val" ? "Value" : "Invariant",
+              });
+        }
+        const path = project.graph.find((m) => m.name === template)!.path;
+        return [{ name, path, usages }];
+      },
+    );
     function filter() {
       groups.replaceChildren();
       const query = search.value.trim().toLowerCase();

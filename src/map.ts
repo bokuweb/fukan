@@ -129,7 +129,14 @@ export function drawMap(
           const pair = document.createElement("span");
           const value = document.createElement("code");
           value.textContent = show(v);
-          pair.append(key, value);
+          const short = key.split("::").slice(-2).join("::");
+          const label = document.createElement("span");
+          label.textContent = Object.keys(state).some(
+            (k) => k !== key && (k === short || k.endsWith("::" + short)),
+          )
+            ? key
+            : short;
+          pair.append(label, value);
           pair.title = key + " = " + value.textContent;
           return pair;
         }),

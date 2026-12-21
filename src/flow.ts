@@ -1,3 +1,4 @@
+import { siteKey, bindingAt } from "./instances";
 import {
   createElement,
   ArrowRight,
@@ -43,28 +44,34 @@ export function flowPanel(
   root.hidden = true;
   root.replaceChildren();
   if (!runtime) return;
-  const { project, bindings, checkStart } = runtime;
+  const { project, bindings, checkStart, entry } = runtime;
   const check = route?.space.check;
-  const owner = project.views.find((v) =>
-    v.data.checks.some((c) => c.start === checkStart),
+  const owner = project.views.find(
+    (v) =>
+      v.instance === runtime.checkInstance &&
+      v.data.checks.some((c) => c.start === checkStart),
   );
   const invariant = owner?.data.checks.find((c) => c.start === checkStart);
   const inputs = new Set(
-    invariant?.reads.map(
-      (r) => owner?.data.variables.find((v) => v.name === r.name)?.start,
-    ),
+    owner?.data.variables
+      .filter((v) =>
+        invariant?.reads.some(
+          (r) => r.name === v.name && r.instance === v.instance,
+        ),
+      )
+      .map(siteKey),
   );
   const valid = (id: number) => !check?.violations.includes(id);
-  const keys = new Map(bindings.map((b) => [b.name, b.start]));
+  const keys = new Map(bindings.map((b) => [b.name, b]));
   let current = 0;
   let prior: number | undefined;
   let label = "";
   let pinned: number | undefined;
   const choices = element("div", "", "flow-choices");
   const details = element("div", "", "flow-detail");
-  const intro = element("div", runtime.entry, "flow-entry");
+  const intro = element("div", entry, "flow-entry");
   intro.append(
-    element("small", project.graph.find((m) => m.name === runtime.entry)?.path),
+    element("small", project.graph.find((m) => m.name === entry)?.path),
   );
   root.append(intro, choices, details);
   function render(edge?: number) {
@@ -84,12 +91,19 @@ export function flowPanel(
     );
     details.replaceChildren(heading);
     const list = element("div", "", "flow-values");
-    const valuesByStart = new Map<number, string>();
+    const observations = new Map<string, string>();
     for (const [key, value] of Object.entries(state)) {
-      const start = keys.get(key);
+      const binding = keys.get(key);
+      const start = binding && siteKey(binding);
+      const instance = bindingAt(project.graph, binding?.instance);
       const row = element("button");
       const caption = element("span");
-      caption.append(element("code", key));
+      const short = instance?.instanceName?.startsWith(entry + "::")
+        ? key.slice(entry.length + 2)
+        : key;
+      caption.append(element("code", short));
+      if (instance?.parameters)
+        caption.append(element("small", instance.parameters, "instance-param"));
       if (start !== undefined && inputs.has(start))
         caption.append(element("small", "Input"));
       if (start !== undefined) {
@@ -102,7 +116,7 @@ export function flowPanel(
       const next = show(value);
       const changed = before && show(before[key]) !== next;
       if (start !== undefined && inputs.has(start))
-        valuesByStart.set(
+        observations.set(
           start,
           changed ? show(before![key]) + " → " + next : next,
         );
@@ -139,13 +153,13 @@ export function flowPanel(
         card.append(
           element("code", project.source.slice(invariant.start, invariant.end)),
         );
-        valuesByStart.set(invariant.start, ok ? "Pass" : "Fail");
+        observations.set(siteKey(invariant), ok ? "Pass" : "Fail");
         card.onclick = () =>
           showStructure(project, undefined, {
             view: "Invariants",
             module: owner?.name,
-            start: invariant.start,
-            values: valuesByStart,
+            start: siteKey(invariant),
+            values: observations,
             caption:
               (preview ? "Preview · " : "") +
               (from === undefined ? "" : name(from) + " → ") +

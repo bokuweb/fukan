@@ -58,11 +58,30 @@ function run(request: Request) {
     const name = qualified.get(definition.id);
     if (name) table.set(id, { ...definition, name });
   }
-  const bindings = variables.map(({ variable }) => ({
-    name: variable.name,
-    start: range(variable).start,
-  }));
-  const runtime = { project, entry: entry.name, bindings };
+  function runtime() {
+    const keys = new Set(evaluator.varNames());
+    const bindings: { name: string; start: number; instance?: number }[] = [];
+    for (const { variable } of variables) {
+      if (keys.has(variable.name))
+        bindings.push({ name: variable.name, start: range(variable).start });
+    }
+    for (const module of project.graph) {
+      for (const link of module.links) {
+        if (!link.instanceName) continue;
+        for (const { owner, variable } of variables) {
+          if (owner !== link.name) continue;
+          const name = link.instanceName + "::" + variable.name;
+          if (keys.has(name))
+            bindings.push({
+              name,
+              start: range(variable).start,
+              instance: link.start,
+            });
+        }
+      }
+    }
+    return { project, entry: entry.name, bindings };
+  }
   const [issues] = analyzeModules(table, modules);
   check(issues);
   function action(name: string) {
@@ -107,6 +126,14 @@ function run(request: Request) {
     const vars = entry.declarations
       .filter((d) => d.kind === "var")
       .map((d) => d.name);
+    let predicate;
+    if (def?.kind === "def" && name) {
+      if (def.importedFrom?.kind === "instance") {
+        const id = ids.nextId();
+        table.set(id, def);
+        predicate = { name, expr: { kind: "name" as const, name, id } };
+      } else predicate = { name, expr: def.expr };
+    }
     const result = explore({
       source,
       sourceMap: parsed.sourceMap,
@@ -120,14 +147,17 @@ function run(request: Request) {
       table,
       maxSteps,
       check,
-      invariant:
-        def?.kind === "def" ? { name: name!, expr: def.expr } : undefined,
+      invariant: predicate,
     });
     return {
       ...result,
       provenance: {
         ...result.provenance,
-        ...runtime,
+        ...runtime(),
+        checkInstance:
+          def?.importedFrom?.kind === "instance"
+            ? range(def.importedFrom).start
+            : undefined,
         checkStart: def ? range(def).start : undefined,
       },
     };
@@ -148,7 +178,7 @@ function run(request: Request) {
   const trace = toItf(evaluator.varNames(), states);
   if (trace.isLeft()) throw new Error(trace.value);
   return {
-    runtime,
+    runtime: runtime(),
     trace: {
       "#meta": { format: "ITF", status: outcome.status },
       ...trace.value,

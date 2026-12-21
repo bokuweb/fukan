@@ -1,6 +1,7 @@
 import type { Spec, SpecNode } from "./spec";
 import type { Provenance } from "./provenance";
 import "./structure.css";
+import { bindingAt, siteKey } from "./instances";
 import { impact } from "./impact";
 import { sourcePane, type SourcePane } from "./source-pane";
 import type { parseProject } from "./project";
@@ -36,9 +37,9 @@ export function showStructure(
   context?: Context,
   focus?: {
     view: "References" | "Invariants" | "Variables";
-    start?: number;
+    start?: string;
     module?: string;
-    values?: Map<number, string>;
+    values?: Map<string, string>;
     caption?: string;
   },
 ) {
@@ -92,8 +93,9 @@ export function showStructure(
   let observer: ResizeObserver | undefined;
   const filter: { action?: string } = {};
   dialog.onclose = () => observer?.disconnect();
-  function render(initial?: number) {
+  function render(initial?: string) {
     observer?.disconnect();
+    document.getElementById("spec-instance")!.hidden = true;
     for (const button of nav.querySelectorAll("button"))
       button.ariaPressed = String(button.textContent === active);
     picker.hidden =
@@ -109,13 +111,24 @@ export function showStructure(
       document.getElementById(id)!.replaceChildren();
     document.getElementById("actions")!.ariaLabel =
       active === "Variables" ? "Action filter" : active;
-    const owner = graph.find((m) => m.name === spec?.name);
+    const owner = graph.find((m) => m.name === spec?.template);
+    const binding = bindingAt(graph, spec?.instance);
+    const banner = document.getElementById("instance-banner")!;
+    banner.hidden = !binding || active === "Modules" || active === "References";
+    if (binding)
+      banner.replaceChildren(
+        item("strong", binding.alias),
+        item("code", binding.name + "(" + binding.parameters + ")"),
+      );
     pane.reset(active === "Modules" ? 0 : (owner?.start ?? 0));
     if (active === "Actions") {
       pane.picker.disabled = true;
       showActions(spec, source, filter, pane, runtime);
     } else if (active === "References") {
-      impact(project, pane.reveal, initial);
+      const local = spec?.data.variables.find(
+        (v) => v.instance !== undefined && v.instance === spec.instance,
+      );
+      impact(project, pane.reveal, initial ?? (local && siteKey(local)));
       pane.picker.onchange = () => {
         pane.open(files[pane.picker.selectedIndex]);
         document

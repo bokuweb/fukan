@@ -236,7 +236,7 @@ aside nav:has(#flow-toggle:not([hidden])) {
   gap: 2px;
   min-width: 0;
 }
-.map-fields span {
+.map-fields > span {
   display: flex;
   gap: 5px;
   align-items: baseline;
@@ -289,4 +289,23 @@ aside nav:has(#flow-toggle:not([hidden])) {
 }
 #run-source > div:first-child code {
   flex: none;
+}
+
+.map-fields > span > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-fields > span > code {
+  flex: none;
+  max-width: 44%;
+}
+#flow .flow-values span:has(.instance-param) {
+  flex-wrap: wrap;
+}
+#flow .instance-param {
+  color: var(--positive);
+  font:
+    11px ui-monospace,
+    monospace;
 }

@@ -337,3 +337,41 @@
     white-space: nowrap;
   }
 }
+#instance-banner,
+.impact .instance-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  font-size: 12px;
+  background: var(--tint);
+  color: var(--accent);
+  padding: 10px 16px;
+}
+#instance-banner code {
+  color: var(--text);
+}
+.impact .instance-link {
+  margin-top: 8px;
+  width: 100%;
+  border: 1px solid var(--active-line);
+}
+#spec-instance {
+  font:
+    12px ui-monospace,
+    monospace;
+  padding: 0 7px;
+  min-width: 0;
+  max-width: 40%;
+  min-height: 30px;
+}
+@media (max-width: 760px) {
+  #spec .spec-code > div:has(#spec-instance:not([hidden])) {
+    height: auto;
+    flex-wrap: wrap;
+  }
+  #spec-instance {
+    max-width: 46%;
+  }
+}
