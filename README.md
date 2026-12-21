@@ -252,7 +252,19 @@ Open `?lineage` or choose **Trace inputs** from a violation with source and know
 
 Select **subtotal** to follow the calculation back to two items at 9 each. Select **fee** to see the initial fee of 3 instead. Switching inputs keeps the path intact. Select a step to inspect its state or **Back to violation** to compare alternatives.
 
-The history follows assignment inputs along the selected path. It skips direct copies such as `x' = x` and keeps recalculations even when the result is unchanged. It stops when a transition has multiple possible origins or the expression is unsupported, including conditional assignments and whole-record updates. Branch guards can affect reachability independently of the value calculation.
+The history skips direct copies such as `x' = x` and keeps recalculations even when the result is unchanged. Select an input at the end of a long history to continue tracing it.
+
+### Follow a conditional update and its guards
+
+Open **Examples → Explain a decision** or append `?causes` to the local URL. The invoice total exceeds its limit of 20. Select any input to follow its history without leaving the counterexample.
+
+![A charge selected by rush pricing and enabled by the approval and credit checks](docs/causes.png)
+
+- **Then branch** shows that `rush` was true before the charge. The assignment used `rates.premium` (24). The other branch would have used `rates.standard` (16).
+- **Guard passed** shows why the charge could proceed. Approval was true and credit was positive, so manual authorization was optional. Select `approved` to trace the earlier review.
+- **Reads at step 1** lists the inputs that supplied the value. Select `invoice.limit` at the top to trace the unchanged field back to initialization.
+
+Fukan follows individual fields through record literals and nested `.with` updates. It uses the state before each transition to resolve supported conditions. A guard can have several true alternatives. Their displayed values do not identify a unique cause. If the assignment is unsupported or several actions produced the same transition, the history stops there. A known branch decision or guard remains available even when the value inputs are unknown.
 
 ## Run a Quint model
 
