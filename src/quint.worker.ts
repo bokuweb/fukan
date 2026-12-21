@@ -10,11 +10,12 @@ import { parseProject, resolveProject } from "./project";
 import { bindingPath } from "./instances";
 import type { Runtime } from "./provenance";
 import { explore } from "./explore";
+import { search, type Strategy, type Continuation } from "./strategy";
 
-let expand: ((ids: number[]) => unknown) | undefined;
+let resume: ((action: Continuation) => unknown) | undefined;
 
 type Request =
-  | { expand: number[] }
+  | Continuation
   | { files: { path: string; source: string }[]; structure: true }
   | {
       structure?: false;
@@ -23,15 +24,16 @@ type Request =
       maxSteps: number;
       explore?: boolean;
       expansions?: number[][];
+      strategy?: Strategy;
       invariant?: string;
     };
 
 function run(request: Request) {
-  if ("expand" in request) {
-    if (!expand) throw Error("Run Explore before expanding a state.");
-    return expand(request.expand);
+  if (!("files" in request)) {
+    if (!resume) throw Error("Run Explore before expanding a state.");
+    return resume(request);
   }
-  expand = undefined;
+  resume = undefined;
   if (request.structure) return { spec: parseProject(request.files) };
   const { ids, project, parsed, range, check } = resolveProject(
     request.files,
@@ -204,11 +206,17 @@ function run(request: Request) {
       },
     });
     for (const ids of request.expansions ?? []) expandFrontier(ids);
-    expand = (ids) => {
-      expandFrontier(ids);
+    resume = (action) => {
+      if ("strategy" in action) {
+        const result = search(space, action.strategy, expandFrontier);
+        return { ...snapshot(), search: result };
+      }
+      expandFrontier(action.expand);
       return snapshot();
     };
-    return snapshot();
+    return request.strategy
+      ? resume({ strategy: request.strategy })
+      : snapshot();
   }
   const outcome = evaluator.simulate(
     init,
@@ -238,7 +246,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
   try {
     self.postMessage(run(data));
   } catch (error) {
-    expand = undefined;
+    resume = undefined;
     self.postMessage({
       error: error instanceof Error ? error.message : String(error),
     });
