@@ -173,6 +173,95 @@
         </div>
       </div>
     </dialog>
+    <dialog id="target-dialog" aria-labelledby="target-title">
+      <form>
+        <div class="target-head">
+          <h2 id="target-title">Search by condition</h2>
+          <button
+            type="button"
+            id="close-target"
+            aria-label="Close target search"
+          ></button>
+        </div>
+        <p id="target-scope"></p>
+        <div class="target-condition">
+          <label>Stop when<select id="target-field" required></select></label>
+          <label
+            >Operator<select id="target-op">
+              <option>=</option>
+              <option value="!=">≠</option>
+              <option>&lt;</option>
+              <option value="&lt;=">≤</option>
+              <option>&gt;</option>
+              <option value="&gt;=">≥</option>
+            </select></label
+          >
+          <label
+            >Value<input id="target-value" required autocomplete="off"
+          /></label>
+        </div>
+        <small id="target-example"></small>
+        <fieldset>
+          <legend>Expansion order</legend>
+          <label
+            ><input type="radio" name="order" value="breadth" checked />
+            <svg viewBox="0 0 128 84" aria-hidden="true" fill="none">
+              <defs>
+                <g id="order-tree">
+                  <path
+                    fill="none"
+                    d="M64 11V26H33V57H15V73 M33 57H51V73 M64 26H95V57H77V73 M95 57H113V73"
+                  />
+                  <circle cx="95" cy="42" r="5" />
+                  <circle cx="15" cy="73" r="5" />
+                  <circle cx="51" cy="73" r="5" />
+                  <circle cx="77" cy="73" r="5" />
+                  <circle cx="113" cy="73" r="5" />
+                </g>
+              </defs>
+              <use href="#order-tree" />
+              <path fill="none" d="M64 11V26H33V42 M64 26H95V42" />
+              <circle cx="64" cy="11" r="9" />
+              <text x="64" y="15.5">1</text>
+              <circle cx="33" cy="42" r="9" />
+              <text x="33" y="46.5">2</text>
+              <circle cx="95" cy="42" r="9" />
+              <text x="95" y="46.5">3</text>
+            </svg>
+            <b>Breadth first</b><small>Shallowest states first</small></label
+          >
+          <label
+            ><input type="radio" name="order" value="depth" />
+            <svg viewBox="0 0 128 84" aria-hidden="true" fill="none">
+              <use href="#order-tree" />
+              <path fill="none" d="M64 11V26H33V57H15V73" />
+              <circle cx="64" cy="11" r="9" />
+              <text x="64" y="15.5">1</text>
+              <circle cx="33" cy="42" r="9" />
+              <text x="33" y="46.5">2</text>
+              <circle cx="15" cy="73" r="9" />
+              <text x="15" y="77.5">3</text>
+            </svg>
+            <b>Depth first</b><small>Deepest states first</small></label
+          >
+        </fieldset>
+        <div class="target-footer">
+          <label
+            >Expand up to
+            <input
+              type="number"
+              min="1"
+              max="128"
+              required
+              id="target-budget"
+              value="32"
+            />
+            states</label
+          >
+          <button class="primary" id="run-search">Search</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="finder" aria-label="Find a state">
       <form method="dialog" class="search-bar">
         <input
@@ -224,6 +313,15 @@
             <button id="find" aria-label="Find a state">
               Find state <kbd>⌘ K</kbd>
             </button>
+            <button
+              id="target"
+              aria-label="Search by condition"
+              title="Search by condition"
+              aria-haspopup="dialog"
+              hidden
+            >
+              Target
+            </button>
             <select id="roots" aria-label="Initial state"></select>
           </div>
           <button
@@ -233,6 +331,12 @@
             title="Focus mode (F)"
           ></button>
         </nav>
+        <div id="search-result" hidden role="status">
+          <button id="result-state"></button><span></span>
+          <button id="resume-search">Continue</button>
+          <button id="edit-search">Edit</button>
+          <button id="clear-search" aria-label="Dismiss search result"></button>
+        </div>
         <div id="comparison" hidden></div>
         <div id="lanes" hidden></div>
         <div id="guide" hidden></div>

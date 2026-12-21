@@ -79,6 +79,7 @@ export function drawMap(
   observer?.disconnect();
   const scene = document.createElement("div");
   scene.className = "map-scene";
+  const compactScale = 0.32;
   const large = space.nodes.length > 60 || space.edges.length > 100;
   scene.classList.toggle("layered", large);
   const exits = space.nodes.map((): number[] => []);
@@ -87,10 +88,15 @@ export function drawMap(
   svg.setAttribute("aria-hidden", "true");
   svg.innerHTML = `<defs><marker id="map-arrow" orient="auto" markerWidth="10" markerHeight="10" refX="10" refY="5" markerUnits="userSpaceOnUse"><path fill="context-stroke" d="M0 0L10 5L0 10L2 5Z"/></marker></defs>`;
   scene.append(svg);
-  const links = space.edges.map(({ label, from, to }, i) => {
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  const links = new Map<number, ReturnType<typeof makeLink>>();
+  const buttons = new Map<number, HTMLButtonElement>();
+  space.edges.forEach(({ from, to }, i) => {
     exits[from].push(i);
     parents[to] ??= from;
+  });
+  function makeLink(i: number) {
+    const { label, from, to } = space.edges[i];
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     svg.append(path);
     const tag = document.createElement("button");
     tag.dataset.edge = String(i);
@@ -106,10 +112,11 @@ export function drawMap(
     tag.textContent = tag.title = label;
     scene.append(tag);
     return { path, tag };
-  });
+  }
 
   const violations = new Set(space.check?.violations);
-  const buttons = space.nodes.map(({ state, limit }, i) => {
+  function makeNode(i: number) {
+    const { state, limit } = space.nodes[i];
     const button = document.createElement("button");
     button.dataset.node = String(i);
     const frontier = canExpand(space, i);
@@ -182,7 +189,7 @@ export function drawMap(
     );
     scene.append(button);
     return button;
-  });
+  }
   const tools = document.createElement("div");
   tools.className = "map-tools";
   const overview = document.createElement("button");
@@ -194,9 +201,34 @@ export function drawMap(
     "rect",
   );
   viewport.setAttribute("class", "viewport");
-  const points = buttons.map(() =>
-    document.createElementNS("http://www.w3.org/2000/svg", "rect"),
+  const dots = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  dots.setAttribute("class", "map-dots");
+  const activePoint = document.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "rect",
   );
+  activePoint.setAttribute("data-active", "");
+  const outline = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  outline.classList.add("map-outline");
+  svg.append(outline);
+  const blocks = dots.cloneNode() as SVGPathElement;
+  const lines = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  outline.append(lines, blocks);
+  blocks.addEventListener("click", (event) => {
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return;
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+      matrix.inverse(),
+    );
+    const id = positions.nodes.findIndex(
+      (n) =>
+        Math.abs(p.x - n.x) <= n.width / 2 &&
+        Math.abs(p.y - n.y) <= n.height / 2,
+    );
+    if (id < 0) return;
+    visit(id);
+    readState(id);
+  });
   overview.append(mini);
   map.replaceChildren(scene, tools, overview);
   let framing: "initial" | "manual" | "fit" = "initial";
@@ -215,21 +247,22 @@ export function drawMap(
       viewport.setAttribute("width", String(map.clientWidth / scale));
       viewport.setAttribute("height", String(map.clientHeight / scale));
     }
+    if (large) syncViewport();
     scene.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
   }
   let current: number | undefined;
   function reveal(id = current) {
-    if (id === undefined || !map.clientWidth) return;
-    const node = buttons[id];
+    if (id === undefined || !map.clientWidth || !positions) return;
+    const node = positions.nodes[id];
     if (restore && id === current) {
       framing = "manual";
       scale = restore.scale;
-      x = map.clientWidth / 2 + restore.x - node.offsetLeft * scale;
-      y = map.clientHeight / 2 + restore.y - node.offsetTop * scale;
+      x = map.clientWidth / 2 + restore.x - node.x * scale;
+      y = map.clientHeight / 2 + restore.y - node.y * scale;
       restore = undefined;
       const targets = [
         node,
-        ...exits[id].map((edge) => buttons[space.edges[edge].to]),
+        ...exits[id].map((edge) => positions.nodes[space.edges[edge].to]),
       ];
       function shift(
         offset: number,
@@ -244,20 +277,20 @@ export function drawMap(
       x += shift(
         x,
         map.clientWidth,
-        targets.map((b) => b.offsetLeft),
-        (node.offsetWidth * scale) / 2,
+        targets.map((b) => b.x),
+        (node.width * scale) / 2,
       );
       y += shift(
         y,
         map.clientHeight,
-        targets.map((b) => b.offsetTop),
-        (node.offsetHeight * scale) / 2,
+        targets.map((b) => b.y),
+        (node.height * scale) / 2,
       );
     }
-    const centerX = x + node.offsetLeft * scale,
-      centerY = y + node.offsetTop * scale;
-    const marginX = (node.offsetWidth * scale) / 2 + 14,
-      marginY = (node.offsetHeight * scale) / 2 + 16;
+    const centerX = x + node.x * scale,
+      centerY = y + node.y * scale;
+    const marginX = (node.width * scale) / 2 + 14,
+      marginY = (node.height * scale) / 2 + 16;
     const room =
       vertical && exits[id].length
         ? Math.min(130 * scale, Math.max(0, map.clientHeight - 2 * marginY))
@@ -284,6 +317,14 @@ export function drawMap(
       y += Math.max(marginY, Math.min(bottom - marginY, target)) - centerY;
     }
     paint();
+  }
+  function readState(id: number) {
+    if (scale >= compactScale || !positions || !map.clientWidth) return;
+    framing = "manual";
+    scale = 1;
+    x = map.clientWidth / 2 - positions.nodes[id].x;
+    y = map.clientHeight / 2 - positions.nodes[id].y;
+    reveal(id);
   }
   function fit(min = 0) {
     const gutter = vertical ? tools.offsetWidth + 6 : 0;
@@ -346,7 +387,7 @@ export function drawMap(
   function updateOverview() {
     overview.hidden = !(
       showOverview ??
-      (buttons.length > 10 && map.clientWidth >= 760)
+      (space.nodes.length > 10 && map.clientWidth >= 760)
     );
     toggle.ariaPressed = String(!overview.hidden);
   }
@@ -367,7 +408,7 @@ export function drawMap(
   let cancelMove: (() => void) | undefined;
   function travel({ edge, reverse, duration }: Move, destination: HTMLElement) {
     if (!map.clientWidth || reducedMotion.matches || duration <= 0) return;
-    const { path, tag } = links[edge];
+    const { path, tag } = links.get(edge)!;
     const dot = document.createElement("i");
     dot.className = "map-pulse";
     dot.style.offsetPath = 'path("' + path.getAttribute("d") + '")';
@@ -393,7 +434,7 @@ export function drawMap(
         { ...timing, direction: reverse ? "reverse" : "normal" },
       );
     });
-    const fan = links.flatMap(({ path, tag }, i) => {
+    const fan = [...links].flatMap(([i, { path, tag }]) => {
       if (tag.disabled || i === edge) return [];
       const arrival = {
         delay: duration * 0.62,
@@ -408,7 +449,7 @@ export function drawMap(
         ),
       ];
     });
-    const source = buttons[space.edges[edge][reverse ? "to" : "from"]];
+    const source = buttons.get(space.edges[edge][reverse ? "to" : "from"])!;
     const [ring, ...chips] = arrival(source, destination, duration);
     const animations = [
       ring,
@@ -447,6 +488,104 @@ export function drawMap(
     reducedMotion.addEventListener("change", clear);
     ring.onfinish = clear;
   }
+  let positions: ReturnType<typeof layers>;
+  let bounds: { left: number; right: number; top: number; bottom: number }[] =
+    [];
+  let moving: number | undefined;
+  let highlighted: number | undefined;
+  let located: ReadonlySet<number> = new Set();
+  let field: string | undefined;
+  let currentEdges = new Set<number>();
+  let visited = new Set<number>();
+  let next = new Set<number>();
+
+  function mountLink(i: number) {
+    const link = makeLink(i);
+    links.set(i, link);
+    return link;
+  }
+  function mountNode(i: number) {
+    const button = makeNode(i);
+    buttons.set(i, button);
+    if (field) showValue(button, space.nodes[i].state, field);
+    return button;
+  }
+  function updatePoint() {
+    if (current === undefined || !positions) return;
+    const node = positions.nodes[current];
+    activePoint.setAttribute("x", String(node.x - node.width / 2));
+    activePoint.setAttribute("y", String(node.y - node.height / 2));
+    activePoint.setAttribute("width", String(node.width));
+    activePoint.setAttribute("height", String(node.height));
+  }
+  function syncViewport() {
+    const compact = scale < compactScale;
+    outline.style.display = compact ? "" : "none";
+    const padding = 180;
+    const left = -x / scale - padding,
+      top = -y / scale - padding;
+    const right = (map.clientWidth - x) / scale + padding,
+      bottom = (map.clientHeight - y) / scale + padding;
+    const pinned = new Set([current]);
+    for (const edge of [moving, highlighted]) {
+      if (edge === undefined) continue;
+      pinned.add(space.edges[edge].from);
+      pinned.add(space.edges[edge].to);
+    }
+    const focused = document.activeElement;
+    positions.nodes.forEach((n, i) => {
+      const button = buttons.get(i);
+      if (
+        pinned.has(i) ||
+        focused === button ||
+        (!compact && n.x >= left && n.y >= top && n.x <= right && n.y <= bottom)
+      ) {
+        if (!button) {
+          const node = mountNode(i);
+          place(node, n);
+          styleNode(node, i);
+        }
+      } else if (button) {
+        button.remove();
+        buttons.delete(i);
+      }
+    });
+    bounds.forEach((b, i) => {
+      const link = links.get(i);
+      if (
+        i === moving ||
+        i === highlighted ||
+        focused === link?.tag ||
+        (compact
+          ? currentEdges.has(i)
+          : b.left <= right &&
+            b.top <= bottom &&
+            b.right >= left &&
+            b.bottom >= top)
+      ) {
+        if (!link) {
+          const item = mountLink(i);
+          placeLink(item, i);
+          styleLink(item, i);
+        }
+      } else if (link) {
+        link.path.remove();
+        link.tag.remove();
+        links.delete(i);
+      }
+    });
+  }
+  function placeLink({ path, tag }: ReturnType<typeof makeLink>, i: number) {
+    const { from, to } = space.edges[i];
+    const edge = positions.edges[i];
+    path.setAttribute(
+      "d",
+      from === to
+        ? loop(positions.nodes[from], edge, !!vertical)
+        : curve(edge.points),
+    );
+    place(tag, edge);
+  }
   let vertical: boolean | undefined;
   let previousWidth = 0,
     previousHeight = 0;
@@ -460,7 +599,7 @@ export function drawMap(
     previousWidth = map.clientWidth;
     previousHeight = map.clientHeight;
     const minScale =
-      framing === "fit" ? 0 : narrow || buttons.length > 10 ? 0.8 : 0.6;
+      framing === "fit" ? 0 : narrow || space.nodes.length > 10 ? 0.8 : 0.6;
     if (vertical === narrow) {
       if (framing !== "manual") return fit(minScale);
       x += dx;
@@ -470,42 +609,61 @@ export function drawMap(
     vertical = narrow;
     scene.classList.toggle("compact", vertical);
     tools.classList.toggle("compact", vertical);
-    const positions = large
-      ? layers(space, narrow, buttons[0].offsetWidth, buttons[0].offsetHeight)
-      : dagreLayout(narrow);
+    if (large) {
+      const sample = buttons.values().next().value ?? mountNode(0);
+      styleNode(sample, Number(sample.dataset.node));
+      positions = layers(
+        space,
+        narrow,
+        sample.offsetWidth,
+        sample.offsetHeight,
+      );
+      bounds = positions.edges.map((edge) => {
+        const xs = [edge.x, ...edge.points.map((p) => p.x)],
+          ys = [edge.y, ...edge.points.map((p) => p.y)];
+        return {
+          left: Math.min(...xs),
+          right: Math.max(...xs),
+          top: Math.min(...ys),
+          bottom: Math.max(...ys),
+        };
+      });
+      lines.setAttribute(
+        "d",
+        positions.edges
+          .map((e, i) =>
+            e.points.length
+              ? curve(e.points)
+              : loop(positions.nodes[space.edges[i].from], e, narrow),
+          )
+          .join(""),
+      );
+    } else positions = dagreLayout(narrow);
     ({ width, height } = positions);
     svg.setAttribute("width", String(width));
     svg.setAttribute("height", String(height));
     buttons.forEach((button, i) => place(button, positions.nodes[i]));
-    links.forEach(({ path, tag }, i) => {
-      const { from, to } = space.edges[i];
-      const edge = positions.edges[i];
-      path.setAttribute(
-        "d",
-        from === to
-          ? loop(positions.nodes[from], edge, narrow)
-          : curve(edge.points),
-      );
-      place(tag, edge);
-    });
+    links.forEach(placeLink);
     mini.setAttribute("viewBox", `-32 -32 ${width + 64} ${height + 64}`);
-    points.forEach((point, i) => {
-      const node = positions.nodes[i];
-      point.setAttribute("x", String(node.x - node.width / 2));
-      point.setAttribute("y", String(node.y - node.height / 2));
-      point.setAttribute("width", String(node.width));
-      point.setAttribute("height", String(node.height));
-      point.setAttribute("rx", "15");
-    });
+    const rects = positions.nodes
+      .map(
+        ({ x, y, width: w, height: h }) =>
+          `M${x - w / 2} ${y - h / 2}h${w}v${h}h-${w}Z`,
+      )
+      .join("");
+    dots.setAttribute("d", rects);
+    if (large) blocks.setAttribute("d", rects);
+    updatePoint();
     mini.replaceChildren(
-      ...(large ? [] : links.map(({ path }) => path.cloneNode())),
-      ...points,
+      ...(large ? [] : [...links.values()].map(({ path }) => path.cloneNode())),
+      dots,
+      activePoint,
       viewport,
     );
     if (restore && current !== undefined) reveal();
     else if (framing === "manual" && current !== undefined) {
-      x = map.clientWidth / 2 - buttons[current].offsetLeft * scale;
-      y = map.clientHeight / 2 - buttons[current].offsetTop * scale;
+      x = map.clientWidth / 2 - positions.nodes[current].x * scale;
+      y = map.clientHeight / 2 - positions.nodes[current].y * scale;
       reveal();
     } else fit(minScale);
   }
@@ -535,18 +693,27 @@ export function drawMap(
     return {
       width: graph.graph().width!,
       height: graph.graph().height!,
-      nodes: buttons.map((_, i) => graph.node(String(i))),
+      nodes: space.nodes.map((_, i) => graph.node(String(i))),
       edges: space.edges.map(({ from, to }, i) =>
         graph.edge(String(from), String(to), String(i)),
       ),
     };
+  }
+  if (!large) {
+    space.edges.forEach((_, i) => mountLink(i));
+    space.nodes.forEach((_, i) => mountNode(i));
   }
   resize();
   observer = new ResizeObserver(resize);
   observer.observe(map);
   let drag: Point | undefined;
   map.onpointerdown = (e) => {
-    if (e.button || (e.target as Element).closest("button")) return;
+    if (
+      e.button ||
+      e.target === blocks ||
+      (e.target as Element).closest("button")
+    )
+      return;
     map.setPointerCapture(e.pointerId);
     drag = { x: e.clientX - x, y: e.clientY - y };
   };
@@ -570,12 +737,11 @@ export function drawMap(
     );
   };
 
-  let highlighted: number | undefined;
   function highlight(edge?: number) {
-    if (highlighted === edge) return;
+    if (!positions || highlighted === edge) return;
     if (highlighted !== undefined) {
-      const { path, tag } = links[highlighted];
-      const node = buttons[space.edges[highlighted].to];
+      const { path, tag } = links.get(highlighted)!;
+      const node = buttons.get(space.edges[highlighted].to)!;
       for (const el of [path, tag, node]) el.classList.remove("highlight");
       node
         .querySelectorAll(".field-change")
@@ -583,76 +749,84 @@ export function drawMap(
     }
     highlighted = edge;
     if (edge === undefined) return;
+    if (large) syncViewport();
     const { from, to } = space.edges[edge];
-    for (const field of buttons[to].querySelectorAll<HTMLElement>(
-      "[data-field]",
-    )) {
+    for (const field of buttons
+      .get(to)!
+      .querySelectorAll<HTMLElement>("[data-field]")) {
       const key = field.dataset.field!;
       if (
         show(space.nodes[from].state[key]) !== show(space.nodes[to].state[key])
       )
         field.classList.add("field-change");
     }
-    const { path, tag } = links[edge];
-    for (const el of [path, tag, buttons[space.edges[edge].to]])
+    const { path, tag } = links.get(edge)!;
+    for (const el of [path, tag, buttons.get(to)!])
       el.classList.add("highlight");
   }
-  const edgeClasses: string[] = [];
-  const nodeClasses = buttons.map(() => "");
+  function styleLink({ path, tag }: ReturnType<typeof makeLink>, i: number) {
+    const { from } = space.edges[i];
+    if (tag.disabled !== (from !== current)) tag.disabled = from !== current;
+    const cls = currentEdges.has(i)
+      ? "taken"
+      : from === current
+        ? "possible"
+        : "";
+    if (tag.className !== cls) {
+      tag.className = cls;
+      path.setAttribute("class", cls);
+    }
+    tag.toggleAttribute("data-located", located.has(i));
+    path.toggleAttribute("data-located", located.has(i));
+    tag.toggleAttribute("data-tried", tried.has(i));
+    path.toggleAttribute("data-tried", tried.has(i));
+  }
+  function styleNode(button: HTMLButtonElement, i: number) {
+    const active = i === current;
+    const cls = active
+      ? "current"
+      : visited.has(i)
+        ? "visited"
+        : next.has(i)
+          ? "possible"
+          : "";
+    if (button.className === cls) return;
+    button.ariaCurrent = active ? "step" : null;
+    button.className = cls;
+    button
+      .querySelector("svg")!
+      .replaceWith(
+        icon(
+          button.hasAttribute("data-violation")
+            ? TriangleAlert
+            : active
+              ? CircleDot
+              : visited.has(i)
+                ? CircleCheck
+                : exits[i].length || space.nodes[i].limit
+                  ? Circle
+                  : Flag,
+        ),
+      );
+  }
   function focus(nodes: number[], edges: number[], move?: Move) {
     cancelMove?.();
     highlight();
     current = nodes.at(-1);
+    visited = new Set(nodes);
+    currentEdges = new Set(edges);
+    next = new Set(
+      current === undefined ? [] : exits[current].map((i) => space.edges[i].to),
+    );
+    moving = move?.edge;
     reveal();
-    const visited = new Set(nodes),
-      taken = new Set(edges),
-      next = new Set<number>();
-    links.forEach(({ path, tag }, i) => {
-      const { from, to } = space.edges[i];
-      if (tag.disabled !== (from !== current)) tag.disabled = from !== current;
-      if (from === current) next.add(to);
-      const cls = taken.has(i) ? "taken" : from === current ? "possible" : "";
-      if (edgeClasses[i] !== cls) {
-        edgeClasses[i] = cls;
-        tag.className = cls;
-        path.setAttribute("class", cls);
-      }
-      tag.toggleAttribute("data-tried", tried.has(i));
-      path.toggleAttribute("data-tried", tried.has(i));
-    });
-    buttons.forEach((button, i) => {
-      const active = i === current;
-      const cls = active
-        ? "current"
-        : visited.has(i)
-          ? "visited"
-          : next.has(i)
-            ? "possible"
-            : "";
-      if (nodeClasses[i] === cls) return;
-      nodeClasses[i] = cls;
-      points[i].toggleAttribute("data-active", active);
-      button.ariaCurrent = active ? "step" : null;
-      button.className = cls;
-      button
-        .querySelector("svg")!
-        .replaceWith(
-          icon(
-            button.hasAttribute("data-violation")
-              ? TriangleAlert
-              : active
-                ? CircleDot
-                : visited.has(i)
-                  ? CircleCheck
-                  : exits[i].length || space.nodes[i].limit
-                    ? Circle
-                    : Flag,
-          ),
-        );
-    });
-    if (move && current !== undefined) travel(move, buttons[current]);
+    updatePoint();
+    links.forEach(styleLink);
+    buttons.forEach(styleNode);
+    if (move && current !== undefined && positions)
+      travel(move, buttons.get(current)!);
+    moving = undefined;
   }
-  let field: string | undefined;
   function watch(key?: string) {
     if (key === field) return;
     field = key;
@@ -661,20 +835,21 @@ export function drawMap(
     );
   }
   function locate(matches: ReadonlySet<number>) {
+    located = matches;
     links.forEach(({ path, tag }, i) => {
       path.toggleAttribute("data-located", matches.has(i));
       tag.toggleAttribute("data-located", matches.has(i));
     });
   }
   function camera(): MapCamera | undefined {
-    if (current === undefined || !map.clientWidth) return;
-    const active = buttons[current];
+    if (current === undefined || !map.clientWidth || !positions) return;
+    const active = positions.nodes[current];
     return {
       scale,
       overview: showOverview,
-      x: x + active.offsetLeft * scale - map.clientWidth / 2,
-      y: y + active.offsetTop * scale - map.clientHeight / 2,
+      x: x + active.x * scale - map.clientWidth / 2,
+      y: y + active.y * scale - map.clientHeight / 2,
     };
   }
-  return { focus, highlight, watch, locate, camera };
+  return { focus, highlight, watch, locate, camera, readState };
 }

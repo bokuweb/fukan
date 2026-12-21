@@ -188,7 +188,7 @@ export function mount(
         }
         button.onclick = () => {
           finder.close();
-          replace(shortest(space, id));
+          jumpToState(id);
         };
         return button;
       });
@@ -295,7 +295,7 @@ export function mount(
       result.append(jump, icon(ArrowRight));
       result.onclick = () => {
         const i = violations.indexOf(ids[cursor]);
-        replace(shortest(space, violations[(i + 1) % violations.length]));
+        jumpToState(violations[(i + 1) % violations.length]);
       };
     }
   }
@@ -330,6 +330,10 @@ export function mount(
     for (const choice of choices.querySelectorAll("button"))
       choice.classList.toggle("preview", Number(choice.dataset.edge) === edge);
     inspect(to === undefined ? undefined : space.nodes[to].state, to);
+  }
+  function jumpToState(id: number) {
+    replace(shortest(space, id));
+    map.readState(id);
   }
   function visit(id: number) {
     const edge = space.edges.findIndex(
@@ -535,6 +539,7 @@ export function mount(
     return move;
   }
   return {
+    jump: jumpToState,
     current: () => ids[cursor],
     continuity: (): Continuity => ({ camera: map.camera(), past, future }),
     select,

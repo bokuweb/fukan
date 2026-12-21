@@ -1,0 +1,274 @@
+#spacebar #target {
+  color: var(--accent);
+  background: var(--tint);
+  border: 1px solid var(--active-line);
+  font-size: 12px;
+  min-height: 30px;
+  flex: none;
+  gap: 5px;
+}
+#target-dialog {
+  width: min(486px, 94vw);
+  padding: 22px;
+  max-height: 94dvh;
+  form {
+    gap: 16px;
+  }
+  .target-head,
+  .target-footer,
+  h2,
+  .target-footer label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .target-head,
+  .target-footer {
+    justify-content: space-between;
+  }
+  h2 {
+    font-size: 17px;
+    letter-spacing: -0.5px;
+  }
+  h2 svg {
+    color: var(--accent);
+    width: 21px;
+    height: 21px;
+  }
+  #target-scope {
+    margin-top: -8px;
+    font-size: 13px;
+  }
+  #close-target {
+    border: 0;
+    padding: 6px;
+    min-height: 26px;
+    background: transparent;
+    color: var(--muted);
+  }
+  #close-target:hover {
+    background: var(--control);
+  }
+  .target-condition {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) 74px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .target-condition label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .target-condition:has([hidden]) label:first-child {
+    grid-column: 1/-1;
+  }
+  label,
+  legend {
+    font-size: 12px;
+    font-weight: 550;
+  }
+  select,
+  input:not([type="radio"]) {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--canvas);
+    color: var(--text);
+    font:
+      13px ui-monospace,
+      monospace;
+    padding: 8px;
+    min-height: 37px;
+  }
+  :is(select, input):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  small {
+    display: block;
+    font-weight: 450;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  #target-example {
+    margin-top: -8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  legend {
+    padding: 0;
+    margin-bottom: 8px;
+  }
+  fieldset label {
+    position: relative;
+    cursor: pointer;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    padding: 12px;
+    background: var(--canvas);
+  }
+  fieldset label:has(:checked) {
+    background: var(--tint);
+    border-color: var(--accent);
+  }
+  fieldset label:hover {
+    border-color: var(--accent);
+  }
+  fieldset input {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    accent-color: var(--accent);
+    margin: 0;
+  }
+  fieldset svg {
+    display: block;
+    width: 90%;
+    height: 78px;
+    margin: 0 auto 10px;
+    color: var(--muted);
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  fieldset :checked + svg {
+    color: var(--accent);
+  }
+  fieldset use {
+    color: color-mix(in srgb, var(--muted) 45%, var(--border));
+    fill: currentColor;
+  }
+  fieldset circle {
+    fill: currentColor;
+  }
+  fieldset text {
+    text-anchor: middle;
+    font-size: 13px;
+    font-weight: 700;
+    fill: var(--paper);
+    stroke: none;
+  }
+  fieldset b {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  fieldset small {
+    margin-top: 4px;
+  }
+  .target-footer {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+    flex-wrap: wrap;
+  }
+  #target-budget {
+    width: 66px;
+  }
+  #run-search {
+    gap: 6px;
+    padding-inline: 17px;
+    min-height: 37px;
+  }
+}
+section:has(#map[hidden]) #search-result {
+  display: none;
+}
+#search-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 7px 16px;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  button {
+    font-size: 12px;
+    min-height: 28px;
+    padding: 0 8px;
+  }
+  span {
+    color: var(--muted);
+    margin-right: auto;
+  }
+  #result-state {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 45%;
+    color: var(--accent);
+    border: 1px solid var(--active-line);
+    background: var(--tint);
+    font-family: ui-monospace, monospace;
+    opacity: 1;
+  }
+  #clear-search {
+    padding: 3px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+  }
+  #resume-search {
+    color: var(--accent);
+  }
+}
+@media (max-width: 1320px) {
+  #spacebar #target {
+    font-size: 0;
+    width: 30px;
+    padding: 0;
+    gap: 0;
+  }
+  #spacebar #summary {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #search-result {
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  #search-result span {
+    order: 1;
+    width: 100%;
+    font-size: 11px;
+  }
+  #search-result #result-state {
+    margin-right: auto;
+  }
+  #target-dialog {
+    padding: 16px;
+  }
+  #target-dialog .target-condition {
+    grid-template-columns: 1fr 2fr;
+  }
+  #target-dialog .target-condition label:first-child {
+    grid-column: 1/-1;
+  }
+  #target-dialog .target-footer {
+    gap: 6px;
+  }
+  #target-dialog #run-search {
+    padding-inline: 10px;
+  }
+  #target-dialog fieldset label {
+    padding: 10px;
+  }
+  #target-dialog fieldset small {
+    font-size: 11px;
+  }
+}

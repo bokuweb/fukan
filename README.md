@@ -131,6 +131,20 @@ For your own model, choose **Run Quint** and load the model files. **Start small
 
 Manual expansion can grow the map to 1,024 states, 2,048 transitions or depth 100. Each request allows 8,192 evaluations and up to 128 attempts per alternative at each state. **Partial** means some branches may remain unexplored. A state at a cutoff may still have successors. Exploration does not prove invariants.
 
+## Search by condition
+
+Open **Examples → Find a target state** or append `?target` to the local URL. Choose **Search** to find `n = 42` in the binary tree. Fukan follows a shortest discovered path to the result. Use **Undo** to return to your previous path.
+
+![Breadth and depth priority with the first three expansions numbered](docs/target.png)
+
+Use **Target** on a live map to choose a field and value. Integers support all six comparisons. For other values, use equality or inequality with the displayed value. If you supplied an invariant, select its violation from **Stop when**. For a saved model, first choose **Re-run saved model**.
+
+Search checks all known states first, including other branches and initial states. It then expands one state at a time. **Breadth first** picks the shallowest eligible state. **Depth first** picks the deepest. Ties go to the lowest state ID. The numbers illustrate the order on a fresh binary tree.
+
+Set a budget of 1 to 128 expansions. **Continue** spends another budget on the remaining frontier. **Cancel** discards the current request. A budget stop or cutoff leaves some states unchecked. Save with source to replay the completed expansions in order.
+
+Large maps draw cards near the viewport and switch to a compact SVG at low zoom. Select a block or a search result to read its state at normal scale. To compare two production previews, run `node scripts/benchmark-map.mjs <baseline-url> <candidate-url>`. It measures the last expansion from 515 to 1,024 states and checks that S1023 can be selected.
+
 ## Choose a branch
 
 Open `?workspace` and press **C** or select **Outcomes**. At **Paid**, compare the current values with **ship** and **refund**. Shipping changes `observation.shipped` to `true`. Refunding changes `observation.paid` to `false`. The table flags known invariant violations and marks transitions you have tried.

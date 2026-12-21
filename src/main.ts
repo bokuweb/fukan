@@ -1,3 +1,5 @@
+import type { Strategy, SearchResult, Continuation } from "./strategy";
+import { openTarget, resetTarget, showResult } from "./target";
 import frontier from "../examples/frontier.qnt?raw";
 import { canExpand } from "./frontier";
 import "./style.css";
@@ -61,6 +63,8 @@ import {
   FastForward,
   Route,
   ChartNoAxesCombined,
+  Target,
+  X,
 } from "lucide";
 import { drawLanes } from "./lanes";
 import type { State } from "./trace";
@@ -113,6 +117,11 @@ for (const [id, icon] of Object.entries({
   redo: Redo2,
   "compare-view": GitCompare,
   find: Search,
+  target: Target,
+  "target-title": Target,
+  "clear-search": X,
+  "close-target": X,
+  "run-search": Search,
   outcomes: Columns2,
   sample: GitBranch,
   "space-view": Network,
@@ -515,6 +524,7 @@ document.onkeydown = (e) => {
   if (
     el("recheck").hasAttribute("open") ||
     el("spec").hasAttribute("open") ||
+    el("target-dialog").hasAttribute("open") ||
     finder.open ||
     progressDialog.open ||
     library.open ||
@@ -580,6 +590,8 @@ function openSpace(
   live?.terminate();
   live = undefined;
   snapshot = model;
+  resetTarget(!!carry);
+  el("target").hidden = !provenance;
   el("model-tools").hidden = !model;
   el("restore-model").hidden = !!provenance;
   el("save-model").hidden = !provenance;
@@ -587,10 +599,10 @@ function openSpace(
     canExpand(space, i) ? [i] : [],
   );
   el("extend-model").hidden = !provenance || !pending.length;
-  el("extend-model").onclick = () => revisit(pending);
+  el("extend-model").onclick = () => revisit({ expand: pending });
   el("frontier").hidden = !provenance || !pending.length;
   el("browse-frontier").textContent = "Frontier · " + pending.length;
-  el("expand-state").onclick = () => revisit([explorer!.current()]);
+  el("expand-state").onclick = () => revisit({ expand: [explorer!.current()] });
   simulation = undefined;
   switchView("space");
   el("file").title = saved ? "Saved exploration · " + filename : filename;
@@ -640,6 +652,7 @@ function load(
     snapshot = undefined;
     el("model-tools").hidden = true;
     el("frontier").hidden = true;
+    resetTarget();
     simulation = flowPanel(runtime, parsed);
     el("source-toggle").hidden = true;
     el("source-toggle").onclick = null;
@@ -772,7 +785,7 @@ el("attach").onclick = () => {
 
 type QuintResult =
   | { spec: Project }
-  | { space: Space; provenance: Provenance }
+  | { space: Space; provenance: Provenance; search?: SearchResult }
   | { trace: unknown; runtime?: Runtime }
   | { error: string };
 const dialog = document.querySelector("dialog")!;
@@ -916,6 +929,7 @@ function demo(mode = "") {
   if (["?flow", "?instances", "?nested"].includes(mode))
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
+    "?target": () => chooseTarget("42"),
     "?frontier": (session) => {
       session.followLabel("left");
       session.followLabel("right");
@@ -946,23 +960,22 @@ function demo(mode = "") {
   dialog.showModal();
   const checkName = mode === "?check" ? "noRefund" : "";
   const guidedDemo = mode === "?guide";
-  const modelSource =
-    mode === "?frontier"
-      ? frontier
-      : mode === "?guards"
-        ? guards
-        : guidedDemo
-          ? dispatch
-          : checkout;
-  const file =
-    mode === "?frontier"
-      ? "frontier.qnt"
-      : mode === "?guards"
-        ? "guards.qnt"
-        : guidedDemo
-          ? "dispatch.qnt"
-          : "checkout.qnt";
-  const depth = mode === "?frontier" ? 2 : guidedDemo ? 8 : 5;
+  const tree = mode === "?frontier" || mode === "?target";
+  const modelSource = tree
+    ? frontier
+    : mode === "?guards"
+      ? guards
+      : guidedDemo
+        ? dispatch
+        : checkout;
+  const file = tree
+    ? "frontier.qnt"
+    : mode === "?guards"
+      ? "guards.qnt"
+      : guidedDemo
+        ? "dispatch.qnt"
+        : "checkout.qnt";
+  const depth = tree ? 2 : guidedDemo ? 8 : 5;
   if (
     documents.length < 2 &&
     [order, checkout, dispatch, guards, frontier].includes(source.value)
@@ -1011,48 +1024,68 @@ dismiss.onclick = () => {
   finish();
   recheck.close();
 };
-function revisit(batch?: number[]) {
+function searchTarget(strategy: Strategy) {
+  revisit({ strategy });
+}
+function chooseTarget(seed?: string) {
+  if (!explorer) return;
+  stop();
+  openTarget(
+    explorer.snapshot().space,
+    explorer.current(),
+    watched,
+    searchTarget,
+    seed,
+  );
+}
+el("target").onclick = () => chooseTarget();
+
+function revisit(request?: Continuation) {
   if (!explorer || !snapshot || active) return;
   stop();
   const saved = currentSession();
-  const model = batch
-    ? {
-        ...snapshot,
-        initialSteps: snapshot.initialSteps ?? snapshot.maxSteps,
-        expansions: [...(snapshot.expansions ?? []), batch],
-        maxSteps: Math.max(
-          snapshot.maxSteps,
-          ...batch.map((id) => saved.space.nodes[id].depth + 1),
-        ),
-      }
-    : snapshot;
-  el("recheck-title").textContent = batch
-    ? "Expanding frontier…"
-    : "Checking saved states…";
-  message.textContent = batch
-    ? "Looking for new transitions in " + model.entry
-    : "Running " + model.entry + " and comparing the recorded path.";
+  const strategy =
+    request && "strategy" in request ? request.strategy : undefined;
+  el("recheck-title").textContent = strategy
+    ? "Searching for a match…"
+    : request
+      ? "Expanding frontier…"
+      : "Checking saved states…";
+  message.textContent = strategy
+    ? "Expanding up to " +
+      strategy.budget +
+      " states. Cancel to keep the previous map."
+    : request
+      ? "Looking for new transitions in " + snapshot.entry
+      : "Running " + snapshot.entry + " and comparing the recorded path.";
   dismiss.textContent = "Cancel";
-  recheck.classList.toggle("quick", !!batch);
+  recheck.classList.toggle("quick", !!request);
   recheck.showModal();
-  execute(model.files, model.entry, model.initialSteps ?? model.maxSteps, {
-    invariant: saved.space.check?.name ?? "",
-    resume: { saved, batch, model },
-    onExplore: () => {
-      if (!batch) {
-        el("flow-toggle").click();
-        notifySession("Source and references restored");
-      } else {
-        const added =
-          currentSession().space.nodes.length - saved.space.nodes.length;
-        notifySession(
-          added
-            ? "+" + added + " new state" + (added === 1 ? "" : "s")
-            : "No new states",
-        );
-      }
+  execute(
+    snapshot.files,
+    snapshot.entry,
+    snapshot.initialSteps ?? snapshot.maxSteps,
+    {
+      invariant: saved.space.check?.name ?? "",
+      resume: { saved, request, model: snapshot },
+      onExplore: (session, search) => {
+        if (strategy && search)
+          showResult(strategy, search, session.jump, searchTarget);
+        else if (!request) {
+          el("flow-toggle").click();
+          notifySession("Source and references restored");
+        } else {
+          const added =
+            session.snapshot().space.nodes.length - saved.space.nodes.length;
+          notifySession(
+            added
+              ? "+" + added + " new state" + (added === 1 ? "" : "s")
+              : "No new states",
+          );
+        }
+      },
     },
-  });
+  );
 }
 el("restore-model").onclick = () => revisit();
 function execute(
@@ -1065,10 +1098,13 @@ function execute(
         invariant: string;
         resume?: {
           saved: Session;
-          batch?: number[];
+          request?: Continuation;
           model: NonNullable<Session["model"]>;
         };
-        onExplore?: (session: ReturnType<typeof mount>) => void;
+        onExplore?: (
+          session: ReturnType<typeof mount>,
+          search?: SearchResult,
+        ) => void;
       },
 ) {
   const discover = typeof exploration === "object";
@@ -1081,7 +1117,9 @@ function execute(
   }
   if (run.disabled) return;
   try {
-    const reuse = resume?.batch && live;
+    const request = resume?.request;
+    const manual = request && "expand" in request ? [request.expand] : [];
+    const reuse = request && live;
     const worker =
       reuse ||
       new Worker(new URL("./quint.worker.ts", import.meta.url), {
@@ -1113,8 +1151,31 @@ function execute(
               : undefined,
           );
         if ("space" in result) {
+          const batches = result.search?.batches ?? manual;
+          const expanded = batches.flat();
           const saved =
-            resume && resumeSession(resume.saved, result.space, resume.batch);
+            resume &&
+            resumeSession(
+              resume.saved,
+              result.space,
+              expanded.length ? expanded : undefined,
+            );
+          const model = resume?.model ?? {
+            files: structuredClone(files),
+            entry: file,
+            maxSteps,
+          };
+          const updated = expanded.length
+            ? {
+                ...model,
+                initialSteps: model.initialSteps ?? model.maxSteps,
+                expansions: [...(model.expansions ?? []), ...batches],
+                maxSteps: Math.max(
+                  model.maxSteps,
+                  ...expanded.map((id) => result.space.nodes[id].depth + 1),
+                ),
+              }
+            : model;
           const flowOpen = !el("flow").hidden;
           const sourceOpen = !el("run-source").hidden;
           const session = openSpace(
@@ -1122,17 +1183,13 @@ function execute(
             saved?.name ?? file,
             saved,
             result.provenance,
-            resume?.model ?? {
-              files: structuredClone(files),
-              entry: file,
-              maxSteps,
-            },
-            resume?.batch ? explorer?.continuity() : undefined,
+            updated,
+            request ? explorer?.continuity() : undefined,
           );
           live = worker;
-          if (resume?.batch && (flowOpen || sourceOpen))
+          if (request && (flowOpen || sourceOpen))
             el(flowOpen ? "flow-toggle" : "source-toggle").click();
-          if (discover) exploration.onExplore?.(session);
+          if (discover) exploration.onExplore?.(session, result.search);
         } else load(result.trace, file, undefined, result.runtime);
         if (resume) recheck.close();
         else dialog.close();
@@ -1154,7 +1211,7 @@ function execute(
 
     worker.postMessage(
       reuse
-        ? { expand: resume!.batch }
+        ? request
         : exploration === "structure"
           ? { structure: true, files }
           : {
@@ -1162,7 +1219,9 @@ function execute(
               entry: file,
               maxSteps,
               explore: discover,
-              expansions: resume?.model.expansions,
+              expansions: [...(resume?.model.expansions ?? []), ...manual],
+              strategy:
+                request && "strategy" in request ? request.strategy : undefined,
               invariant: discover ? exploration.invariant : undefined,
             },
     );
@@ -1228,6 +1287,7 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?target",
     "?frontier",
     "?guards",
     "?explore",

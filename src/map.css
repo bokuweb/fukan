@@ -228,3 +228,18 @@
 .map-scene.layered button[data-node] {
   content-visibility: auto;
 }
+.map-overview path.map-dots,
+.map-outline path.map-dots {
+  fill: var(--muted);
+  fill-opacity: 0.56;
+  stroke: none;
+}
+.map-outline path.map-dots {
+  cursor: zoom-in;
+}
+.map-outline path:first-child {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 3;
+  pointer-events: none;
+}
