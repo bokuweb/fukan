@@ -214,7 +214,7 @@ export function mount(
   result.onclick = null;
   if (check) {
     const { violations } = check;
-    const name = saved ? "Saved · " + check.name : check.name;
+    const name = saved && !provenance ? "Saved · " + check.name : check.name;
     result.disabled = !violations.length;
     result.classList.toggle("failed", !!violations.length);
     result.replaceChildren(

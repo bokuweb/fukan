@@ -3,7 +3,7 @@ import { flowPanel } from "./flow";
 import { watch, showValue } from "./watch";
 import "./motion.css";
 import "./session.css";
-import { parseSession, type Session } from "./session";
+import { parseSession, resumeSession, type Session } from "./session";
 import guards from "../examples/guards.qnt?raw";
 import dispatch from "../examples/dispatch.qnt?raw";
 import type { RunPlan } from "./guide-run";
@@ -129,19 +129,24 @@ function download(data: unknown, suffix: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 el("download").onclick = () => download(raw, ".itf.json");
-el("save-session").onclick = () => {
+let snapshot: Session["model"];
+function currentSession(): Session {
+  return { format: "fukan/1", name, view, watched, ...explorer!.snapshot() };
+}
+function saveSession(includeSource: boolean) {
   if (!explorer) return;
   stop();
-  const session: Session = {
-    format: "fukan/1",
-    name,
-    view,
-    watched,
-    ...explorer.snapshot(),
-  };
+  const session = currentSession();
+  if (includeSource) session.model = snapshot;
   download(session, ".fukan.json");
-  notifySession("Session download started");
-};
+  notifySession(
+    includeSource
+      ? "Session includes Quint source"
+      : "Session download started",
+  );
+}
+el("save-session").onclick = () => saveSession(false);
+el("save-model").onclick = () => saveSession(true);
 let noticeTimer: number | undefined;
 function notifySession(text: string) {
   const notice = el("session-notice");
@@ -501,6 +506,7 @@ outcomes.onclick = () => {
 };
 document.onkeydown = (e) => {
   if (
+    el("recheck").hasAttribute("open") ||
     el("spec").hasAttribute("open") ||
     finder.open ||
     progressDialog.open ||
@@ -561,7 +567,17 @@ function openSpace(
   filename: string,
   saved?: Session,
   provenance?: Provenance,
+  model = saved?.model,
 ) {
+  snapshot = model;
+  el("model-tools").hidden = !model;
+  el("restore-model").hidden = !!provenance;
+  el("save-model").hidden = !provenance;
+  el("extend-model").hidden =
+    !provenance ||
+    !model ||
+    model.maxSteps >= 100 ||
+    !space.nodes.some((n) => n.limit === "depth");
   simulation = undefined;
   switchView("space");
   el("file").title = saved ? "Saved exploration · " + filename : filename;
@@ -599,6 +615,8 @@ function load(
   stops.clear();
   if (cursor === undefined) {
     explorer = undefined;
+    snapshot = undefined;
+    el("model-tools").hidden = true;
     simulation = flowPanel(runtime, parsed);
     el("source-toggle").hidden = true;
     el("source-toggle").onclick = null;
@@ -946,6 +964,41 @@ form.onsubmit = (event) => {
       : undefined,
   );
 };
+const recheck = document.querySelector<HTMLDialogElement>("#recheck")!;
+const message = recheck.querySelector("p")!;
+const dismiss = recheck.querySelector("button")!;
+recheck.oncancel = finish;
+dismiss.onclick = () => {
+  finish();
+  recheck.close();
+};
+function revisit(extend: boolean) {
+  if (!explorer || !snapshot || active) return;
+  stop();
+  const saved = currentSession();
+  const depth = snapshot.maxSteps + Number(extend);
+  el("recheck-title").textContent = extend
+    ? "Exploring to depth " + depth + "…"
+    : "Checking saved states…";
+  message.textContent =
+    "Running " + snapshot.entry + " and comparing the recorded path.";
+  dismiss.textContent = "Cancel";
+  recheck.showModal();
+  execute(snapshot.files, snapshot.entry, depth, {
+    invariant: saved.space.check?.name ?? "",
+    resume: { saved, extend },
+    onExplore: () => {
+      if (!extend) el("flow-toggle").click();
+      notifySession(
+        extend
+          ? "Explored to depth " + depth
+          : "Source and references restored",
+      );
+    },
+  });
+}
+el("restore-model").onclick = () => revisit(false);
+el("extend-model").onclick = () => revisit(true);
 function execute(
   files: typeof documents,
   file: string,
@@ -954,10 +1007,18 @@ function execute(
     | "structure"
     | {
         invariant: string;
+        resume?: { saved: Session; extend: boolean };
         onExplore?: (session: ReturnType<typeof mount>) => void;
       },
 ) {
   const discover = typeof exploration === "object";
+  const resume = discover ? exploration.resume : undefined;
+  function reportError(text: string) {
+    if (!resume) return fail(text);
+    el("recheck-title").textContent = "Exploration unchanged";
+    message.textContent = text;
+    dismiss.textContent = "Close";
+  }
   if (run.disabled) return;
   try {
     const worker = new Worker(new URL("./quint.worker.ts", import.meta.url), {
@@ -973,7 +1034,7 @@ function execute(
     const complete = (result: QuintResult) => {
       if (worker !== active?.worker) return;
       finish();
-      if ("error" in result) return fail(result.error);
+      if ("error" in result) return reportError(result.error);
       try {
         if ("spec" in result)
           return showStructure(
@@ -988,17 +1049,25 @@ function execute(
               : undefined,
           );
         if ("space" in result) {
+          const saved =
+            resume && resumeSession(resume.saved, result.space, resume.extend);
+          const flowOpen = !el("flow").hidden;
+          const sourceOpen = !el("run-source").hidden;
           const session = openSpace(
             result.space,
-            file,
-            undefined,
+            saved?.name ?? file,
+            saved,
             result.provenance,
+            { files: structuredClone(files), entry: file, maxSteps },
           );
+          if (resume?.extend && (flowOpen || sourceOpen))
+            el(flowOpen ? "flow-toggle" : "source-toggle").click();
           if (discover) exploration.onExplore?.(session);
         } else load(result.trace, file, undefined, result.runtime);
-        dialog.close();
+        if (resume) recheck.close();
+        else dialog.close();
       } catch (error) {
-        fail(String(error));
+        reportError(String(error));
       }
     };
     active = {
@@ -1025,7 +1094,7 @@ function execute(
     );
   } catch (error) {
     finish();
-    fail(String(error));
+    reportError(String(error));
   }
 }
 switchView("trace");

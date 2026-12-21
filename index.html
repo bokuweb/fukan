@@ -345,12 +345,27 @@
           </div>
           <div id="detail"></div>
         </div>
+        <div id="model-tools" hidden>
+          <button
+            id="save-model"
+            title="Include all Quint files from this exploration in the session"
+          >
+            Save with source
+          </button>
+          <button id="restore-model">Re-run saved model</button>
+          <button id="extend-model">Explore +1 step</button>
+        </div>
         <div id="report">
           <button id="attach">＋ Attach Tenkei report</button>
           <div id="failure"></div>
         </div>
       </aside>
     </main>
+    <dialog id="recheck" aria-labelledby="recheck-title">
+      <h2 id="recheck-title">Checking saved states…</h2>
+      <p role="status"></p>
+      <button>Cancel</button>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
