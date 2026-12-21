@@ -78,12 +78,9 @@
 
 #journey {
   margin-bottom: 10px;
-  gap: 12px;
+  gap: 5px;
   color: var(--muted);
   font-size: 12px;
-}
-#journey b {
-  font-weight: 550;
 }
 #trail {
   position: relative;

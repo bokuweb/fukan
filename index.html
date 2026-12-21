@@ -68,6 +68,16 @@
             required
           ></textarea>
         </div>
+        <label class="invariant-field"
+          >Invariant
+          <input
+            id="invariant"
+            placeholder="Optional val name"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <span>Explore checks this boolean val in each state.</span>
+        </label>
         <div id="quint-error" role="alert" hidden></div>
         <div class="controls">
           <label
@@ -114,6 +124,7 @@
             <button id="space-view">Map</button
             ><button id="trace-view" aria-pressed="true">Path</button
             ><button id="values-view">Values</button>
+            <button id="compare-view" hidden>Compare</button>
           </div>
           <button id="sample">Explore demo</button><span id="count"></span
           ><button
@@ -129,13 +140,30 @@
           </button>
           <select id="roots" aria-label="Initial state"></select>
         </div>
+        <div id="comparison" hidden></div>
         <div id="lanes" hidden></div>
         <div id="map" hidden></div>
         <div id="canvas"><div id="graph"></div></div>
         <footer>
           <div id="journey" hidden>
-            <b>Path</b>
+            <button
+              id="pin"
+              aria-pressed="false"
+              title="Pin this path to compare branches"
+            >
+              Pin path
+            </button>
             <div id="trail"></div>
+            <button
+              id="undo"
+              aria-label="Undo path change"
+              title="Undo path change (⌘/Ctrl Z)"
+            ></button>
+            <button
+              id="redo"
+              aria-label="Redo path change"
+              title="Redo path change (⌘/Ctrl Shift Z)"
+            ></button>
             <button
               id="reset"
               aria-label="Reset path"
@@ -177,6 +205,7 @@
             <div class="state-heading">
               <code id="state-id"></code><strong id="current-state"></strong>
             </div>
+            <button id="check-result" hidden></button>
             <div class="branch-header">
               Next transitions <span id="choice-count"></span>
             </div>

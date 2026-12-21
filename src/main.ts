@@ -23,6 +23,9 @@ import {
   Terminal,
   RotateCcw,
   Search,
+  Undo2,
+  Redo2,
+  GitCompare,
   Network,
   GitBranch,
   Route,
@@ -66,6 +69,9 @@ for (const [id, icon] of Object.entries({
   browse: FileCode2,
   demo: RotateCcw,
   reset: RotateCcw,
+  undo: Undo2,
+  redo: Redo2,
+  "compare-view": GitCompare,
   find: Search,
   sample: GitBranch,
   "space-view": Network,
@@ -85,7 +91,8 @@ el("download").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 let explorer: ReturnType<typeof mount> | undefined;
-type View = "space" | "trace" | "values";
+const modes = ["space", "trace", "values", "compare"] as const;
+type View = (typeof modes)[number];
 let view: View = "trace";
 let focusLanes: ((index: number) => void) | undefined;
 function switchView(next: View) {
@@ -93,18 +100,20 @@ function switchView(next: View) {
   el("map").hidden = el("spacebar").hidden = view !== "space";
   el("canvas").hidden = view !== "trace";
   el("lanes").hidden = view !== "values";
-  for (const mode of ["space", "trace", "values"]) {
+  el("comparison").hidden = view !== "compare";
+  for (const mode of modes) {
     el(mode + "-view").ariaPressed = String(view === mode);
   }
 }
-for (const mode of ["space", "trace", "values"] as const) {
+for (const mode of modes) {
   el(mode + "-view").onclick = () => {
+    if (mode === "compare") explorer?.pin();
     switchView(mode);
     draw();
   };
 }
 function draw() {
-  for (const id of ["space-view", "journey", "branch"])
+  for (const id of ["space-view", "journey", "branch", "compare-view"])
     el(id).hidden = !explorer;
   for (const id of ["sample", "count", "command-label", "command", "rail"])
     el(id).hidden = !!explorer;
@@ -223,6 +232,17 @@ document.onkeydown = (e) => {
     explorer &&
     !dialog.open &&
     (e.metaKey || e.ctrlKey) &&
+    e.key.toLowerCase() === "z" &&
+    !(e.target instanceof HTMLInputElement)
+  ) {
+    e.preventDefault();
+    el(e.shiftKey ? "redo" : "undo").click();
+    return;
+  }
+  if (
+    explorer &&
+    !dialog.open &&
+    (e.metaKey || e.ctrlKey) &&
     e.key.toLowerCase() === "k"
   ) {
     e.preventDefault();
@@ -252,16 +272,20 @@ function openSpace(space: Space, filename: string) {
   filter.ariaPressed = "false";
   explorer = mount(
     space,
-    (data) => load(data, filename, true),
+    (data, cursor) => load(data, filename, cursor),
+    () => {
+      if (view === "compare") el("space-view").click();
+    },
     (i) => select(i),
     inspect,
   );
   explorer.begin();
+  return explorer;
 }
-function load(data: unknown, filename: string, route = false) {
+function load(data: unknown, filename: string, cursor?: number) {
   const parsed = trace(data);
   parsed.forEach((s) => show(s));
-  if (!route) {
+  if (cursor === undefined) {
     explorer = undefined;
     switchView("trace");
     filter.ariaPressed = "false";
@@ -270,12 +294,13 @@ function load(data: unknown, filename: string, route = false) {
   states = parsed;
   name = filename;
   issue = undefined;
-  index = route ? states.length - 1 : 0;
+  index = cursor ?? 0;
   el("error").hidden = true;
   draw();
 }
 el("demo").onclick = () => {
   if (source.value === checkout) {
+    invariant.value = "";
     source.value = order;
     el("source-name").textContent = filename = "order.qnt";
     lineNumbers();
@@ -292,7 +317,7 @@ function choose(report: boolean) {
       const data = JSON.parse(await file.text());
       if (report) {
         issue = divergence(data, states);
-        if (view === "space") switchView("trace");
+        if (view === "space" || view === "compare") switchView("trace");
         index = issue.step;
         draw();
       } else load(data, file.name);
@@ -319,6 +344,7 @@ type QuintResult = { space: Space } | { trace: unknown } | { error: string };
 const dialog = document.querySelector("dialog")!;
 const source = el("source") as HTMLTextAreaElement;
 const model = el("model") as HTMLInputElement;
+const invariant = el("invariant") as HTMLInputElement;
 const steps = el("steps") as HTMLInputElement;
 const run = el("run") as HTMLButtonElement;
 const explore = document.querySelector<HTMLButtonElement>("#explore")!;
@@ -345,7 +371,7 @@ source.value = order;
 lineNumbers();
 
 function busy(label?: string) {
-  for (const control of [source, model, browse, steps, run, explore])
+  for (const control of [source, model, browse, steps, invariant, run, explore])
     control.disabled = !!label;
   run.textContent = label === "Running…" ? label : "Run";
   explore.textContent = label === "Exploring…" ? label : "Explore";
@@ -374,6 +400,7 @@ model.onchange = async () => {
       busy();
       return;
     }
+    invariant.value = "";
     source.value = contents;
     source.scrollTop = source.scrollLeft = 0;
     lineNumbers();
@@ -399,32 +426,51 @@ el("cancel").onclick = () => {
   dialog.close();
 };
 const form = dialog.querySelector("form")!;
-el("sample").onclick = () => {
+el("sample").onclick = () => demo();
+function demo(mode = "") {
   stop();
   dialog.showModal();
+  const checkName = mode === "?check" ? "noRefund" : "";
   if (source.value === order || source.value === checkout) {
+    invariant.value = checkName;
     source.value = checkout;
     el("source-name").textContent = filename = "checkout.qnt";
     steps.value = "5";
     lineNumbers();
   }
-  execute(true, checkout, "checkout.qnt", 5);
-};
+  execute(checkout, "checkout.qnt", 5, {
+    invariant: checkName,
+    onExplore: mode === "?compare" ? compareCheckout : undefined,
+  });
+}
+function compareCheckout(session: ReturnType<typeof mount>) {
+  for (const label of ["decline", "pay", "ship"]) session.followLabel(label);
+  session.pin();
+  select(2);
+  session.followLabel("refund");
+  el("compare-view").click();
+}
 form.onsubmit = (event) => {
   event.preventDefault();
   execute(
-    event.submitter === explore,
     source.value,
     filename,
     steps.valueAsNumber,
+    event.submitter === explore
+      ? { invariant: invariant.value.trim() }
+      : undefined,
   );
 };
 function execute(
-  discover: boolean,
   src: string,
   file: string,
   maxSteps: number,
+  exploration?: {
+    invariant: string;
+    onExplore?: (session: ReturnType<typeof mount>) => void;
+  },
 ) {
+  const discover = !!exploration;
   if (run.disabled) return;
   try {
     const worker = new Worker(new URL("./quint.worker.ts", import.meta.url), {
@@ -436,8 +482,10 @@ function execute(
       finish();
       if ("error" in result) return fail(result.error);
       try {
-        if ("space" in result) openSpace(result.space, file);
-        else load(result.trace, file);
+        if ("space" in result) {
+          const session = openSpace(result.space, file);
+          exploration?.onExplore?.(session);
+        } else load(result.trace, file);
         dialog.close();
       } catch (error) {
         fail(String(error));
@@ -453,7 +501,12 @@ function execute(
     worker.onerror = (e) =>
       complete({ error: e.message || "Quint failed to start." });
     worker.onmessage = ({ data }: MessageEvent<QuintResult>) => complete(data);
-    worker.postMessage({ source: src, maxSteps, explore: discover });
+    worker.postMessage({
+      source: src,
+      maxSteps,
+      explore: discover,
+      invariant: exploration?.invariant,
+    });
   } catch (error) {
     finish();
     fail(String(error));
@@ -461,4 +514,5 @@ function execute(
 }
 draw();
 
-if (location.search === "?explore") el("sample").click();
+if (["?explore", "?compare", "?check"].includes(location.search))
+  demo(location.search);
