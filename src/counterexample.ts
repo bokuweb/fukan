@@ -31,22 +31,23 @@ function icon(shape: typeof X) {
   return createElement(shape, { width: 15, height: 15, "aria-hidden": "true" });
 }
 
+const truth = {
+  passed: "True",
+  failed: "False",
+  unknown: "Unknown",
+  unevaluated: "Not evaluated",
+};
+
 function clause(test: Guard, previous: Guard | undefined, inputs: Set<string>) {
   const row = el("div", "", "clause");
   row.dataset.status = test.status;
-  const labels = {
-    passed: "True",
-    failed: "False",
-    unknown: "Unknown",
-    unevaluated: "Not evaluated",
-  };
-  const status = el("span", labels[test.status]);
+  const status = el("span", truth[test.status]);
   if (
     previous &&
     previous.status !== test.status &&
     previous.expression === test.expression
   ) {
-    status.prepend(el("small", labels[previous.status]), icon(ArrowRight));
+    status.prepend(el("small", truth[previous.status]), icon(ArrowRight));
   }
   if (test.children && test.operator) {
     row.classList.add("group");
@@ -92,12 +93,11 @@ function valueOrigin(
   step: number,
 ) {
   while (step > 0) {
-    const branches = data.byEdge[route.edges[step - 1]];
+    const edge = route.edges[step - 1];
+    const branches = data.byEdge[edge];
     if (branches.length !== 1) return { step };
-    const assignment = data.assignments?.[branches[0]].find(
-      (a) => a.target === key,
-    );
-    if (!assignment?.copy) return { step, assignment };
+    const assignment = data.assignments?.[edge]?.find((a) => a.target === key);
+    if (!assignment?.copy) return { step, assignment, branch: branches[0] };
     step--;
   }
   return { step };
@@ -258,8 +258,15 @@ export function explainViolation(
       dialog.scrollTop = 0;
       back.focus({ preventScroll: true });
 
+      const snapshots = new Map([[id, after]]);
+      function valuesAt(step: number) {
+        const state = ids[step];
+        if (!snapshots.has(state))
+          snapshots.set(state, fields(space.nodes[state].state));
+        return snapshots.get(state)!;
+      }
       function options(container: HTMLElement, keys: string[], step: number) {
-        const values = fields(space.nodes[ids[step]].state);
+        const values = valuesAt(step);
         for (const key of keys) {
           const button = el("button");
           button.append(el("code", key), el("b", show(values.get(key))));
@@ -278,12 +285,47 @@ export function explainViolation(
           container.append(button);
         }
       }
+      function condition(
+        test: Guard,
+        step: number,
+        kind?: "guard" | "decision",
+      ) {
+        const row = el("div", "", "history-condition");
+        const simple =
+          test.fields?.length === 1 && test.fields[0] === test.expression;
+        row.dataset.status = test.status;
+        if (kind) {
+          row.classList.add("history-" + kind);
+          const choice = {
+            passed: "Then branch",
+            failed: "Else branch",
+            unknown: "Condition",
+            unevaluated: "Condition",
+          };
+          const guard = test.status === "passed" ? "Guard passed" : "Guard";
+          row.append(
+            el("strong", kind === "guard" ? guard : choice[test.status]),
+          );
+        }
+        if (test.operator) {
+          row.append(
+            el("b", { all: "AND", any: "OR", not: "NOT" }[test.operator]),
+          );
+        } else if (test.expression && !simple) {
+          row.append(el("code", test.expression));
+        }
+        if (!simple && !(kind === "guard" && test.status === "passed"))
+          row.append(el("small", truth[test.status], test.status));
+        if (test.fields?.length) options(row, test.fields, step);
+        for (const child of test.children ?? [])
+          row.append(condition(child, step));
+        return row;
+      }
       function followInput(selected: HTMLElement, key: string, step: number) {
         const previewSteps = 8;
         for (let i = 0; i < previewSteps; i++) {
-          for (const option of selected.parentElement!.querySelectorAll(
-            "button",
-          ))
+          const group = selected.closest("li") ?? roots;
+          for (const option of group.querySelectorAll("button[aria-pressed]"))
             option.ariaPressed = String(option === selected);
           const origin = valueOrigin(evidence, route, key, step);
           const { assignment } = origin;
@@ -308,27 +350,38 @@ export function explainViolation(
             seek(destination);
           };
           line.append(
-            el(
-              "code",
-              key + " = " + show(fields(space.nodes[ids[step]].state).get(key)),
-            ),
+            el("code", key + " = " + show(valuesAt(step).get(key))),
             jump,
           );
           entry.append(line);
           if (!step) break;
-          if (!assignment) {
+          step--;
+          if (assignment) {
+            entry.append(
+              el("code", assignment.expression, "history-expression"),
+            );
+            for (const test of assignment.decisions ?? [])
+              entry.append(condition(test, step, "decision"));
+          } else {
             entry.append(
               el("small", "No unambiguous assignment for this step."),
             );
+          }
+          if (origin.branch !== undefined) {
+            const guard = evidence.byState[ids[step]][origin.branch];
+            if (!guard.unguarded) entry.append(condition(guard, step, "guard"));
+          }
+          if (!assignment) break;
+          if (assignment.inputs === null) {
+            entry.append(el("small", "Value inputs unknown"));
             break;
           }
-          entry.append(el("code", assignment.expression, "history-expression"));
           if (!assignment.inputs.length) {
-            entry.append(el("small", "No state inputs"));
+            if (!entry.querySelector("button[aria-pressed]"))
+              entry.append(el("small", "No state inputs"));
             break;
           }
           const inputs = el("div", "", "history-inputs");
-          step--;
           inputs.append(el("small", "Reads at step " + step));
           options(inputs, assignment.inputs, step);
           entry.append(inputs);

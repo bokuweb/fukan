@@ -3,6 +3,13 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?causes",
+    title: "Explain a decision",
+    description:
+      "Trace the rate selection and the checks that allowed a charge.",
+    diagram: `<path d="M36 36H65M95 36H108Q116 36 116 44V56H138" stroke-dasharray="4 4"/><g class="blue"><circle cx="26" cy="36" r="10"/><path d="M36 36H65M95 36H108Q116 36 116 28V16H138"/><path d="M80 21L95 36L80 51L65 36Z"/></g><g class="red"><rect x="138" y="6" width="30" height="20" rx="6"/></g><rect x="138" y="46" width="30" height="20" rx="6"/>`,
+  },
+  {
     mode: "?groups",
     title: "Group search conditions",
     description: "Combine AND and OR to find a risky release.",

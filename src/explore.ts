@@ -8,7 +8,7 @@ import {
   type RuntimeValue,
 } from "@informalsystems/quint/dist/src/runtime/impl/runtimeValue";
 import type { SourceMap } from "@informalsystems/quint/dist/src/parsing/quintParserFrontend";
-import { evidence } from "./provenance";
+import { evidence, type Assignment } from "./provenance";
 import type { Space } from "./space";
 import { action, show } from "./trace";
 import { canExpand, maxStates, maxTransitions } from "./frontier";
@@ -52,6 +52,7 @@ export function explore({
   const {
     data: provenance,
     guards,
+    writes,
     explainCheck,
   } = evidence(source, sourceMap, steps, table, invariant?.expr);
   const space: Space = {
@@ -66,7 +67,7 @@ export function explore({
   let remaining = maxEvaluations;
   let stateLimit = 128;
   let transitionLimit = 256;
-  const partial = new Map<number, Map<string, number[]>>();
+  const partial = new Map<number, Map<string, number>>();
 
   function intern(record: RuntimeValue, depth: number) {
     for (const name of evaluator.varNames())
@@ -96,12 +97,13 @@ export function explore({
     const source = from === undefined ? rv.mkRecord([]) : queue[from];
     const edges =
       (from === undefined ? undefined : partial.get(from)) ??
-      new Map<string, number[]>();
+      new Map<string, number>();
     if (from !== undefined) partial.set(from, edges);
     let limited: Space["nodes"][number]["limit"];
     for (const [index, expr] of branches.entries()) {
       const fallback = branches.length === 1 ? "step" : `step ${index + 1}`;
       const name = table.get(expr.id)?.name ?? fallback;
+      let branchWrites: Assignment[] | undefined;
       const picks: bigint[] = [];
       for (let attempt = 0; ; attempt++) {
         if (space.edges.length >= transitionLimit) return "transitions";
@@ -142,14 +144,18 @@ export function explore({
                 ? action(state, depth)
                 : name;
             const edge = `${to}:${label}`;
-            let origins = edges.get(edge);
-            if (!origins) {
-              origins = [];
-              edges.set(edge, origins);
+            const existing = edges.get(edge);
+            if (existing === undefined) {
+              edges.set(edge, space.edges.length);
               space.edges.push({ from, to, label });
-              provenance.byEdge.push(origins);
+              provenance.byEdge.push([index]);
+              provenance.assignments?.push(
+                (branchWrites ??= writes(index, space.nodes[from].state)),
+              );
+            } else if (!provenance.byEdge[existing].includes(index)) {
+              provenance.byEdge[existing].push(index);
+              if (provenance.assignments) provenance.assignments[existing] = [];
             }
-            if (!origins.includes(index)) origins.push(index);
           }
         }
         if (lastIncrementableDraw < 0) break;

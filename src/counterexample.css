@@ -270,14 +270,64 @@
     font-size: 15px;
   }
   .history-inputs,
+  .history-condition,
   .history-line {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
   }
+  .history-condition {
+    margin-top: 6px;
+    padding-left: 8px;
+    border-left: 2px solid var(--border);
+    &.history-guard,
+    &.history-decision {
+      --marker: var(--accent);
+      border-color: var(--marker);
+      border-radius: 2px 7px 7px 2px;
+      padding: 7px 9px;
+      background: color-mix(in srgb, var(--marker) 5%, var(--surface));
+      > strong {
+        color: var(--marker);
+      }
+    }
+    &.history-guard {
+      --marker: var(--muted);
+      &[data-status="passed"] {
+        --marker: var(--positive);
+      }
+    }
+    > b {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .history-condition:not(:has(> .history-condition)) {
+      border-left: none;
+      padding-left: 0;
+    }
+    button code {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    button b {
+      min-width: 0;
+    }
+
+    .history-condition {
+      flex-basis: 100%;
+      margin-top: 0;
+    }
+    button {
+      min-height: 26px;
+      padding: 3px 7px;
+    }
+  }
   .history-inputs {
     margin-top: 10px;
+  }
+  .history-condition,
+  .history-inputs {
     button {
       background: var(--surface);
       gap: 8px;

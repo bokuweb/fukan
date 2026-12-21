@@ -139,7 +139,19 @@ test("instance-specific inputs and reference links survive narrow dark mode", as
     '"Queues::East::Counter::count" = 1',
     '"Queues::East::Counter::count" = 0',
   ]);
-  await expect(dialog.locator(".history")).not.toContainText("West");
+  const change = dialog.locator(".history > li").first();
+  await expect(change.locator(".history-inputs")).not.toContainText("West");
+  await change
+    .locator(".history-guard")
+    .getByRole("button", { name: /West::Counter::count/ })
+    .click();
+  await expect(dialog.locator(".history-line code")).toHaveText([
+    '"Queues::East::Counter::count" = 2',
+    '"Queues::West::Counter::count" = 0',
+  ]);
+  expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(
+    true,
+  );
   await dialog.getByRole("button", { name: "Back to violation" }).click();
   await dialog.getByRole("button", { name: "References" }).click();
   await expect(page.locator(".read-paths")).toContainText("withinLimit");
