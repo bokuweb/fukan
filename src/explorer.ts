@@ -248,6 +248,9 @@ export function mount(
     space.nodes.map((n) => n.state),
     {
       space,
+      provenance,
+      reveal: panel?.reveal,
+      locate: map.locate,
       take,
       highlight: (edge) => {
         map.highlight(edge);

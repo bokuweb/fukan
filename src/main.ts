@@ -4,6 +4,7 @@ import { watch, showValue } from "./watch";
 import "./motion.css";
 import "./session.css";
 import { parseSession, type Session } from "./session";
+import guards from "../examples/guards.qnt?raw";
 import dispatch from "../examples/dispatch.qnt?raw";
 import type { RunPlan } from "./guide-run";
 import checkout from "../examples/checkout.qnt?raw";
@@ -870,6 +871,7 @@ function demo(mode = "") {
   if (["?flow", "?instances", "?nested"].includes(mode))
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
+    "?guards": () => el("flow-toggle").click(),
     "?source": () => el("source-toggle").click(),
     "?guide": (session) => {
       showWatch("observation.fee");
@@ -895,12 +897,18 @@ function demo(mode = "") {
   dialog.showModal();
   const checkName = mode === "?check" ? "noRefund" : "";
   const guidedDemo = mode === "?guide";
-  const modelSource = guidedDemo ? dispatch : checkout;
-  const file = guidedDemo ? "dispatch.qnt" : "checkout.qnt";
+  const modelSource =
+    mode === "?guards" ? guards : guidedDemo ? dispatch : checkout;
+  const file =
+    mode === "?guards"
+      ? "guards.qnt"
+      : guidedDemo
+        ? "dispatch.qnt"
+        : "checkout.qnt";
   const depth = guidedDemo ? 8 : 5;
   if (
     documents.length < 2 &&
-    [order, checkout, dispatch].includes(source.value)
+    [order, checkout, dispatch, guards].includes(source.value)
   ) {
     invariant.value = checkName;
     source.value = modelSource;
@@ -1035,7 +1043,10 @@ function projectDemo(mode: string) {
     .filter(([path]) => path.startsWith(folder))
     .map(([path, source]) => ({ path: path.slice(folder.length), source }));
   const check = queues ? "bothSafe" : "stockSafe";
-  if (!documents.length && [order, checkout, dispatch].includes(source.value)) {
+  if (
+    !documents.length &&
+    [order, checkout, dispatch, guards].includes(source.value)
+  ) {
     loadFiles(project);
     invariant.value = check;
   }
@@ -1074,6 +1085,7 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?guards",
     "?explore",
     "?source",
     "?guide",
