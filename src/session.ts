@@ -1,3 +1,4 @@
+import { maxStates, maxTransitions } from "./frontier.ts";
 import type { Route } from "./routes";
 import type { Space } from "./space";
 
@@ -16,6 +17,8 @@ export type Session = {
     files: { path: string; source: string }[];
     entry: string;
     maxSteps: number;
+    initialSteps?: number;
+    expansions?: number[][];
   };
 };
 
@@ -51,9 +54,9 @@ function validateSpace(value: unknown): asserts value is Space {
   requireValid(
     Array.isArray(nodes) &&
       nodes.length > 0 &&
-      nodes.length <= 128 &&
+      nodes.length <= maxStates &&
       Array.isArray(edges) &&
-      edges.length <= 256 &&
+      edges.length <= maxTransitions &&
       Array.isArray(vars) &&
       vars.every((name) => typeof name === "string") &&
       typeof initialLimited === "boolean",
@@ -122,10 +125,13 @@ function validateRoute(value: unknown, space: Space): asserts value is Route {
   }
 }
 
-function validateModel(value: unknown): asserts value is Session["model"] {
+function validateModel(
+  value: unknown,
+  size: number,
+): asserts value is Session["model"] {
   if (value === undefined) return;
   requireValid(record(value), "the saved model");
-  const { files, entry, maxSteps } = value;
+  const { files, entry, maxSteps, initialSteps, expansions } = value;
   requireValid(
     Array.isArray(files) &&
       files.every(
@@ -138,7 +144,14 @@ function validateModel(value: unknown): asserts value is Session["model"] {
       new Set(files.map((file) => file.path)).size === files.length &&
       files.some((file) => file.path === entry) &&
       index(maxSteps, 101) &&
-      maxSteps > 0,
+      maxSteps > 0 &&
+      ((initialSteps === undefined && expansions === undefined) ||
+        (index(initialSteps, maxSteps + 1) &&
+          initialSteps > 0 &&
+          Array.isArray(expansions) &&
+          expansions.length > 0 &&
+          expansions.length <= size &&
+          expansions.every((batch) => ids(batch, size) && batch.length))),
     "the saved model",
   );
 }
@@ -158,7 +171,6 @@ export function parseSession(data: unknown): Session {
     watched,
     model,
   } = data;
-  validateModel(model);
   requireValid(
     typeof name === "string" &&
       (watched === undefined || typeof watched === "string") &&
@@ -170,6 +182,7 @@ export function parseSession(data: unknown): Session {
     "the view",
   );
   validateSpace(space);
+  validateModel(model, space.nodes.length);
   validateRoute(route, space);
   if (pinned !== undefined) validateRoute(pinned, space);
   requireValid(index(cursor, route.edges.length + 1), "the selected step");
@@ -203,24 +216,25 @@ export function parseSession(data: unknown): Session {
 export function resumeSession(
   saved: Session,
   space: Space,
-  extend: boolean,
+  batch?: number[],
 ): Session {
   const old = saved.space;
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
-  const expanding = (id: number) => extend && old.nodes[id]?.limit === "depth";
+  const expanding = new Set(batch);
   const compatible =
     same(old.vars, space.vars) &&
     same(old.roots, space.roots) &&
     old.initialLimited === space.initialLimited &&
     old.check?.name === space.check?.name &&
-    (extend || old.nodes.length === space.nodes.length) &&
+    (batch || old.nodes.length === space.nodes.length) &&
     old.nodes.every(({ depth, state, limit }, id) => {
       const next = space.nodes[id];
       return (
-        next?.depth === depth &&
+        next &&
+        (next.depth === depth || (batch && next.depth < depth)) &&
         same(next.state, state) &&
-        (expanding(id) || next.limit === limit) &&
+        (expanding.has(id) || next.limit === limit) &&
         old.check?.violations.includes(id) ===
           space.check?.violations.includes(id)
       );
@@ -231,9 +245,7 @@ export function resumeSession(
     }) &&
     space.edges
       .slice(old.edges.length)
-      .every(
-        ({ from }) => extend && (from >= old.nodes.length || expanding(from)),
-      );
+      .every(({ from }) => expanding.has(from));
   if (!compatible)
     throw Error(
       "The new exploration does not match the saved states and transitions.",

@@ -11,7 +11,10 @@ import { bindingPath } from "./instances";
 import type { Runtime } from "./provenance";
 import { explore } from "./explore";
 
+let expand: ((ids: number[]) => unknown) | undefined;
+
 type Request =
+  | { expand: number[] }
   | { files: { path: string; source: string }[]; structure: true }
   | {
       structure?: false;
@@ -19,10 +22,16 @@ type Request =
       entry: string;
       maxSteps: number;
       explore?: boolean;
+      expansions?: number[][];
       invariant?: string;
     };
 
 function run(request: Request) {
+  if ("expand" in request) {
+    if (!expand) throw Error("Run Explore before expanding a state.");
+    return expand(request.expand);
+  }
+  expand = undefined;
   if (request.structure) return { spec: parseProject(request.files) };
   const { ids, project, parsed, range, check } = resolveProject(
     request.files,
@@ -170,7 +179,7 @@ function run(request: Request) {
       .map((d) => sites.get(d.id)!.name);
     const predicate =
       def?.kind === "def" && name ? { name, expr: def.expr } : undefined;
-    const result = explore({
+    const { space, provenance, expandFrontier } = explore({
       source,
       sourceMap: parsed.sourceMap,
       evaluator,
@@ -185,15 +194,21 @@ function run(request: Request) {
       check,
       invariant: predicate,
     });
-    return {
-      ...result,
+    const snapshot = () => ({
+      space,
       provenance: {
-        ...result.provenance,
+        ...provenance,
         ...runtime(),
         checkInstance: instance,
         checkStart: def ? range(def).start : undefined,
       },
+    });
+    for (const ids of request.expansions ?? []) expandFrontier(ids);
+    expand = (ids) => {
+      expandFrontier(ids);
+      return snapshot();
     };
+    return snapshot();
   }
   const outcome = evaluator.simulate(
     init,
@@ -223,6 +238,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
   try {
     self.postMessage(run(data));
   } catch (error) {
+    expand = undefined;
     self.postMessage({
       error: error instanceof Error ? error.message : String(error),
     });

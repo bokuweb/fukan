@@ -11,9 +11,8 @@ import type { SourceMap } from "@informalsystems/quint/dist/src/parsing/quintPar
 import { evidence } from "./provenance";
 import type { Space } from "./space";
 import { action, show } from "./trace";
+import { canExpand, maxStates, maxTransitions } from "./frontier";
 
-const maxStates = 128;
-const maxTransitions = 256;
 const maxChoices = 128;
 const maxEvaluations = 8192;
 
@@ -66,6 +65,9 @@ export function explore({
   const queue: RuntimeValue[] = [];
   const seen = new Map<string, number>();
   let remaining = maxEvaluations;
+  let stateLimit = 128;
+  let transitionLimit = 256;
+  const partial = new Map<number, Map<string, number[]>>();
 
   function intern(record: RuntimeValue, depth: number) {
     for (const name of evaluator.varNames())
@@ -80,11 +82,12 @@ export function explore({
     const canonicalStateKey = show(state);
     const existing = seen.get(canonicalStateKey);
     if (existing !== undefined) return existing;
-    if (queue.length === maxStates) return;
+    if (queue.length === stateLimit) return;
     const id = queue.length;
     seen.set(canonicalStateKey, id);
     queue.push(record);
-    space.nodes.push({ state, depth });
+    space.nodes.push({ state, depth, limit: "depth" });
+    provenance.byState.push(steps.map(() => ({ status: "unevaluated" })));
     if (!depth) space.roots.push(id);
     return id;
   }
@@ -92,14 +95,17 @@ export function explore({
   function expand(branches: QuintEx[], from?: number) {
     const depth = from === undefined ? 0 : space.nodes[from].depth + 1;
     const source = from === undefined ? rv.mkRecord([]) : queue[from];
-    const edges = new Map<string, number[]>();
+    const edges =
+      (from === undefined ? undefined : partial.get(from)) ??
+      new Map<string, number[]>();
+    if (from !== undefined) partial.set(from, edges);
     let limited: Space["nodes"][number]["limit"];
     for (const [index, expr] of branches.entries()) {
       const fallback = branches.length === 1 ? "step" : `step ${index + 1}`;
       const name = table.get(expr.id)?.name ?? fallback;
       const picks: bigint[] = [];
       for (let attempt = 0; ; attempt++) {
-        if (space.edges.length >= maxTransitions) return "transitions";
+        if (space.edges.length >= transitionLimit) return "transitions";
         if (!remaining) return "choices";
         if (attempt === maxChoices) {
           limited ??= "choices";
@@ -144,7 +150,7 @@ export function explore({
               space.edges.push({ from, to, label });
               provenance.byEdge.push(origins);
             }
-            if (origins.at(-1) !== index) origins.push(index);
+            if (!origins.includes(index)) origins.push(index);
           }
         }
         if (lastIncrementableDraw < 0) break;
@@ -162,23 +168,61 @@ export function explore({
         ? "No initial state within the exploration limits."
         : "init did not produce a state.",
     );
-  for (const [from, node] of space.nodes.entries()) {
-    provenance.byState.push(steps.map(() => ({ status: "unevaluated" })));
-    const limit = node.depth === maxSteps ? "depth" : expand(steps, from);
+  function expandState(id: number) {
+    const node = space.nodes[id];
+    const limit = expand(steps, id);
+    if (limit !== "states" && limit !== "transitions") partial.delete(id);
     if (limit) node.limit = limit;
+    else delete node.limit;
   }
-  if (invariant) {
-    const violations: number[] = [];
-    for (const [id, record] of queue.entries()) {
+
+  for (const [id, node] of space.nodes.entries()) {
+    if (!remaining) break;
+    if (node.depth < maxSteps) expandState(id);
+  }
+
+  if (invariant) space.check = { name: invariant.name, violations: [] };
+  function checkNewStates(start: number) {
+    if (!invariant || !space.check) return;
+    for (let id = start; id < queue.length; id++) {
+      const record = queue[id];
       evaluator.trace.reset();
       evaluator.ctx.varStorage.fromRecord(record);
       const result = evaluator.evaluate(invariant.expr);
       if (result.isLeft()) check([result.value]);
       else if (result.value.kind !== "bool")
         throw Error(`Invariant "${invariant.name}" must return a Boolean.`);
-      else if (!result.value.value) violations.push(id);
+      else if (!result.value.value) space.check.violations.push(id);
     }
-    space.check = { name: invariant.name, violations };
   }
-  return { space, provenance };
+  checkNewStates(0);
+
+  function expandFrontier(ids: number[]) {
+    if (
+      !ids.length ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => !Number.isInteger(id) || !canExpand(space, id))
+    )
+      throw Error("Choose unexpanded states within the exploration limits.");
+    stateLimit = maxStates;
+    transitionLimit = maxTransitions;
+    remaining = maxEvaluations;
+    const start = queue.length;
+    for (const id of ids) {
+      if (!remaining) break;
+      expandState(id);
+    }
+    const outgoing = space.nodes.map((): number[] => []);
+    for (const { from, to } of space.edges) outgoing[from].push(to);
+    const reached = new Set(space.roots);
+    for (const from of reached) {
+      for (const to of outgoing[from]) {
+        if (reached.has(to)) continue;
+        reached.add(to);
+        space.nodes[to].depth = space.nodes[from].depth + 1;
+      }
+    }
+    checkNewStates(start);
+  }
+  return { space, provenance, expandFrontier };
 }
