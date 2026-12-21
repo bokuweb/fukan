@@ -133,6 +133,7 @@
       <p>Choose a state to trace a shortest path from an initial state.</p>
     </dialog>
     <dialog id="progress-dialog" aria-label="Exploration progress"></dialog>
+    <dialog id="fork" aria-label="Branch outcomes"></dialog>
     <dialog id="gallery" aria-label="Example gallery"></dialog>
     <main>
       <div id="tools">
@@ -244,6 +245,15 @@
             <button id="check-result" hidden></button>
             <div class="branch-header">
               Next transitions <span id="choice-count"></span>
+              <button
+                id="outcomes"
+                aria-haspopup="dialog"
+                aria-controls="fork"
+                title="Compare outcomes (C)"
+                aria-keyshortcuts="C"
+              >
+                Outcomes
+              </button>
             </div>
             <div id="choices"></div>
             <div id="limit" role="status"></div>

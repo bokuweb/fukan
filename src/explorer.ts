@@ -21,6 +21,7 @@ import {
   type Route,
 } from "./routes";
 import { fields, show, title, type State } from "./trace";
+import { showFork } from "./fork";
 import { drawMap } from "./map";
 import "./explorer.css";
 import { drawComparison } from "./compare";
@@ -82,6 +83,7 @@ export function mount(
     if (pinned !== value) focusComparison = undefined;
     pinned = value;
     pinButton.ariaPressed = String(!!pinned);
+    pinButton.ariaLabel = pinned ? "Pinned" : "Pin path";
     pinButton.title = pinned
       ? "Unpin path"
       : "Pin this path to compare branches";
@@ -159,6 +161,13 @@ export function mount(
     };
   }
   const choices = byId("choices");
+  const outgoing = space.nodes.map((): number[] => []);
+  space.edges.forEach(({ from }, i) => outgoing[from].push(i));
+  function seekBranch(direction: -1 | 1) {
+    for (let i = cursor + direction; i >= 0 && i < ids.length; i += direction) {
+      if (outgoing[ids[i]].length > 1) return seek(i);
+    }
+  }
   const trail = byId("trail");
   const limit = byId("limit");
   const rootSelect = document.querySelector<HTMLSelectElement>("#roots")!;
@@ -275,6 +284,11 @@ export function mount(
       chip.title =
         (i ? space.edges[route.edges[i - 1]].label + " → " : "") +
         title(space.nodes[id].state, id);
+      const count = outgoing[id].length;
+      if (count > 1) {
+        chip.prepend(icon(GitFork));
+        chip.title += " · " + count + " transitions (Shift + ← / →)";
+      }
       chip.onclick = () => seek(i);
       trail.append(chip);
     }
@@ -316,8 +330,8 @@ export function mount(
     byId("state-id").textContent = "S" + id;
     choices.replaceChildren();
     choices.scrollTop = 0;
-    space.edges.forEach((edge, i) => {
-      if (edge.from !== id) return;
+    for (const i of outgoing[id]) {
+      const edge = space.edges[i];
       const dest = space.nodes[edge.to].state;
       const btn = document.createElement("button");
       btn.dataset.edge = String(i);
@@ -371,8 +385,9 @@ export function mount(
         }
       }
       choices.append(btn);
-    });
-    const n = choices.childElementCount;
+    }
+    const n = outgoing[id].length;
+    byId("outcomes").hidden = n < 2;
     byId("choice-count").textContent = String(n);
     limit.hidden = !!n && !node.limit;
     limit.replaceChildren(
@@ -391,6 +406,11 @@ export function mount(
   return {
     select,
     watch: map.watch,
+    seekBranch,
+    outcomes: () => {
+      const id = ids[cursor];
+      showFork(space, id, outgoing[id], taken, take);
+    },
     search,
     labels: () => route.edges.map((i) => space.edges[i].label),
     pin: () => setPin(pinned ?? route),
