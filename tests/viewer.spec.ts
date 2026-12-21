@@ -36,3 +36,23 @@ test("mobile layout and invalid file recovery", async ({ page }) => {
   await expect(page.locator(".selected")).toBeInViewport();
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(375);
 });
+test("the graph, timeline and change filter follow the selected step", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.locator("#filter").click();
+  await expect(page.locator("#detail")).not.toContainText(
+    "observation.shipped",
+  );
+  await page.getByRole("button", { name: /STEP 04/ }).click();
+  await expect(page.locator("#detail")).toContainText("observation.shipped");
+  await expect(page.getByRole("slider")).toHaveValue("4");
+  await page.getByRole("slider").press("ArrowLeft");
+  await expect(page.locator("[aria-current=step]")).toContainText("Packed");
+  await expect(page.locator(".beam")).toHaveCount(0);
+  await page.locator("#speed").selectOption("2");
+  await page.locator("#play").click();
+  await expect(page.locator("[aria-current=step]")).toContainText("Delivered");
+  await expect(page.locator("#play")).toHaveText("Play");
+});

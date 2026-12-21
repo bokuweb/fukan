@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 
 test("simulate the order model and locate the shipping divergence", async ({
@@ -17,6 +18,26 @@ test("simulate the order model and locate the shipping divergence", async ({
     "Delivered",
   ]);
   await expect(page.locator("#step")).toHaveText("Step 0");
+  const event = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save ITF" }).click();
+  const file = await event;
+  expect(file.suggestedFilename()).toBe("order.itf.json");
+  const saved = await readFile(await file.path());
+  const result = JSON.parse(saved.toString());
+  expect(result["#meta"]).toMatchObject({ format: "ITF", status: "ok" });
+  const reference = JSON.parse(
+    await readFile("examples/order.itf.json", "utf8"),
+  );
+  expect(result.states).toEqual(reference.states);
+  await page.locator("#open").click();
+  await page
+    .locator("header input[type=file]")
+    .setInputFiles({
+      name: "saved.itf.json",
+      mimeType: "application/json",
+      buffer: saved,
+    });
+  await expect(page.locator("#file")).toHaveText("saved.itf.json");
   await page.locator("#attach").click();
   await page
     .locator("header input[type=file]")

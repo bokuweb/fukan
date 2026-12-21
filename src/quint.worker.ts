@@ -74,7 +74,7 @@ function simulate({ source, maxSteps }: Request) {
   if (!states?.length) throw new Error("init did not produce a state.");
   const trace = toItf(evaluator.varNames(), states);
   if (trace.isLeft()) throw new Error(trace.value);
-  return trace.value;
+  return { "#meta": { format: "ITF", status: outcome.status }, ...trace.value };
 }
 
 self.onmessage = ({ data }: MessageEvent<Request>) => {

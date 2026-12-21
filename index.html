@@ -3,33 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="/fukan.svg" />
     <title>Fukan · Trace explorer</title>
   </head>
   <body>
     <header>
-      <svg width="32" height="32" viewBox="0 0 32 32" fill="#6253dd">
-        <path d="M1 9 16 1 31 9 16 17Z" />
-        <path d="M1 16 6 13.4 16 19 26 13.4 31 16 16 24Z" opacity=".7" />
-        <path d="M1 23 6 20.4 16 26 26 20.4 31 23 16 31Z" opacity=".4" />
-      </svg>
-      <strong>Fukan</strong><span class="sub">Trace explorer</span>
+      <img src="/fukan.svg" width="30" height="30" alt="" /><strong
+        >Fukan</strong
+      ><span class="sub">Trace explorer</span>
       <button id="demo">Example</button>
-      <button id="quint">Run Quint</button>
-      <button id="open" class="primary">↑ &nbsp; Open ITF</button>
+      <button id="open">Open ITF</button
+      ><button id="quint" class="primary">Run Quint</button>
       <input type="file" hidden accept=".json,.itf" />
     </header>
     <div id="error" role="alert" hidden></div>
     <dialog aria-labelledby="quint-title">
       <form>
         <h2 id="quint-title">Run Quint</h2>
-        <label for="source">Quint source</label>
+        <p>
+          Use a standalone module with <code>init</code> and
+          <code>step</code> actions.
+        </p>
+        <div class="sourcebar">
+          <label for="source" id="source-name">order.qnt</label
+          ><button type="button" id="browse">Open .qnt</button>
+        </div>
         <input
           id="model"
+          hidden
           type="file"
           accept=".qnt"
           aria-label="Open Quint file"
         />
-        <textarea id="source" spellcheck="false" required></textarea>
+        <div class="editor">
+          <pre id="lines" aria-hidden="true"></pre>
+          <textarea
+            id="source"
+            aria-label="Quint source"
+            wrap="off"
+            spellcheck="false"
+            autocapitalize="off"
+            required
+          ></textarea>
+        </div>
         <div id="quint-error" role="alert" hidden></div>
         <div class="controls">
           <label
@@ -43,27 +59,63 @@
               required
           /></label>
           <button id="cancel" type="button">Cancel</button>
-          <button id="run" class="primary">Run</button>
+          <button id="run" title="Run (Ctrl or ⌘ + Enter)" class="primary">
+            Run
+          </button>
         </div>
       </form>
     </dialog>
     <main>
       <section>
-        <nav><b id="file"></b><span id="count"></span></nav>
+        <nav>
+          <span id="file-icon"></span><b id="file"></b><span id="count"></span
+          ><button
+            id="download"
+            title="Save ITF"
+            aria-label="Save ITF"
+          ></button>
+        </nav>
         <div id="canvas"><div id="graph"></div></div>
         <footer>
-          <div id="rail"></div>
+          <div id="rail">
+            <input aria-label="Trace step" type="range" min="0" />
+            <div id="ticks"></div>
+          </div>
           <div class="controls">
-            <button id="prev" aria-label="Previous step">◀</button
-            ><button id="play">Play</button
-            ><button id="next" aria-label="Next step">▶</button
-            ><code id="position"></code>
+            <button
+              id="prev"
+              aria-label="Previous step"
+              title="Previous step (←)"
+            ></button>
+            <button id="play" title="Play or pause (Space)"></button>
+            <button
+              id="next"
+              aria-label="Next step"
+              title="Next step (→)"
+            ></button>
+            <code id="position"></code>
+            <select id="speed" aria-label="Playback speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
           </div>
         </footer>
       </section>
       <aside>
-        <nav><b>Inspector</b><code id="step"></code></nav>
-        <div id="detail"></div>
+        <nav>
+          <span id="panel-icon"></span><b>Inspector</b><code id="step"></code>
+        </nav>
+        <div id="inspect">
+          <small>Command</small>
+          <h2 id="command"></h2>
+          <div class="labels">
+            <b>Variables</b
+            ><button id="filter" aria-pressed="false">Changes</button>
+          </div>
+          <div id="detail"></div>
+        </div>
         <div id="report">
           <button id="attach">＋ Attach Tenkei report</button>
           <div id="failure"></div>
