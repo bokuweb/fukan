@@ -19,7 +19,7 @@ Choose **Attach Tenkei report** and select [examples/order.tenkei.json](examples
 
 Open **Examples** to choose a scenario. Append `?workspace` to the local URL to start at **Paid** after a decline and retry. The cards show where `observation.paid` changed and what a refund would do to it.
 
-![Seven interactive examples](docs/gallery.png)
+![Interactive examples](docs/gallery.png)
 
 ## Read a specification without running it
 
@@ -60,7 +60,23 @@ Append `?project` to open the [four-file example](examples/project). For a local
 
 ![Following an invariant through two definitions to Stock::reserved](docs/references.png)
 
-Fukan resolves relative imports only within the selected files. Folder selection preserves subdirectories. Module names must be unique across the project. Missing targets and cycles appear in the module map. In a multi-file project, modules independent of those issues remain available. **Run** and **Explore** still use only the current file.
+Fukan resolves relative imports only within the selected files. Folder selection preserves subdirectories. Module names must be unique across the project. Missing targets and cycles appear in the module map. In a multi-file project, modules independent of those issues remain available. **Run** and **Explore** start at the selected entry file and follow its imports.
+
+## Run and explore a project
+
+Choose **Examples → Trace a stock check** or append `?flow` to try [the three-file fulfillment model](examples/fulfillment). The demo starts after reserving one of two units.
+
+1. In **Flow**, select **express**. The map previews the transition without changing your path. Express shipping would take both units, leaving one reservation unfilled.
+2. Select the **stockSafe** card. The diagram shows `onHand` falling from 2 to 0 while `reserved` stays at 1. Choose a variable to open its declaration in `lib/inventory.qnt`.
+3. Press **Esc** and preview **ship**. It fulfills the reservation and leaves the check passing. Choose **Take ship** to commit the transition.
+
+![Preview of the express shipment and the failing stock check](docs/flow.png)
+
+![Values read by the stock invariant during the preview](docs/flow-check.png)
+
+To run the example yourself, choose **Run Quint → Folder** and select `examples/fulfillment`. Set **Entry file** to `main.qnt`. Switching editor files leaves this choice intact. **Run** samples one path. **Explore** enumerates reachable states within the configured bounds. Enter `stockSafe` to check it during exploration. Imported checks can use qualified names such as `Policy::safe` when the import uses that alias.
+
+Both modes use the in-memory edits at execution time. Choose **Flow** and select a variable to see references from that snapshot. If two modules declare the same variable name, their state keys include the defining module. The reference view groups parameterized instances by their original declaration. Saved sessions and ITF downloads omit the source snapshot.
 
 ## Run to a decision
 
@@ -90,7 +106,7 @@ The theme selector in the header follows the system by default and remembers **L
 
 ![Variable histories with the payment retry selected](docs/values.png)
 
-For your own model, choose **Run Quint**, load a standalone module and choose **Explore**. Fukan searches breadth first from the initial states. **Max steps** bounds the depth. The worker also caps each search at 128 states, 256 transitions, 128 attempts per alternative per expansion and 8,192 evaluations overall. **Partial** means some branches may remain unexplored. A cutoff does not establish that a state is terminal. Exploration does not prove invariants.
+For your own model, choose **Run Quint**, load the model files and choose **Explore**. Fukan searches breadth first from the initial states. **Max steps** bounds the depth. The worker also caps each search at 128 states, 256 transitions, 128 attempts per alternative per expansion and 8,192 evaluations overall. **Partial** means some branches may remain unexplored. A cutoff does not establish that a state is terminal. Exploration does not prove invariants.
 
 ## Choose a branch
 
@@ -149,11 +165,11 @@ Open `?check` to explore the checkout with `noRefund` enabled. The model allows 
 
 ![A shortest path to a state that violates noRefund](docs/check.png)
 
-In **Run Quint**, enter the name of a Boolean `val` or `invariant` from the last module in **Invariant** and choose **Explore**. Fukan evaluates it on each discovered state, including initial states and states at the depth limit. Use **Next violation** to cycle through failures. A clean result covers only the states checked. **Run** samples a trace without checking the invariant.
+In **Run Quint**, enter the name of a Boolean `val` or `invariant` visible from the entry module in **Invariant** and choose **Explore**. Fukan evaluates it on each discovered state, including initial states and states at the depth limit. Use **Next violation** to cycle through failures. A clean result covers only the states checked. **Run** samples a trace without checking the invariant.
 
 ## Run a Quint model
 
-1. Choose **Run Quint**. Edit the example or choose **Open .qnt** to load a local file.
+1. Choose **Run Quint**. Edit the example, choose **Open .qnt** for files in one directory or choose **Folder** for nested imports.
 2. Set **Max steps** between 1 and 100. The initial state counts as step 0.
 3. Choose **Run** or press Cmd+Enter or Ctrl+Enter in the editor.
 4. Select a card to inspect its variables.
@@ -161,7 +177,7 @@ In **Run Quint**, enter the name of a Boolean `val` or `invariant` from the last
 
 Try setting the limit to 2 on the order example. The trace ends at **Paid** after the failed payment and retry. Run it again with a limit of 5 to reach **Delivered**.
 
-Use a standalone module with `init` and `step` actions. Each run samples one execution in a browser worker with a 30-second timeout. Other branches may exist. Fukan does not load imports from disk. A successful run replaces the trace and clears the attached report. If a run fails, you can correct the source or cancel to return to the previous trace.
+The last module of the entry file must define or import parameterless `init` and `step` actions. Each run samples one execution in a browser worker with a 30-second timeout. Other branches may exist. Fukan resolves imports only from files you selected. A successful run replaces the trace and clears the attached report. If a run fails, you can correct the source or cancel to return to the previous trace.
 
 ## Open your own trace
 

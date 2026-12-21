@@ -1,3 +1,4 @@
+import type { LookupTable } from "@informalsystems/quint/dist/src/names/base";
 import type { QuintEx } from "@informalsystems/quint/dist/src/ir/quintIr";
 import type { SourceMap } from "@informalsystems/quint/dist/src/parsing/quintParserFrontend";
 import { record, show, type State } from "./trace";
@@ -9,31 +10,45 @@ export type Guard = {
   expected?: string;
 };
 
-export type Provenance = {
-  source: string;
+export type Runtime = {
+  project: ReturnType<typeof import("./project").parseProject>;
+  entry: string;
+  bindings: { name: string; start: number }[];
+  checkStart?: number;
+};
+export type Provenance = Runtime & Evidence;
+type Evidence = {
   branches: { start: number; end: number }[];
   byEdge: number[][];
   byState: Guard[][];
 };
 
-function read(expr: QuintEx, state: State): unknown {
-  if (expr.kind === "name" && Object.hasOwn(state, expr.name))
-    return state[expr.name];
+function read(expr: QuintEx, state: State, table: LookupTable): unknown {
+  if (expr.kind === "name") {
+    const definition = table.get(expr.id);
+    if (definition?.kind === "var" && Object.hasOwn(state, definition.name))
+      return state[definition.name];
+  }
   if (expr.kind === "app" && expr.opcode === "field") {
     const [base, key] = expr.args;
-    const value = read(base, state);
+    const value = read(base, state, table);
     if (record(value) && key.kind === "str" && Object.hasOwn(value, key.value))
       return value[key.value];
   }
 }
 
-function explain(expr: QuintEx, state: State, expression: string): Guard {
+function explain(
+  expr: QuintEx,
+  state: State,
+  expression: string,
+  table: LookupTable,
+): Guard {
   if (expr.kind !== "app" || !["eq", "neq"].includes(expr.opcode))
     return { status: "unknown" };
   const [left, right] = expr.args;
   if (right.kind !== "bool" && right.kind !== "str" && right.kind !== "int")
     return { status: "unknown", expression };
-  const value = read(left, state);
+  const value = read(left, state, table);
   if (value === undefined) return { status: "unknown", expression };
   const actual = show(value);
   const expected =
@@ -67,6 +82,7 @@ export function evidence(
   source: string,
   sourceMap: SourceMap,
   steps: QuintEx[],
+  table: LookupTable,
 ) {
   const range = sourceRanges(source, sourceMap);
   const guards = steps.map((step) => {
@@ -75,10 +91,9 @@ export function evidence(
     if (!expr) return () => ({ status: "unknown" }) as const;
     const { start, end } = range(expr);
     const expression = source.slice(start, end);
-    return (state: State) => explain(expr, state, expression);
+    return (state: State) => explain(expr, state, expression, table);
   });
-  const data: Provenance = {
-    source,
+  const data: Evidence = {
     branches: steps.map(range),
     byEdge: [],
     byState: [],

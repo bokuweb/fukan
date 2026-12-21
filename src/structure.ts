@@ -19,6 +19,7 @@ export type Project = ReturnType<typeof parseProject>;
 
 type Context = {
   id: number;
+  entry?: string;
   branches: Provenance["branches"];
   guards: Provenance["byState"][number];
   path: Set<number>;
@@ -33,7 +34,13 @@ function item<K extends keyof HTMLElementTagNameMap>(tag: K, text = "") {
 export function showStructure(
   project: Project,
   context?: Context,
-  variables = false,
+  focus?: {
+    view: "References" | "Invariants" | "Variables";
+    start?: number;
+    module?: string;
+    values?: Map<number, string>;
+    caption?: string;
+  },
 ) {
   const { source, graph, views, files, issues } = project;
   const pane = sourcePane(project);
@@ -57,12 +64,11 @@ export function showStructure(
   name.textContent = views[0]?.name ?? "";
   picker.replaceChildren(...views.map((v) => new Option(v.name, v.name)));
   picker.selectedIndex = views.length - 1;
+  const selectedModule = focus?.module ?? context?.entry;
+  if (selectedModule) picker.value = selectedModule;
   let active =
-    files.length > 1 || !views.length
-      ? "Modules"
-      : variables
-        ? "Variables"
-        : "Actions";
+    focus?.view ??
+    (!views.length || (files.length > 1 && !context) ? "Modules" : "Actions");
   const icons = {
     Actions: Workflow,
     Variables: ArrowRightLeft,
@@ -93,8 +99,7 @@ export function showStructure(
     picker.hidden =
       views.length < 2 || active === "Modules" || active === "References";
     const spec = views[picker.selectedIndex];
-    const runtime =
-      active === "Actions" && spec === views.at(-1) ? context : undefined;
+    const runtime = active === "Actions" ? context : undefined;
     document.getElementById("spec-mode")!.textContent = runtime
       ? "Explored · S" + runtime.id
       : files.length > 1
@@ -138,6 +143,10 @@ export function showStructure(
           }
         },
         spec?.data,
+        initial,
+        active === "Invariants" && spec?.name === focus?.module
+          ? focus
+          : undefined,
       );
   }
   picker.onchange = () => {
@@ -145,7 +154,7 @@ export function showStructure(
     render();
   };
   dialog.showModal();
-  render();
+  render(focus?.start);
 }
 
 function showActions(

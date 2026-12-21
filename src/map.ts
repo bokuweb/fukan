@@ -119,10 +119,22 @@ export function drawMap(
     const name = document.createElement("b");
     const text = title(state, i);
     const summary = Object.entries(state)
-      .slice(0, 2)
-      .map(([key, v]) => key + "=" + show(v))
-      .join(", ");
-    name.textContent = text === "State " + i && summary ? summary : text;
+      .filter(([key]) => key !== "command" && key !== "action")
+      .slice(0, 2);
+    name.textContent = text;
+    if (text === "State " + i && summary.length) {
+      name.className = "map-fields";
+      name.replaceChildren(
+        ...summary.map(([key, v]) => {
+          const pair = document.createElement("span");
+          const value = document.createElement("code");
+          value.textContent = show(v);
+          pair.append(key, value);
+          pair.title = key + " = " + value.textContent;
+          return pair;
+        }),
+      );
+    }
     button.title =
       "S" +
       i +

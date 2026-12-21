@@ -31,6 +31,8 @@ export function relations(
   references: (start: number) => void,
   chooseModule: (name: string) => void,
   data?: Dependencies,
+  initial?: number,
+  observation?: { values?: Map<number, string>; caption?: string },
 ) {
   const multi = !pane.picker.hidden;
   const bar = document.getElementById("actions")!;
@@ -183,6 +185,13 @@ export function relations(
           element("code", node.name),
           element("small", node.detail),
         );
+        const value = observation?.values?.get(node.start);
+        if (value !== undefined) {
+          const state = element("em", value);
+          state.className = "dep-value";
+          if (node.start === initial) state.dataset.result = value;
+          caption.append(state);
+        }
         card.append(createElement(node.icon), caption);
         card.title = source.slice(node.start, node.end);
         if (node.warning) card.className = "warning";
@@ -320,7 +329,7 @@ export function relations(
           (c.reads.length === 1 ? " read" : " reads"),
       }));
       bar.append(
-        element("strong", "References"),
+        element("strong", observation?.caption ?? "References"),
         element("span", "Including helper definitions"),
       );
       draw(
@@ -373,6 +382,13 @@ export function relations(
           data.actions.find((a) => a.name === "step") ??
           data.actions[0],
       );
+    }
+  }
+  if (initial !== undefined) {
+    const target = [...cards.keys()].find((n) => n.start === initial);
+    if (target) {
+      select(target);
+      cards.get(target)?.scrollIntoView({ block: "nearest" });
     }
   }
   return observer;

@@ -3,6 +3,12 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?flow",
+    title: "Trace a stock check",
+    description: "Preview a shipment and trace its inputs across three files.",
+    diagram: `<g class="blue"><path d="M48 17C86 17 81 36 128 36M48 55C86 55 81 36 128 36"/><rect x="12" y="7" width="36" height="20" rx="6"/><rect x="12" y="45" width="36" height="20" rx="6"/></g><g class="green"><rect x="125" y="20" width="38" height="32" rx="8"/><path d="m137 36 5 5 9-11"/></g>`,
+  },
+  {
     mode: "?guide",
     title: "Guide a delivery",
     description: "Run to the next fork and choose a shipping option.",
