@@ -1,3 +1,4 @@
+import approval from "../examples/approval.qnt?raw";
 import billing from "../examples/billing.qnt?raw";
 import release from "../examples/release.qnt?raw";
 import type { Strategy, SearchResult, Continuation } from "./strategy";
@@ -678,13 +679,17 @@ function load(
   el("error").hidden = true;
   draw();
 }
+const exampleModels = [
+  checkout,
+  dispatch,
+  guards,
+  frontier,
+  release,
+  billing,
+  approval,
+];
 el("demo").onclick = () => {
-  if (
-    documents.length < 2 &&
-    [checkout, dispatch, guards, frontier, release, billing].includes(
-      source.value,
-    )
-  ) {
+  if (documents.length < 2 && exampleModels.includes(source.value)) {
     invariant.value = "";
     source.value = order;
     el("source-name").textContent = filename = "order.qnt";
@@ -938,6 +943,12 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?causes": (session) => {
+      session.followLabel("expedite");
+      session.followLabel("charge");
+      el("explain").click();
+      el("trace-inputs").click();
+    },
     "?lineage": (session) => {
       for (const label of ["addItem", "quote", "charge"])
         session.followLabel(label);
@@ -1007,6 +1018,7 @@ function demo(mode = "") {
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
+      "?causes": [approval, "approval.qnt", 3, "withinLimit"],
       "?lineage": [billing, "billing.qnt", 4, "withinLimit"],
       "?groups": [release, "release.qnt", 1, "safeRelease"],
       "?compound": [release, "release.qnt", 1, "safeRelease"],
@@ -1020,9 +1032,7 @@ function demo(mode = "") {
   ];
   if (
     documents.length < 2 &&
-    [order, checkout, dispatch, guards, frontier, release, billing].includes(
-      source.value,
-    )
+    (source.value === order || exampleModels.includes(source.value))
   ) {
     invariant.value = checkName;
     source.value = modelSource;
@@ -1291,9 +1301,7 @@ function projectDemo(mode: string) {
   const check = queues ? "bothSafe" : "stockSafe";
   if (
     !documents.length &&
-    [order, checkout, dispatch, guards, frontier, release, billing].includes(
-      source.value,
-    )
+    (source.value === order || exampleModels.includes(source.value))
   ) {
     loadFiles(project);
     invariant.value = check;
@@ -1333,6 +1341,7 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?causes",
     "?lineage",
     "?groups",
     "?counterexample",

@@ -78,6 +78,7 @@ export function explainGuard(
   table: LookupTable,
   source: string,
   range: ReturnType<typeof sourceRanges>,
+  bindings: Bindings = new Map(),
 ): Guard {
   let remaining = 512;
   function read(
@@ -123,9 +124,13 @@ export function explainGuard(
     }
   }
 
+  let visitedAssignments = 0;
   function visit(expr: QuintEx, bindings: Bindings): Guard | undefined {
     if (--remaining < 0) return { status: "unknown" };
-    if (expr.kind === "app" && expr.opcode === "assign") return;
+    if (expr.kind === "app" && expr.opcode === "assign") {
+      visitedAssignments++;
+      return;
+    }
     const target = definition(table, expr, bindings);
     if (target) return visit(target.body, target.bindings);
     const site = range(expr);
@@ -149,6 +154,18 @@ export function explainGuard(
         }
         if (all && children.length <= 1) return children[0];
         return group(all ? "all" : opcode === "not" ? "not" : "any", children);
+      }
+      if (opcode === "ite") {
+        const condition = visit(args[0], bindings);
+        if (condition?.status === "passed" || condition?.status === "failed") {
+          const before = visitedAssignments;
+          const selected = visit(
+            args[condition.status === "passed" ? 1 : 2],
+            bindings,
+          );
+          if (visitedAssignments > before) return selected;
+        }
+        return { ...leaf, status: "unknown" };
       }
       if (opcode === "implies" && args.length === 2) {
         const [a, b] = args.map(
@@ -181,7 +198,10 @@ export function explainGuard(
       };
     return { ...leaf, status: "unknown" };
   }
-  const guard = visit(step, new Map()) ?? { status: "unknown" };
+  const guard: Guard = visit(step, bindings) ?? {
+    status: "unknown",
+    unguarded: true,
+  };
   if (
     step.kind === "name" ||
     (step.kind === "app" && table.get(step.id)?.kind === "def")

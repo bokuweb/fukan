@@ -7,12 +7,14 @@ import { assignments } from "./assignments";
 
 export type Assignment = {
   target: string;
-  inputs: string[];
+  inputs: string[] | null;
   expression: string;
   copy?: boolean;
+  decisions?: Guard[];
 };
 
 export type Guard = {
+  unguarded?: true;
   status: "passed" | "failed" | "unevaluated" | "unknown";
   label?: string;
   start?: number;
@@ -69,9 +71,7 @@ export function evidence(
   );
   const data: Evidence = {
     branches: steps.map(range),
-    assignments: predicate
-      ? steps.map((step) => assignments(step, table, source, range))
-      : undefined,
+    assignments: predicate ? [] : undefined,
     byEdge: [],
     byState: [],
   };
@@ -85,5 +85,8 @@ export function evidence(
         : { status: "unknown" },
     );
   }
-  return { data, guards, explainCheck };
+  function writes(index: number, state: State) {
+    return assignments(steps[index], state, table, source, range);
+  }
+  return { data, guards, explainCheck, writes };
 }
