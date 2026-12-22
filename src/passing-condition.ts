@@ -79,7 +79,7 @@ function thresholds(passes: Scalar[], failures: Scalar[]) {
   const values = [...counts.keys()];
   if (values.length <= maxConditionValues) return values;
 
-  const keep = new Set([values[0]]);
+  let keep = new Set([values[0]]);
   const ints = integers(values);
   if (ints.length) {
     keep.add(ints[0]);
@@ -98,6 +98,27 @@ function thresholds(passes: Scalar[], failures: Scalar[]) {
         const upper = bad.find((v) => v > selected);
         if (lower !== undefined) keep.add(above(lower) ?? selected);
         if (upper !== undefined) keep.add(below(upper) ?? selected);
+      }
+
+      const ranges = new Map<
+        number,
+        { low: bigint; high: bigint; count: number }
+      >();
+      let i = 0;
+      for (const v of ints) {
+        while (i < bad.length && bad[i] < v) i++;
+        if (bad[i] === v) continue;
+        const range = ranges.get(i) ?? { low: v, high: v, count: 0 };
+        range.high = v;
+        range.count += counts.get(v)!;
+        ranges.set(i, range);
+      }
+      const ranked = [...ranges.values()].sort((a, b) => b.count - a.count);
+      for (const { low, high } of ranked) {
+        const bounds = new Set([...keep, low, high]);
+        if (bounds.size > maxConditionValues) continue;
+        keep = bounds;
+        if (keep.size === maxConditionValues) return [...keep];
       }
     }
   }

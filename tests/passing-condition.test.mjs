@@ -560,3 +560,21 @@ for (const count of [48, 120]) {
       assert.equal(matches(condition, state), Boolean(to));
   });
 }
+
+test("covers a second interior interval beyond the first eight passing values", () => {
+  const space = samples(
+    [{ n: 0 }, 0],
+    [{ n: 4 }, 1],
+    [{ n: 10 }, 0],
+    [{ n: 20 }, 0],
+    ...[1, 2, 3, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19].map((n) => [
+      { n },
+      1,
+    ]),
+  );
+  const condition = passingCondition(space, failed, passed);
+  assert.equal(condition.passing, 17);
+  assert.equal(condition.failing, 3);
+  for (const { from, to } of space.edges)
+    assert.equal(matches(condition, space.nodes[from].state), to === 1);
+});
