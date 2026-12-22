@@ -1,17 +1,59 @@
 import { sameAction } from "./avoidance.ts";
 import { canExpand } from "./frontier.ts";
-import {
-  termMatches,
-  type Condition,
-  type Group,
-  type Term,
-} from "./passing-condition.ts";
+import { conditionMatches, type Condition } from "./passing-condition.ts";
 import type { Provenance } from "./provenance";
 import { shortest, type Route } from "./routes.ts";
 import type { Space } from "./space";
 import { fields } from "./trace.ts";
 
+export const maxValidations = 50;
 export type Validation = { condition: Condition; edgeStart: number };
+
+export type ValidationEntry = Validation & {
+  failed: Route;
+  selected: Route;
+  edgeEnd: number;
+  eligible: number[];
+  witness?: Route;
+};
+
+function eligibleEdges(
+  space: Space,
+  failed: Route,
+  data: Pick<Provenance, "byEdge"> | undefined,
+  edgeStart: number,
+) {
+  const target = failed.edges.at(-1)!;
+  const failures = new Set(space.check?.violations);
+  const eligible: number[] = [];
+  for (let id = edgeStart; id < space.edges.length; id++) {
+    if (
+      !failures.has(space.edges[id].from) &&
+      sameAction(space, data, target, id)
+    )
+      eligible.push(id);
+  }
+  return eligible;
+}
+
+export function recordValidation(
+  space: Space,
+  failed: Route,
+  selected: Route,
+  data: Pick<Provenance, "byEdge"> | undefined,
+  { condition, edgeStart }: Validation,
+): ValidationEntry {
+  const entry: ValidationEntry = {
+    condition,
+    edgeStart,
+    failed,
+    selected,
+    edgeEnd: space.edges.length,
+    eligible: eligibleEdges(space, failed, data, edgeStart),
+  };
+  entry.witness = validateCondition(space, failed, data, entry).witness;
+  return entry;
+}
 
 export function validationFrontier(space: Space) {
   const failed = new Set(space.check?.violations);
@@ -35,24 +77,24 @@ export function validateCondition(
   space: Space,
   failed: Route,
   data: Pick<Provenance, "byEdge"> | undefined,
-  { condition, edgeStart }: Validation,
+  validation: Validation | ValidationEntry,
 ) {
-  const target = failed.edges.at(-1)!;
+  const eligible =
+    "eligible" in validation
+      ? validation.eligible
+      : eligibleEdges(space, failed, data, validation.edgeStart);
   const failures = new Set(space.check?.violations);
   let matched = 0,
     missed = 0,
     rejected = 0,
     violations = 0;
   let witness: Route | undefined;
-  for (let id = edgeStart; id < space.edges.length; id++) {
+  for (const id of eligible) {
     const { from, to } = space.edges[id];
-    if (failures.has(from) || !sameAction(space, data, target, id)) continue;
-    const inputs = fields(space.nodes[from].state);
-    function matches(expr: Term | Group): boolean {
-      if (!("terms" in expr)) return termMatches(expr, inputs.get(expr.field));
-      return expr.join ? expr.terms.some(matches) : expr.terms.every(matches);
-    }
-    const accepts = matches(condition);
+    const accepts = conditionMatches(
+      validation.condition,
+      fields(space.nodes[from].state),
+    );
     if (!failures.has(to)) {
       if (accepts) matched++;
       else missed++;
@@ -60,8 +102,12 @@ export function validateCondition(
     else {
       violations++;
       if (!witness) {
-        witness = shortest(space, from);
-        witness.edges.push(id);
+        if ("eligible" in validation && validation.witness?.edges.at(-1) === id)
+          witness = validation.witness;
+        else {
+          witness = shortest(space, from);
+          witness.edges.push(id);
+        }
       }
     }
   }

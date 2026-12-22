@@ -1,4 +1,7 @@
 import { maxStates, maxTransitions } from "./frontier.ts";
+import { conditionMatches, maxConditionTerms } from "./passing-condition.ts";
+import { maxValidations, type ValidationEntry } from "./validation.ts";
+import { fields } from "./trace.ts";
 import type { Route } from "./routes";
 import type { Space } from "./space";
 
@@ -9,6 +12,7 @@ export type Session = {
   route: Route;
   cursor: number;
   pinned?: Route;
+  validations?: ValidationEntry[];
   visited: number[];
   taken: number[];
   view: "guide" | "space" | "trace" | "values" | "compare";
@@ -125,6 +129,107 @@ function validateRoute(value: unknown, space: Space): asserts value is Route {
   }
 }
 
+function validCondition(
+  value: unknown,
+  edgeStart: number,
+): value is ValidationEntry["condition"] {
+  let count = 0;
+  function expression(expr: unknown, depth: number): boolean {
+    if (!record(expr) || depth > maxConditionTerms) return false;
+    if ("terms" in expr)
+      return (
+        !("field" in expr) &&
+        (expr.join === undefined || expr.join === "OR") &&
+        Array.isArray(expr.terms) &&
+        expr.terms.length > 0 &&
+        expr.terms.length <= maxConditionTerms &&
+        expr.terms.every((child) => expression(child, depth + 1))
+      );
+    return (
+      ++count <= maxConditionTerms &&
+      typeof expr.field === "string" &&
+      typeof expr.value === "string" &&
+      (expr.op === undefined ||
+        ((expr.op === "<=" || expr.op === ">=") && /^-?\d+$/.test(expr.value)))
+    );
+  }
+  return (
+    record(value) &&
+    index(value.passing, edgeStart + 1) &&
+    value.passing > 0 &&
+    index(value.failing, edgeStart + 1) &&
+    value.failing > 0 &&
+    value.passing + value.failing <= edgeStart &&
+    "terms" in value &&
+    expression(value, 0)
+  );
+}
+
+function validateHistory(
+  value: unknown,
+  space: Space,
+): asserts value is ValidationEntry[] | undefined {
+  if (value === undefined) return;
+  requireValid(
+    Array.isArray(value) && value.length <= maxValidations,
+    "validation history",
+  );
+  const violations = new Set(space.check?.violations);
+  for (const entry of value) {
+    requireValid(record(entry), "validation history");
+    const { edgeStart, edgeEnd, failed, selected, eligible, condition } = entry;
+    requireValid(
+      index(edgeEnd, space.edges.length + 1) &&
+        index(edgeStart, edgeEnd + 1) &&
+        validCondition(condition, edgeStart),
+      "the validation batch",
+    );
+    validateRoute(failed, space);
+    validateRoute(selected, space);
+    const target = space.edges[failed.edges.at(-1)!];
+    const pass = space.edges[selected.edges.at(-1)!];
+    requireValid(
+      target &&
+        pass &&
+        failed.edges.every((id) => id < edgeStart) &&
+        selected.edges.every((id) => id < edgeStart) &&
+        !violations.has(target.from) &&
+        violations.has(target.to) &&
+        !violations.has(pass.from) &&
+        !violations.has(pass.to) &&
+        target.label === pass.label,
+      "the validation paths",
+    );
+    requireValid(
+      ids(eligible, edgeEnd) &&
+        eligible.every(
+          (id, i) =>
+            id >= edgeStart &&
+            (i === 0 || eligible[i - 1] < id) &&
+            space.edges[id].label === target.label &&
+            !violations.has(space.edges[id].from),
+        ),
+      "the validation transitions",
+    );
+    const firstFailure = eligible.find((id) => {
+      const { from, to } = space.edges[id];
+      return (
+        violations.has(to) &&
+        conditionMatches(condition, fields(space.nodes[from].state))
+      );
+    });
+    if (firstFailure !== undefined || entry.witness !== undefined) {
+      validateRoute(entry.witness, space);
+      requireValid(
+        firstFailure !== undefined &&
+          entry.witness.edges.at(-1) === firstFailure &&
+          entry.witness.edges.every((id) => id < edgeEnd),
+        "the validation witness",
+      );
+    }
+  }
+}
+
 function validateModel(
   value: unknown,
   size: number,
@@ -165,6 +270,7 @@ export function parseSession(data: unknown): Session {
     route,
     cursor,
     pinned,
+    validations,
     visited,
     taken,
     view,
@@ -182,6 +288,7 @@ export function parseSession(data: unknown): Session {
     "the view",
   );
   validateSpace(space);
+  validateHistory(validations, space);
   validateModel(model, space.nodes.length);
   validateRoute(route, space);
   if (pinned !== undefined) validateRoute(pinned, space);
@@ -209,6 +316,7 @@ export function parseSession(data: unknown): Session {
     taken,
     view,
     watched,
+    ...(validations && { validations }),
     ...(model && { model }),
   };
 }
