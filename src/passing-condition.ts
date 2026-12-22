@@ -178,47 +178,101 @@ function fieldCandidates(
   return { values: [...keep], condition, distinct };
 }
 
+function* guardKeys(
+  indices: number[],
+  width: number,
+  end = indices.length,
+): Generator<number[]> {
+  if (!width) {
+    yield [];
+    return;
+  }
+  for (let i = width - 1; i < end; i++)
+    for (const prefix of guardKeys(indices, width - 1, i))
+      yield [...prefix, indices[i]];
+}
+
 function splitCover(
   names: string[],
   passing: Scalar[][],
   failing: Scalar[][],
-  key: number,
+  keys: number[],
   target: number,
 ): Condition | undefined {
-  const groups = new Map<string | bigint, { good: Scalar[]; bad: Scalar[] }>();
+  const selected = passing[0];
+  if (
+    failing.some(
+      (row) =>
+        row[target] === selected[target] &&
+        keys.every((key) => row[key] === selected[key]),
+    )
+  )
+    return;
+  const columns = keys.map((index) => ({
+    index,
+    values: new Map<string | bigint, number>(),
+  }));
+  function bucket(row: Scalar[], create: boolean) {
+    let id = 0;
+    for (const { index, values } of columns) {
+      const value = row[index];
+      if (value === undefined) return;
+      let digit = values.get(value);
+      if (digit === undefined) {
+        if (!create) return;
+        digit = values.size;
+        values.set(value, digit);
+      }
+      id = id * maxConditionTerms + digit;
+    }
+    return id;
+  }
+  const groups = new Map<
+    number,
+    { guards: Term[]; good: Scalar[]; bad: Scalar[] }
+  >();
   for (const row of passing) {
-    const value = row[key];
-    if (value === undefined) continue;
-    if (!groups.has(value)) groups.set(value, { good: [], bad: [] });
-    groups.get(value)!.good.push(row[target]);
+    const id = bucket(row, true);
+    if (id === undefined) continue;
+    if (!groups.has(id)) {
+      if (groups.size >= maxConditionTerms) return;
+      groups.set(id, {
+        guards: keys.map((key) => ({
+          field: names[key],
+          value: String(row[key]),
+        })),
+        good: [],
+        bad: [],
+      });
+    }
+    groups.get(id)!.good.push(row[target]);
   }
   for (const row of failing) {
-    const value = row[key];
-    if (value !== undefined) groups.get(value)?.bad.push(row[target]);
+    const id = bucket(row, false);
+    if (id !== undefined) groups.get(id)?.bad.push(row[target]);
   }
   const terms: (Term | Group)[] = [];
   let size = 0,
     count = 0;
-  for (const [value, { good, bad }] of groups) {
-    const guard = { field: names[key], value: String(value) };
+  for (const { guards, good, bad } of groups.values()) {
     if (!bad.length) {
-      terms.push(guard);
+      terms.push(guards.length === 1 ? guards[0] : { terms: guards });
       count += good.length;
     } else {
-      if (value === passing[0][key] && bad.includes(passing[0][target])) return;
       const { condition } = fieldCandidates(names[target], good, bad, true);
       if (!condition) {
-        if (value === passing[0][key]) return;
+        if (!terms.length) return;
         continue;
       }
       const part = condition.join
         ? [{ terms: condition.terms, join: condition.join }]
         : condition.terms;
-      terms.push({ terms: [guard, ...part] });
+      terms.push({ terms: [...guards, ...part] });
       size += termsOf(condition).length;
       count += condition.passing;
     }
-    if (++size > maxConditionTerms) return;
+    size += guards.length;
+    if (size > maxConditionTerms) return;
   }
   return { terms, join: "OR", passing: count, failing: failing.length };
 }
@@ -402,16 +456,24 @@ export function passingCondition(
     result?.passing !== passing.length &&
     direct?.passing !== passing.length
   ) {
-    let budget = mode === "wide" ? 32 : 12;
     splits.sort((a, b) => a.distinct - b.distinct);
-    outer: for (const { index: key } of splits)
-      for (const target of targets) {
-        if (key === target) continue;
-        const candidate = splitCover(names, passing, failing, key, target);
-        if (candidate && (!direct || betterCondition(candidate, direct)))
-          direct = candidate;
-        if (--budget === 0 || direct?.passing === passing.length) break outer;
-      }
+    const indices = splits.map((s) => s.index);
+    for (
+      let width = 1;
+      targets.length && width <= Math.min(3, indices.length);
+      width++
+    ) {
+      let budget = mode === "wide" ? 32 : 12;
+      outer: for (const keys of guardKeys(indices, width))
+        for (const target of targets) {
+          if (keys.includes(target)) continue;
+          const candidate = splitCover(names, passing, failing, keys, target);
+          if (candidate && (!direct || betterCondition(candidate, direct)))
+            direct = candidate;
+          if (--budget === 0 || direct?.passing === passing.length) break outer;
+        }
+      if (direct?.passing === passing.length) break;
+    }
   }
   if (!result) return direct;
   if (direct && direct.passing > result.passing) return direct;

@@ -663,3 +663,23 @@ test("a rounded JSON integer cannot become a guard accepting an exact ITF failur
   const condition = passingCondition(samples(...rows), failed, passed);
   assert.equal(condition, undefined);
 });
+
+for (const flags of [2, 3]) {
+  test("recovers labels that require " + flags + " joint flags", () => {
+    const rows = Array.from({ length: 24 }, (_, i) =>
+      Array.from({ length: 1 << flags }, (_, bits) => {
+        const state = {
+          label: "id" + i,
+          a: Boolean(bits & 1),
+          b: Boolean(bits & 2),
+        };
+        if (flags === 3) state.c = Boolean(bits & 4);
+        return [state, Number(bits === (i + 1) % (1 << flags))];
+      }),
+    ).flat();
+    const condition = passingCondition(samples(...rows), failed, passed);
+    assert.equal(condition?.passing, 24);
+    for (const [state, to] of rows)
+      assert.equal(matches(condition, state), Boolean(to));
+  });
+}
