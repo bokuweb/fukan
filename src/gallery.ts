@@ -3,6 +3,13 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?rounds",
+    title: "Compare validation rounds",
+    description:
+      "Refine dispatch checks after damage and recall, then test again.",
+    diagram: `<path d="M24 36H51L76 13H105L129 36H158M51 36L76 59H105L129 36"/><g class="blue"><circle cx="24" cy="36" r="9"/><circle cx="51" cy="36" r="6"/></g><g class="red"><circle cx="90" cy="13" r="11"/><circle cx="90" cy="59" r="11"/><path d="M85 8L95 18M85 18L95 8M85 54L95 64M85 64L95 54"/></g><g class="green"><circle cx="158" cy="36" r="13"/><path d="M152 36L157 41L165 31"/></g>`,
+  },
+  {
     mode: "?audit",
     title: "Validate a condition",
     description: "Refine nine entry checks after a badge is revoked.",

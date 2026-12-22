@@ -445,17 +445,53 @@ test("uses a counterexample to extend nine required flags beyond the field windo
   assert.equal(matches(original, rows.at(-1)[0]), true);
 });
 
-test("recovers eight required flags and either of two alternatives", () => {
-  const flags = Array.from({ length: 8 }, (_, i) => "flag" + i);
+for (const count of [8, 9, 10]) {
+  test(`recovers ${count} required flags and either of two alternatives`, () => {
+    const flags = Array.from({ length: count }, (_, i) => "flag" + i);
+    const state = Object.fromEntries(flags.map((field) => [field, true]));
+    const first = { ...state, a: true, b: false };
+    const rows = [
+      [{ ...state, a: false, b: false }, 0],
+      [first, 1],
+      [{ ...state, a: false, b: true }, 1],
+      ...flags.map((field) => [{ ...first, [field]: false }, 0]),
+    ];
+    const condition = passingCondition(samples(...rows), failed, passed);
+    assert.equal(condition?.passing, 2);
+    for (const [input, to] of rows)
+      assert.equal(matches(condition, input), Boolean(to));
+  });
+}
+
+test("refines ten flags against common and rare counterexamples beyond the field window", () => {
+  const flags = Array.from({ length: 10 }, (_, i) => "flag" + i);
+  const noise = Array.from({ length: 110 }, (_, i) => "noise" + i);
   const state = Object.fromEntries(flags.map((field) => [field, true]));
-  const first = { ...state, a: true, b: false };
-  const rows = [
-    [{ ...state, a: false, b: false }, 0],
-    [first, 1],
-    [{ ...state, a: false, b: true }, 1],
-    ...flags.map((field) => [{ ...first, [field]: false }, 0]),
-  ];
-  const condition = passingCondition(samples(...rows), failed, passed);
+  for (const field of noise) state[field] = false;
+  state.revoked = state.suspended = false;
+  const rows = flags.map((field) => [{ ...state, [field]: false }, 0]);
+  rows.splice(1, 0, [state, 1]);
+  const original = passingCondition(samples(...rows), failed, passed);
+  assert.equal(original?.terms.length, 10);
+  const common = { ...state, revoked: true };
+  for (const field of noise) common[field] = true;
+  rows.push(
+    [common, 0],
+    [{ ...common, noise0: false }, 0],
+    [{ ...state, revoked: true }, 0],
+    [{ ...state, suspended: true }, 0],
+  );
+  const space = samples(...rows);
+  assert.equal(passingCondition(space, failed, passed), undefined);
+  const refined = passingCondition(
+    space,
+    failed,
+    passed,
+    undefined,
+    "standard",
+    original,
+  );
+  assert.equal(refined?.terms.length, 12);
   for (const [input, to] of rows)
-    assert.equal(matches(condition, input), Boolean(to));
+    assert.equal(matches(refined, input), Boolean(to));
 });

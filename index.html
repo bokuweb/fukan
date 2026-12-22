@@ -41,6 +41,11 @@
       >
         Save session
       </button>
+      <button
+        id="autosave"
+        aria-label="Browser autosave"
+        aria-haspopup="dialog"
+      ></button>
       <button id="download" title="Save ITF" aria-label="Save ITF"></button>
       <button id="quint" class="primary">Run Quint</button>
       <label class="theme">
@@ -286,6 +291,33 @@
             states</label
           >
           <button class="primary" id="run-search">Search</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="autosave-dialog" aria-labelledby="autosave-title">
+      <form method="dialog">
+        <div>
+          <h2 id="autosave-title">Browser autosave</h2>
+          <button aria-label="Close autosave">Close</button>
+        </div>
+        <label
+          >Save locally<select aria-label="Save locally">
+            <option value="map">Exploration only</option>
+            <option value="source">Include Quint source</option>
+            <option value="off">Off</option>
+          </select></label
+        >
+        <small
+          >This browser keeps one exploration, including state values, paths and
+          validation history. Include source to continue exploring after a
+          reload.</small
+        >
+        <p role="status"></p>
+        <div>
+          <button type="button" id="forget-local">Forget copy</button
+          ><button class="primary" type="button" id="resume-local">
+            Restore exploration
+          </button>
         </div>
       </form>
     </dialog>

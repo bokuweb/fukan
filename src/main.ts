@@ -1,3 +1,5 @@
+import dispatchChecks from "../examples/dispatch-checks.qnt?raw";
+import { autosave } from "./autosave";
 import { maxValidations, recordValidation } from "./validation";
 import audit from "../examples/audit.qnt?raw";
 import invoices from "../examples/failures.qnt?raw";
@@ -55,6 +57,7 @@ import {
   StepBack,
   StepForward,
   Download,
+  HardDrive,
   Save,
   FileCode2,
   Paperclip,
@@ -113,6 +116,7 @@ for (const [id, icon] of Object.entries({
   prev: StepBack,
   next: StepForward,
   download: Download,
+  autosave: HardDrive,
   "save-session": Save,
   "save-model": FileCode2,
   "restore-model": RotateCcw,
@@ -156,6 +160,16 @@ let snapshot: Session["model"];
 function currentSession(): Session {
   return { format: "fukan/1", name, view, watched, ...explorer!.snapshot() };
 }
+const local = autosave(
+  () => (explorer ? { ...currentSession(), model: snapshot } : undefined),
+  (saved) => {
+    stop();
+    openSpace(saved.space, saved.name, saved);
+    notifySession("Restored from this browser · Step " + saved.cursor);
+  },
+);
+el("pin").addEventListener("click", () => local.schedule());
+el("autosave").addEventListener("click", () => stop());
 function saveSession(includeSource: boolean) {
   if (!explorer) return;
   stop();
@@ -243,6 +257,7 @@ el("detail").onclick = (event) => {
   const key = button.dataset.watch;
   stop();
   showWatch(key === watched ? undefined : key);
+  local.schedule();
   pathValues();
   for (const item of el("detail").querySelectorAll<HTMLButtonElement>(
     "button[data-watch]",
@@ -380,6 +395,7 @@ function select(i: number, playing = false) {
     index === states.length - 1;
   if (view === "trace") focusStep(index, move);
   focusLanes?.(index);
+  if (explorer) local.schedule();
 }
 const filter = el("filter");
 filter.onclick = () => {
@@ -662,6 +678,7 @@ function load(
   readId++;
   stops.clear();
   if (cursor === undefined) {
+    local.flush();
     live?.terminate();
     live = undefined;
     explorer = undefined;
@@ -756,6 +773,7 @@ async function openFiles(batch: File[], report = false, editor = false) {
     ) {
       const saved = parseSession(data);
       for (const node of saved.space.nodes) show(node.state);
+      local.finishDemo();
       openSpace(saved.space, saved.name, saved);
       notifySession("Session restored · Step " + saved.cursor);
     } else load(data, file.name);
@@ -961,6 +979,10 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?rounds": (session) => {
+      el("check-result").click();
+      session.showAvoidance(2);
+    },
     "?audit": (session) => {
       el("check-result").click();
       session.showAvoidance(2);
@@ -1078,6 +1100,7 @@ function demo(mode = "") {
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
+      "?rounds": [dispatchChecks, "dispatch-checks.qnt", 2, "safe"],
       "?audit": [audit, "audit.qnt", 2, "authorized"],
       "?infer": [deploy, "deploy.qnt", 3, "allowed"],
       "?rank": [access, "access.qnt", 3, "permitted"],
@@ -1246,6 +1269,7 @@ function execute(
 ) {
   const discover = typeof exploration === "object";
   const resume = discover ? exploration.resume : undefined;
+  if (resume || !discover || !exploration.onExplore) local.finishDemo();
   function reportError(text: string) {
     if (!resume) return fail(text);
     el("recheck-title").textContent = "Exploration unchanged";
@@ -1417,9 +1441,10 @@ function projectDemo(mode: string) {
     },
   });
 }
-if (["?flow", "?instances", "?nested"].includes(location.search))
+if (["?flow", "?instances", "?nested"].includes(location.search)) {
+  local.startDemo();
   projectDemo(location.search);
-else if (location.search === "?project") {
+} else if (location.search === "?project") {
   const files = import.meta.glob<string>("../examples/project/**/*.qnt", {
     query: "?raw",
     import: "default",
@@ -1443,6 +1468,7 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?rounds",
     "?audit",
     "?infer",
     "?rank",
@@ -1468,5 +1494,7 @@ else if (location.search === "?project") {
     "?progress",
     "?workspace",
   ].includes(location.search)
-)
+) {
+  local.startDemo();
   demo(location.search);
+}
