@@ -1,3 +1,4 @@
+import { openDiskSearch } from "./disk-dialog";
 import { drawLiveGraph, resetLiveGraph } from "./live-graph";
 import type { SearchProgress } from "./search-progress";
 import atlas from "../examples/atlas.qnt?raw";
@@ -579,6 +580,7 @@ document.onkeydown = (e) => {
   if (
     document.getElementById("full-graph")?.hasAttribute("open") ||
     el("recheck").hasAttribute("open") ||
+    el("disk-search").hasAttribute("open") ||
     el("spec").hasAttribute("open") ||
     el("target-dialog").hasAttribute("open") ||
     el("counterexample").hasAttribute("open") ||
@@ -1039,6 +1041,10 @@ function demo(mode = "") {
     "?atlas": () => treeTarget(262144),
     "?atlas-xl": () => treeTarget(524288),
     "?million": () => treeTarget(1048576),
+    "?disk": () => {
+      treeTarget(2097152);
+      el("use-disk").click();
+    },
     "?large": () => treeTarget(4096),
     "?target": () => chooseTarget("42"),
     "?auto": (session) => {
@@ -1164,6 +1170,12 @@ function demo(mode = "") {
     {
       "?frontier": tree,
       "?atlas": [atlas, "atlas.qnt", 2, "allowed"],
+      "?disk": [
+        atlas.replaceAll("131072", "1048576"),
+        "disk.qnt",
+        2,
+        "allowed",
+      ],
       "?million": [
         atlas.replaceAll("131072", "524288"),
         "million.qnt",
@@ -1348,7 +1360,15 @@ dismiss.onclick = () => {
   finish();
   recheck.close();
 };
-function searchTarget(strategy: Strategy, pause = false) {
+function searchTarget(strategy: Strategy, pause = false, disk = false) {
+  if (disk && snapshot && explorer) {
+    return openDiskSearch(
+      snapshot,
+      explorer.snapshot().space.check?.name,
+      strategy,
+      (data) => download(data, ".itf.json"),
+    );
+  }
   revisit({ strategy });
   if (pause && active) pauseButton.click();
 }
@@ -1741,6 +1761,7 @@ if (["?flow", "?instances", "?nested"].includes(location.search)) {
     "?atlas",
     "?atlas-xl",
     "?million",
+    "?disk",
     "?large",
     "?snapshots",
     "?auto",

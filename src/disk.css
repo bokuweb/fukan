@@ -1,0 +1,91 @@
+#target-dialog .disk-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  input {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+  }
+  small {
+    display: block;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  &:has(:checked) {
+    color: var(--accent);
+  }
+}
+#target-dialog fieldset[hidden],
+#target-dialog .pause-first[hidden] {
+  display: none;
+}
+#disk-search {
+  width: min(470px, 94vw);
+  h2 {
+    font-size: 18px;
+  }
+  p {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    margin: 8px 0 18px;
+  }
+  dl {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  dt {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  dd {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 5px 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+  progress {
+    width: 100%;
+    height: 6px;
+    accent-color: var(--accent);
+  }
+  pre {
+    max-height: 30dvh;
+    overflow: auto;
+    font-size: 12px;
+    background: var(--canvas);
+    padding: 12px;
+    border-radius: 10px;
+  }
+  .disk-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: end;
+  }
+}
+#disk-search label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--accent);
+  }
+}

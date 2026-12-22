@@ -3,6 +3,13 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?disk",
+    title: "Search on disk",
+    description:
+      "Find a path across two million states with temporary storage.",
+    diagram: `<path d="M20 36H53L88 15H121M53 36L88 57H121"/><g class="blue"><path d="M20 36H121"/><circle cx="20" cy="36" r="4"/><circle cx="53" cy="36" r="4"/><circle cx="88" cy="36" r="4"/></g><rect x="121" y="8" width="42" height="14" rx="4"/><rect class="blue" x="121" y="29" width="42" height="14" rx="4"/><rect x="121" y="50" width="42" height="14" rx="4"/>`,
+  },
+  {
     mode: "?million",
     title: "Search a million states",
     description: "Follow the live graph and spot two violations.",

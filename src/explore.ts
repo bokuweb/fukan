@@ -13,17 +13,17 @@ import type { Space } from "./space";
 import { action, show } from "./trace";
 import { canExpand, maxStates } from "./frontier";
 
-const maxChoices = 128;
-const maxEvaluations = 8192;
+export const maxChoices = 128;
+export const maxEvaluations = 8192;
 
 // Split outer any blocks before Quint shuffles their operands.
-function alternatives(expr: QuintEx): QuintEx[] {
+export function alternatives(expr: QuintEx): QuintEx[] {
   return expr.kind === "app" && expr.opcode === "actionAny"
     ? expr.args.flatMap(alternatives)
     : [expr];
 }
 
-type Model = {
+export type Model = {
   source: string;
   sourceMap: SourceMap;
   evaluator: Evaluator;
@@ -35,6 +35,41 @@ type Model = {
   maxSteps: number;
   check: (errors: QuintError[]) => void;
 };
+
+export function evaluateChoice(
+  evaluator: Evaluator,
+  source: RuntimeValue,
+  expr: QuintEx,
+  picks: bigint[],
+  check: Model["check"],
+) {
+  evaluator.trace.reset();
+  // fromRecord resets both current and next registers and invalidates cached vals.
+  evaluator.ctx.varStorage.fromRecord(source);
+
+  let cursor = 0;
+  let lastIncrementableDraw = -1;
+  evaluator.ctx.rand = (bound) => {
+    const i = cursor++;
+    const pick = (picks[i] ??= 0n);
+    if (pick + 1n < bound) lastIncrementableDraw = i;
+    return pick;
+  };
+  const result = evaluator.evaluate(expr);
+  if (result.isLeft()) check([result.value]);
+  else if (result.value.kind !== "bool")
+    throw Error("Expected a Boolean action.");
+  else if (result.value.value) evaluator.shift();
+  if (lastIncrementableDraw >= 0) {
+    picks.length = lastIncrementableDraw + 1;
+    picks[lastIncrementableDraw]++;
+  }
+  return {
+    more: lastIncrementableDraw >= 0,
+    enabled:
+      result.isRight() && result.value.kind === "bool" && result.value.value,
+  };
+}
 
 export function explore({
   source,
@@ -117,28 +152,12 @@ export function explore({
           break;
         }
         remaining--;
-        evaluator.trace.reset();
-        // fromRecord resets both current and next registers and invalidates cached vals.
-        evaluator.ctx.varStorage.fromRecord(source);
-
-        let cursor = 0;
-        let lastIncrementableDraw = -1;
-        evaluator.ctx.rand = (bound) => {
-          const i = cursor++;
-          const pick = (picks[i] ??= 0n);
-          if (pick + 1n < bound) lastIncrementableDraw = i;
-          return pick;
-        };
-        const result = evaluator.evaluate(expr);
+        const choice = evaluateChoice(evaluator, source, expr, picks, check);
         if (attempt === 0 && from !== undefined)
           provenance.byState[from][index] = guards[index](
             space.nodes[from].state,
           );
-        if (result.isLeft()) check([result.value]);
-        else if (result.value.kind !== "bool")
-          throw Error("Expected a Boolean action.");
-        else if (result.value.value) {
-          evaluator.shift();
+        if (choice.enabled) {
           const to = intern(evaluator.ctx.varStorage.asRecord(), depth);
           if (to === undefined) limited = "states";
           else if (from !== undefined) {
@@ -166,9 +185,7 @@ export function explore({
             }
           }
         }
-        if (lastIncrementableDraw < 0) break;
-        picks.length = lastIncrementableDraw + 1;
-        picks[lastIncrementableDraw]++;
+        if (!choice.more) break;
       }
     }
     return limited;
