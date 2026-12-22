@@ -289,6 +289,7 @@
         </div>
       </form>
     </dialog>
+    <dialog id="validation-log" aria-labelledby="validation-title"></dialog>
     <dialog id="counterexample" aria-labelledby="failure-title"></dialog>
     <dialog id="finder" aria-label="Find a state">
       <form method="dialog" class="search-bar">
@@ -463,6 +464,11 @@
             </div>
             <button id="check-result" hidden></button>
             <button id="explain" aria-haspopup="dialog" hidden></button>
+            <button
+              id="validation-history"
+              aria-haspopup="dialog"
+              hidden
+            ></button>
             <div id="itinerary" hidden>
               <b>Route history</b>
               <div id="visits"></div>

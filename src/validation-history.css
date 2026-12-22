@@ -1,0 +1,109 @@
+#validation-history {
+  width: 100%;
+  margin: -8px 0 16px;
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--surface);
+  svg:last-child {
+    margin-left: auto;
+  }
+}
+#validation-log {
+  width: min(600px, 94vw);
+  max-height: 88dvh;
+  padding: 0;
+  background: var(--surface);
+  > div:first-child {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    h2 {
+      font-size: 16px;
+      letter-spacing: -0.4px;
+    }
+    button {
+      padding: 0 7px;
+    }
+  }
+  > p {
+    padding: 14px 18px 0;
+  }
+  ol {
+    list-style: none;
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 16px;
+  }
+  li {
+    --tone: var(--accent);
+    &[data-status="risk"] {
+      --tone: var(--failure);
+    }
+    &[data-status="empty"] {
+      --tone: var(--muted);
+    }
+    display: grid;
+    min-width: 0;
+    gap: 8px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    div,
+    strong {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    div:first-child {
+      justify-content: space-between;
+    }
+    code {
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    strong {
+      padding: 4px 8px;
+      background: color-mix(in srgb, var(--tone) 8%, var(--surface));
+      color: var(--tone);
+      border-radius: 7px;
+      font-size: 12px;
+    }
+    small {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    p {
+      color: var(--ink);
+    }
+    button {
+      margin-top: 3px;
+      font-size: 12px;
+      padding: 0 9px;
+    }
+    button:first-child {
+      color: var(--accent);
+    }
+  }
+}
+#counterexample .avoid-condition .avoid-expression .added-check {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--positive);
+  background: color-mix(in srgb, var(--positive) 9%, var(--surface));
+  border-radius: 6px;
+  padding: 4px 7px;
+  span {
+    font:
+      650 11px Inter,
+      sans-serif;
+  }
+}

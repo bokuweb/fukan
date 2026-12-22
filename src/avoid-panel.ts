@@ -12,12 +12,14 @@ import { findAvoidance } from "./avoidance";
 import { futureSafety } from "./future";
 import {
   type Group,
+  type Term,
   maxConditionTerms,
   betterCondition,
   maxConditionFields,
   maxConditionValues,
   type passingCondition,
   termMatches,
+  termsOf,
 } from "./passing-condition";
 import type { Guard, Provenance } from "./provenance";
 import type { Route } from "./routes";
@@ -47,15 +49,28 @@ function expressionView(
   group: Group,
   inputs?: Map<string, unknown>,
   nested = false,
+  previous?: Term[],
 ) {
   const row = el("div", "", nested ? "avoid-group" : "avoid-expression");
   row.role = "group";
   row.ariaLabel = group.join ? "Any of" : "All of";
   if (nested) row.append(el("span", "(", "group-boundary"));
-  group.terms.forEach((term, index) => {
+  const parts =
+    previous && group.terms.every((t) => "field" in t)
+      ? group.terms.toSorted((a, b) => position(a) - position(b))
+      : group.terms;
+  function position(term: Term | Group) {
+    if (!previous || "terms" in term) return Infinity;
+    const i = previous.findIndex(
+      (t) =>
+        t.field === term.field && t.value === term.value && t.op === term.op,
+    );
+    return i < 0 ? Infinity : i;
+  }
+  parts.forEach((term, index) => {
     if (index) row.append(el("small", group.join ?? "AND"));
     if ("terms" in term) {
-      row.append(expressionView(term, inputs, true));
+      row.append(expressionView(term, inputs, true, previous));
       return;
     }
     const { field, op, value } = term;
@@ -72,6 +87,10 @@ function expressionView(
       label.ariaLabel =
         label.textContent + (matches ? ", matched" : ", not matched");
       if (matches) label.prepend(icon(Check));
+    }
+    if (previous && position(term) === Infinity) {
+      label.classList.add("added-check");
+      label.prepend(el("span", "New"));
     }
     row.append(label);
   });
@@ -223,9 +242,17 @@ export function avoidancePanel(
     worker = undefined;
   }
 
-  function validationCard(route: Route, original: Validation) {
-    const { matched, missed, rejected, violations, witness } =
-      validateCondition(space, failed, data, original);
+  function validationCard(
+    route: Route,
+    original: Validation,
+    {
+      matched,
+      missed,
+      rejected,
+      violations,
+      witness,
+    }: ReturnType<typeof validateCondition>,
+  ) {
     const card = el("div", "", "condition-validation");
     card.role = "region";
     card.ariaLabel = "Validation of the original condition";
@@ -303,21 +330,28 @@ export function avoidancePanel(
     }
     if (validateMore) {
       const more = el("button", "Continue validation");
-      more.onclick = () => validateMore(route, original);
+      more.onclick = () =>
+        validateMore(route, {
+          condition: original.condition,
+          edgeStart: original.edgeStart,
+        });
       tools.append(more);
     }
     if (tools.childElementCount) card.append(tools);
     return card;
   }
 
-  function inferenceCard(route: Route, validating: boolean) {
+  function inferenceCard(route: Route, original?: Validation, refuted = false) {
+    const feedback = refuted ? original?.condition : undefined;
     const card = el("div", "", "avoid-condition");
     const info = el("div");
     const heading = el(
       "strong",
-      (validating
-        ? "Expanded map · Suggestion before "
-        : "Suggested condition before ") + target.label,
+      (feedback
+        ? "Counterexample-guided search before "
+        : original
+          ? "Expanded map · Suggestion before "
+          : "Suggested condition before ") + target.label,
     );
     const content = el("div", "", "inference-result");
     const status = el("small", "", "inference-status");
@@ -339,8 +373,11 @@ export function avoidancePanel(
       const result = cache.get(route);
       const condition = result?.condition;
       content.replaceChildren();
-      if (condition && validateMore && !validating) {
+      if (feedback && condition)
+        heading.textContent = "Refined condition before " + target.label;
+      if (condition && validateMore && (!original || feedback)) {
         validate.hidden = false;
+        if (feedback) validate.textContent = "Validate refined rule";
         validate.onclick = () =>
           validateMore(route, { condition, edgeStart: space.edges.length });
       }
@@ -348,7 +385,12 @@ export function avoidancePanel(
         const from = space.edges[route.edges.at(-1)!].from;
         const { passing, failing } = condition;
         content.append(
-          expressionView(condition, fields(space.nodes[from].state)),
+          expressionView(
+            condition,
+            fields(space.nodes[from].state),
+            false,
+            feedback && termsOf(feedback),
+          ),
           el(
             "small",
             "Matched " +
@@ -435,6 +477,7 @@ export function avoidancePanel(
           route,
           data && { byEdge: data.byEdge },
           wide ? "wide" : "standard",
+          feedback,
         ];
         current.postMessage(request);
       } catch {
@@ -490,8 +533,11 @@ export function avoidancePanel(
     if (same) {
       const original =
         index === Math.max(0, selectedIndex) ? validation : undefined;
-      if (original) detail.append(validationCard(selected ?? route, original));
-      detail.append(inferenceCard(route, !!original));
+      const report =
+        original && validateCondition(space, failed, data, original);
+      if (original && report)
+        detail.append(validationCard(selected ?? route, original, report));
+      detail.append(inferenceCard(route, original, !!report?.violations));
       const { visited, limited, witness, frontier } = futures[index];
       const future = el("div", "", "avoid-future");
       future.dataset.status = witness ? "risk" : limited ? "partial" : "clear";

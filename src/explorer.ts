@@ -1,8 +1,10 @@
+import { showValidationHistory } from "./validation-history";
 import type { Validation } from "./validation";
 import { explainViolation } from "./counterexample";
 import {
   createElement,
   ArrowRight,
+  History,
   Pin,
   PinOff,
   ShieldCheck,
@@ -301,6 +303,27 @@ export function mount(
       validation,
     );
   };
+  const validations = saved?.validations;
+  const history = byId("validation-history");
+  history.hidden = !validations?.length;
+  history.onclick = null;
+  if (validations?.length) {
+    history.replaceChildren(
+      icon(History),
+      "Validation history · " + validations.length,
+      icon(ChevronRight),
+    );
+    history.onclick = () =>
+      showValidationHistory(
+        space,
+        validations,
+        (entry) => {
+          replace(entry.failed);
+          showViolation(entry.failed.edges.length, entry.selected, entry);
+        },
+        replace,
+      );
+  }
   const explain = () => showViolation();
   why.onclick = explain;
   result.hidden = !check;
@@ -655,6 +678,7 @@ export function mount(
       pinned,
       visited: [...visited],
       taken: [...taken],
+      ...(validations?.length && { validations }),
     }),
     followLabel(label: string) {
       const edge = space.edges.findIndex(

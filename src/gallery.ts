@@ -5,7 +5,7 @@ const examples = [
   {
     mode: "?audit",
     title: "Validate a condition",
-    description: "Test seven entry checks against a newly revoked badge.",
+    description: "Refine nine entry checks after a badge is revoked.",
     diagram: `<path d="M28 36H81L109 14H153M81 36L109 58H153"/><g class="blue"><circle cx="28" cy="36" r="8"/><circle cx="53" cy="36" r="8"/><circle cx="78" cy="36" r="8"/></g><g class="green"><circle cx="153" cy="14" r="12"/><path d="M147 14L152 19L159 9"/></g><g class="red"><circle cx="153" cy="58" r="12"/><path d="M148 53L158 63M148 63L158 53"/></g>`,
   },
   {

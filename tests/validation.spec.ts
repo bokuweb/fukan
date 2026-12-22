@@ -7,14 +7,14 @@ async function save(page: Page) {
   return JSON.parse(await readFile(await (await pending).path(), "utf8"));
 }
 
-test("a revoked badge refutes the frozen seven checks and opens the exact failure", async ({
+test("a revoked badge refutes the frozen nine checks and opens the exact failure", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.goto("/?audit");
   const suggestion = page.locator(".avoid-condition");
-  await expect(suggestion.locator("code")).toHaveCount(7);
+  await expect(suggestion.locator("code")).toHaveCount(9);
   const original = await suggestion.locator("code").allTextContents();
   await page.getByRole("button", { name: "Validate beyond map" }).click();
   const result = page.locator(".condition-validation");
@@ -22,9 +22,11 @@ test("a revoked badge refutes the frozen seven checks and opens the exact failur
   await expect(result.locator(".avoid-expression code")).toHaveText(original);
   await expect(result).toContainText("Failures · 1 matched · 0 excluded");
   await expect(result).toContainText("revoked false → true");
-  await expect(suggestion.locator("code")).toHaveCount(8);
-  await expect(suggestion).toContainText("revoked = false");
-  await expect(suggestion).toContainText("0 of 8 failures");
+  await expect(suggestion.locator("code")).toHaveCount(10);
+  await expect(suggestion.locator(".added-check")).toContainText(
+    "revoked = false",
+  );
+  await expect(suggestion).toContainText("0 of 10 failures");
   expect(
     await page
       .locator("#counterexample")
@@ -64,6 +66,7 @@ test("cancel preserves the old frontier and retry checks the same unseen failure
     document.querySelector<HTMLButtonElement>("#recheck button")!.click();
   });
   expect((await save(page)).model.expansions ?? []).toEqual([]);
+  await expect(page.locator("#validation-history")).toBeHidden();
   await page.locator("#explain").click();
   await page.locator("#find-avoidance").click();
   await validate.click();
@@ -72,19 +75,17 @@ test("cancel preserves the old frontier and retry checks the same unseen failure
   );
 });
 
-test("continuing retains the original boundary through several batches", async ({
-  page,
-}) => {
+async function validateExpiry(page: Page, expiry: number) {
   await page.goto("/");
   await page.locator("#quint").click();
   await page.locator("#source").fill(`module Expiry {
     var ok: bool
     var age: int
     var inside: bool
-    val safe = not(inside) or (ok and age < 22)
+    val safe = not(inside) or (ok and age < ${expiry})
     action init = all {ok'=false, age'=0, inside'=false}
     action prepare = all { age==0, age'=1, inside'=false, { nondet b = Set(false,true).oneOf() ok'=b } }
-    action waitMore = all {age>0, age<22, ok, not(inside), age'=age+1, ok'=ok, inside'=false}
+    action waitMore = all {age>0, age<${expiry === 8 ? 40 : 22}, ok, not(inside), age'=age+1, ok'=ok, inside'=false}
     action enter = all {age>0, not(inside), age'=age, ok'=ok, inside'=true}
     action step = any {prepare, waitMore, enter}
   }`);
@@ -95,7 +96,47 @@ test("continuing retains the original boundary through several batches", async (
   await page.locator("#explain").click();
   await page.locator("#find-avoidance").click();
   await page.getByRole("button", { name: "Validate beyond map" }).click();
+}
+
+test("testing the refined rule starts a new evidence window", async ({
+  page,
+}) => {
+  await validateExpiry(page, 8);
   const report = page.locator(".condition-validation");
+  await expect(report).toContainText("Original condition refuted");
+  await expect(page.locator(".added-check")).toContainText("age");
+  await page.getByRole("button", { name: "Validate refined rule" }).click();
+  await expect(report).toContainText("No new matches");
+  await expect(report).toContainText("Failures · 0 matched");
+  await page.keyboard.press("Escape");
+  const { validations } = await save(page);
+  expect(validations).toHaveLength(2);
+  expect(validations[1].edgeStart).toBe(validations[0].edgeEnd);
+  expect(validations[1].eligible.length).toBeGreaterThan(0);
+  expect(validations[1].condition).not.toEqual(validations[0].condition);
+});
+
+test("continuing retains the original boundary through several batches", async ({
+  page,
+}) => {
+  await validateExpiry(page, 22);
+  const report = page.locator(".condition-validation");
+  await expect(report).toContainText("No counterexample found");
+  const first = await report.locator(".validation-counts").innerText();
+  await page.keyboard.press("Escape");
+  const saved = await save(page);
+  expect(saved.validations).toHaveLength(1);
+  await page.reload();
+  await page.locator("#open").click();
+  await page.locator("header input[type=file]").setInputFiles({
+    name: "expiry.fukan.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(saved)),
+  });
+  const history = page.locator("#validation-history");
+  await history.click();
+  const log = page.locator("#validation-log");
+  await log.getByRole("button", { name: "Review condition" }).click();
   await expect(report).toContainText("No counterexample found");
   await report.getByRole("button", { name: "Continue validation" }).click();
   await expect(report).toContainText("Original condition refuted");
@@ -104,6 +145,16 @@ test("continuing retains the original boundary through several batches", async (
   await expect(report.locator(".avoid-expression code")).toHaveText(
     "ok = true",
   );
+  await page.keyboard.press("Escape");
+  await history.click();
+  const rounds = log.getByRole("listitem");
+  await expect(rounds).toHaveCount(2);
+  await expect(rounds.first()).toContainText("Refuted");
+  await rounds.last().getByRole("button", { name: "Review condition" }).click();
+  await expect(report).toContainText("No counterexample found");
+  expect(await report.locator(".validation-counts").innerText()).toEqual(first);
+  await page.keyboard.press("Escape");
+  expect((await save(page)).validations).toHaveLength(2);
 });
 
 test("unrelated new actions give no evidence about the original condition", async ({
@@ -126,4 +177,39 @@ test("unrelated new actions give no evidence about the original condition", asyn
   await expect(report).toContainText("Failures · 0 matched · 0 excluded");
   await expect(report).toContainText("Passes · 0 matched · 0 excluded");
   await expect(report.getByRole("button")).toHaveCount(0);
+});
+
+test("source-free session reopens the original evidence and exact counterexample", async ({
+  page,
+}) => {
+  await page.goto("/?audit");
+  await page.getByRole("button", { name: "Validate beyond map" }).click();
+  await expect(page.locator(".condition-validation")).toContainText(
+    "Original condition refuted",
+  );
+  await page.keyboard.press("Escape");
+  const pending = page.waitForEvent("download");
+  await page.locator("#save-session").click();
+  const buffer = await readFile(await (await pending).path());
+  expect(JSON.parse(buffer).model).toBeUndefined();
+  await page.goto("/");
+  await page.locator("#open").click();
+  await page.locator("header input[type=file]").setInputFiles({
+    name: "archive.fukan.json",
+    mimeType: "application/json",
+    buffer,
+  });
+  const history = page.locator("#validation-history");
+  await history.click();
+  const log = page.locator("#validation-log");
+  await expect(log).toContainText("Refuted");
+  await log.getByRole("button", { name: "Review condition" }).click();
+  await expect(
+    page.locator(".condition-validation .avoid-expression code"),
+  ).toHaveCount(9);
+  await expect(page.locator(".added-check")).toContainText("revoked = false");
+  await page.keyboard.press("Escape");
+  await history.click();
+  await log.getByRole("button", { name: "Open counterexample" }).click();
+  await expect(page.locator("#position")).toHaveText("Step 3 / 3");
 });
