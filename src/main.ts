@@ -182,9 +182,18 @@ const local = autosave(
   },
 );
 el("pin").addEventListener("click", () => local.schedule());
-el("map").addEventListener("click", (event) => {
-  if ((event.target as Element).closest(".graph-launch")) stop();
-});
+document.addEventListener(
+  "beforetoggle",
+  (e) => {
+    if (
+      e.target instanceof HTMLDialogElement &&
+      e.target.id === "full-graph" &&
+      e.newState === "open"
+    )
+      stop();
+  },
+  true,
+);
 el("autosave").addEventListener("click", () => stop());
 function saveSession(includeSource: boolean) {
   if (!explorer) return;
@@ -1020,9 +1029,9 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?atlas": () => {
-      chooseTarget("131072");
+      chooseTarget("262144");
       const budget = el("target-budget") as HTMLInputElement;
-      budget.value = "65536";
+      budget.value = "131072";
       budget.dispatchEvent(new Event("input"));
     },
     "?large": () => {
@@ -1511,9 +1520,10 @@ function execute(
                 ...model,
                 initialSteps: model.initialSteps ?? model.maxSteps,
                 expansions: [...(model.expansions ?? []), ...batches],
-                maxSteps: Math.max(
+                maxSteps: expanded.reduce(
+                  (steps, id) =>
+                    Math.max(steps, result.space.nodes[id].depth + 1),
                   model.maxSteps,
-                  ...expanded.map((id) => result.space.nodes[id].depth + 1),
                 ),
               }
             : model;

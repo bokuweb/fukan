@@ -208,73 +208,71 @@ function splitCover(
     )
   )
     return;
-  const columns = keys.map((index) => ({
-    index,
-    values: new Map<string | bigint, number>(),
-  }));
+  type Branch = {
+    children: Map<string | bigint, Branch>;
+    good: Scalar[];
+    bad: Scalar[];
+  };
+  const branch = (): Branch => ({ children: new Map(), good: [], bad: [] });
+  const root = branch();
   function bucket(row: Scalar[], create: boolean) {
-    let id = 0;
-    for (const { index, values } of columns) {
-      const value = row[index];
-      if (value === undefined) return;
-      let digit = values.get(value);
-      if (digit === undefined) {
+    if (keys.some((key) => row[key] === undefined)) return;
+    let node = root;
+    for (const key of keys) {
+      const value = row[key]!;
+      let next = node.children.get(value);
+      if (!next) {
         if (!create) return;
-        digit = values.size;
-        values.set(value, digit);
+        next = branch();
+        node.children.set(value, next);
       }
-      id = id * maxConditionTerms + digit;
+      node = next;
     }
-    return id;
+    return node;
   }
-  const groups = new Map<
-    number,
-    { guards: Term[]; good: Scalar[]; bad: Scalar[] }
-  >();
+  let groups = 0;
   for (const row of passing) {
-    const id = bucket(row, true);
-    if (id === undefined) continue;
-    if (!groups.has(id)) {
-      if (groups.size >= maxConditionTerms) return;
-      groups.set(id, {
-        guards: keys.map((key) => ({
-          field: names[key],
-          value: String(row[key]),
-        })),
-        good: [],
-        bad: [],
-      });
-    }
-    groups.get(id)!.good.push(row[target]);
+    const leaf = bucket(row, true);
+    if (!leaf) continue;
+    if (!leaf.good.length && ++groups > maxConditionTerms) return;
+    leaf.good.push(row[target]);
   }
-  for (const row of failing) {
-    const id = bucket(row, false);
-    if (id !== undefined) groups.get(id)?.bad.push(row[target]);
-  }
-  const terms: (Term | Group)[] = [];
-  let size = 0,
-    count = 0;
-  for (const { guards, good, bad } of groups.values()) {
-    if (!bad.length) {
-      terms.push(guards.length === 1 ? guards[0] : { terms: guards });
-      count += good.length;
-    } else {
-      const { condition } = fieldCandidates(names[target], good, bad, true);
-      if (!condition) {
-        if (!terms.length) return;
-        continue;
+  for (const row of failing) bucket(row, false)?.bad.push(row[target]);
+
+  const required = bucket(selected, false);
+  let covered = false;
+  let count = 0;
+  function alternatives(node: Branch, depth: number): Group {
+    const terms: Group["terms"] = [];
+    for (const [value, child] of node.children) {
+      const guard = { field: names[keys[depth]], value: String(value) };
+      let rest: Group;
+      if (depth + 1 < keys.length) {
+        const nested = alternatives(child, depth + 1);
+        if (!nested.terms.length) continue;
+        rest = nested;
+      } else {
+        const { good, bad } = child;
+        if (!bad.length) {
+          terms.push(guard);
+          count += good.length;
+          if (child === required) covered = true;
+          continue;
+        }
+        const { condition } = fieldCandidates(names[target], good, bad, true);
+        if (!condition) continue;
+        rest = { terms: condition.terms, join: condition.join };
+        count += condition.passing;
+        if (child === required) covered = true;
       }
-      const part = condition.join
-        ? [{ terms: condition.terms, join: condition.join }]
-        : condition.terms;
-      terms.push({ terms: [...guards, ...part] });
-      size += termsOf(condition).length;
-      count += condition.passing;
+      terms.push({ terms: [guard, ...(rest.join ? [rest] : rest.terms)] });
     }
-    size += guards.length;
-    if (size > maxConditionTerms) return;
+    if (terms.length === 1 && "terms" in terms[0]) return terms[0];
+    return { terms, join: "OR" };
   }
-  return { terms, join: "OR", passing: count, failing: failing.length };
+  const result = alternatives(root, 0);
+  if (!covered || termsOf(result).length > maxConditionTerms) return;
+  return { ...result, passing: count, failing: failing.length };
 }
 
 export function passingCondition(
@@ -460,7 +458,7 @@ export function passingCondition(
     const indices = splits.map((s) => s.index);
     for (
       let width = 1;
-      targets.length && width <= Math.min(3, indices.length);
+      targets.length && width <= Math.min(5, indices.length);
       width++
     ) {
       let budget = mode === "wide" ? 32 : 12;

@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { passingCondition, termMatches } from "../src/passing-condition.ts";
+import {
+  passingCondition,
+  termMatches,
+  termsOf,
+  maxConditionTerms,
+} from "../src/passing-condition.ts";
 
 function samples(...rows) {
   return {
@@ -664,7 +669,7 @@ test("a rounded JSON integer cannot become a guard accepting an exact ITF failur
   assert.equal(condition, undefined);
 });
 
-for (const flags of [2, 3]) {
+for (const flags of [2, 3, 4, 5]) {
   test("recovers labels that require " + flags + " joint flags", () => {
     const rows = Array.from({ length: 24 }, (_, i) =>
       Array.from({ length: 1 << flags }, (_, bits) => {
@@ -673,12 +678,15 @@ for (const flags of [2, 3]) {
           a: Boolean(bits & 1),
           b: Boolean(bits & 2),
         };
-        if (flags === 3) state.c = Boolean(bits & 4);
+        if (flags >= 3) state.c = Boolean(bits & 4);
+        if (flags >= 4) state.d = Boolean(bits & 8);
+        if (flags >= 5) state.e = Boolean(bits & 16);
         return [state, Number(bits === (i + 1) % (1 << flags))];
       }),
     ).flat();
     const condition = passingCondition(samples(...rows), failed, passed);
     assert.equal(condition?.passing, 24);
+    assert.ok(termsOf(condition).length <= maxConditionTerms);
     for (const [state, to] of rows)
       assert.equal(matches(condition, state), Boolean(to));
   });
