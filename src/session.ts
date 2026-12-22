@@ -176,7 +176,10 @@ function validateHistory(
   );
   const violations = new Set(space.check?.violations);
   for (const entry of value) {
-    requireValid(record(entry), "validation history");
+    requireValid(
+      record(entry) && !("automation" in entry),
+      "validation history",
+    );
     const { edgeStart, edgeEnd, failed, selected, eligible, condition } = entry;
     requireValid(
       index(edgeEnd, space.edges.length + 1) &&

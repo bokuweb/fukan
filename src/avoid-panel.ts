@@ -3,6 +3,7 @@ import {
   Check,
   GitFork,
   Search,
+  Repeat,
   ShieldCheck,
   ShieldAlert,
   CircleDashed,
@@ -199,6 +200,64 @@ export function avoidancePanel(
   const detail = el("div", "", "avoid-preview");
   detail.ariaLive = "polite";
   panel.append(title);
+  const summary = validation?.automation;
+  let timelineCard: HTMLElement | undefined;
+  if (summary && summary !== "run") {
+    const { reason, steps } = summary;
+    const result = el("div", "", "auto-validation");
+    result.role = "status";
+    const heading = el(
+      "strong",
+      {
+        exhausted: "No further counterexample found",
+        limited: "Exploration limit reached",
+        unresolved: "No separating rule found",
+        untested: "Counterexample in the final round",
+        "no-matches": "No new match for the rule",
+      }[reason],
+    );
+    heading.prepend(
+      icon(
+        reason === "exhausted"
+          ? ShieldCheck
+          : steps.at(-1)!.violations
+            ? ShieldAlert
+            : CircleDashed,
+      ),
+    );
+    const review = el("button", "Review rounds");
+    review.onclick = () => {
+      panel.closest("dialog")?.close();
+      document.getElementById("validation-history")?.click();
+    };
+    const line = el("div");
+    line.append(heading, review);
+    const timeline = el("ol");
+    for (const step of steps) {
+      const item = el(
+        "li",
+        `R${step.round} · ${step.terms} checks · ${step.violations} ${step.violations === 1 ? "counterexample" : "counterexamples"}`,
+      );
+      if (step.violations) item.className = "refuted";
+      timeline.append(item);
+    }
+    result.append(
+      line,
+      el(
+        "small",
+        steps.at(-1)!.expanded +
+          " states expanded · " +
+          (reason === "exhausted"
+            ? "All available passing states explored. Evidence only, not a proof."
+            : reason === "unresolved"
+              ? "Try Search wider or inspect the conflicting inputs."
+              : "Insufficient evidence to confirm the rule."),
+      ),
+      timeline,
+    );
+    timelineCard = result;
+    panel.append(result);
+  }
   if (!same) {
     panel.append(
       el(
@@ -278,7 +337,11 @@ export function avoidancePanel(
     if (violations) card.dataset.status = "risk";
     info.append(
       verdict,
-      el("small", "Original condition before " + target.label),
+      el(
+        "small",
+        (summary ? "Last rule tested before " : "Original condition before ") +
+          target.label,
+      ),
       expressionView(original.condition),
       el(
         "small",
@@ -404,7 +467,12 @@ export function avoidancePanel(
     validate.prepend(icon(Search));
     validate.title = "Check this condition on newly explored transitions";
     validate.hidden = true;
-    tools.append(action, inspect, validate);
+    const automatic = el("button", "Auto validate", "auto-run");
+    automatic.prepend(icon(Repeat));
+    automatic.hidden = true;
+    automatic.title =
+      "Expand in rounds of 32 states and refine after counterexamples until the frontier or a limit is reached";
+    tools.append(action, inspect, validate, automatic);
     info.append(heading, content, status);
     card.append(info, tools);
 
@@ -414,6 +482,15 @@ export function avoidancePanel(
       content.replaceChildren();
       if (feedback && condition)
         heading.textContent = "Refined condition before " + target.label;
+      if (condition && validateMore) {
+        automatic.hidden = false;
+        automatic.onclick = () =>
+          validateMore(route, {
+            condition,
+            edgeStart: space.edges.length,
+            automation: "run",
+          });
+      }
       if (condition && validateMore && (!original || feedback)) {
         validate.hidden = false;
         if (feedback) validate.textContent = "Validate refined rule";
@@ -530,6 +607,8 @@ export function avoidancePanel(
   function preview(index: number) {
     dispose();
     const route = routes[index];
+    if (timelineCard)
+      timelineCard.hidden = index !== Math.max(0, selectedIndex);
     buttons.forEach((button, i) => (button.ariaPressed = String(index === i)));
     const fork = forkStep(failed, route);
     const split = space.edges[failed.edges[fork]].from;
@@ -576,7 +655,8 @@ export function avoidancePanel(
         original && validateCondition(space, failed, data, original);
       if (original && report)
         detail.append(validationCard(selected ?? route, original, report));
-      detail.append(inferenceCard(route, original, !!report?.violations));
+      if (!original?.automation || report?.violations || validateMore)
+        detail.append(inferenceCard(route, original, !!report?.violations));
       const { visited, limited, witness, frontier } = futures[index];
       const future = el("div", "", "avoid-future");
       future.dataset.status = witness ? "risk" : limited ? "partial" : "clear";
