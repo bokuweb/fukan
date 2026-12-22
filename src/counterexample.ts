@@ -6,6 +6,7 @@ import {
   GitBranch,
   Columns2,
   Network,
+  Route as RouteIcon,
   ShieldAlert,
   X,
   createElement,
@@ -18,7 +19,8 @@ import { valueOrigin } from "./origins";
 import { failureRoutes } from "./failure-routes";
 import { failureEvidence } from "./failure-evidence";
 import { compareFailures } from "./failure-compare";
-import { valueGraph } from "./value-graph";
+import { avoidancePanel } from "./avoid-panel";
+import { overlayGraph, valueGraph } from "./value-graph";
 import type { Space } from "./space";
 import { showStructure } from "./structure";
 import { fields, show } from "./trace";
@@ -103,6 +105,8 @@ export function explainViolation(
   take: (index: number, edge: number) => void,
   pinned: Route | undefined,
   replace: (route: Route) => void,
+  expandAvoidance?: (route: Route) => void,
+  avoidAt?: number,
 ) {
   const dialog = document.querySelector<HTMLDialogElement>("#counterexample")!;
   const check = space.check!;
@@ -256,6 +260,34 @@ export function explainViolation(
         }),
       );
     }
+    if (at) {
+      const avoid = el("button", "Find passing path");
+      avoid.id = "find-avoidance";
+      avoid.prepend(icon(RouteIcon));
+      avoid.onclick = () => {
+        const failed = cases[0].route;
+        wide("Avoid this failure", () => restore("find-avoidance"));
+        body.append(
+          avoidancePanel(
+            space,
+            failed,
+            data,
+            (selected, step) => {
+              dialog.close();
+              replace(selected);
+              if (step !== undefined) seek(step);
+            },
+            expandAvoidance
+              ? () => {
+                  dialog.close();
+                  expandAvoidance(failed);
+                }
+              : undefined,
+          ),
+        );
+      };
+      tools.append(avoid);
+    }
     if (cases.length > 1) {
       const compare = el("button", "Compare failures");
       compare.prepend(icon(Columns2));
@@ -270,6 +302,16 @@ export function explainViolation(
             replace(selected);
           },
           (selected, inputs) => graph(selected, inputs, showComparison),
+          (paths) => {
+            wide("Dependency overlay", showComparison, "Back to comparison");
+            body.append(
+              overlayGraph(space, paths, data!, (selected, index) => {
+                dialog.close();
+                replace(selected);
+                seek(index);
+              }),
+            );
+          },
         );
         function showComparison() {
           wide("Compare failures", () => restore("compare-failures"));
@@ -567,6 +609,13 @@ export function explainViolation(
     fork.append(heading, choices, follow, diff);
     body.append(fork);
   }
-  render(incidents.at(-1)!);
+  const selected =
+    avoidAt !== undefined && incidents.includes(avoidAt)
+      ? avoidAt
+      : incidents.at(-1)!;
+  picker.value = String(selected);
+  render(selected);
   dialog.showModal();
+  if (avoidAt !== undefined)
+    body.querySelector<HTMLButtonElement>("#find-avoidance")?.click();
 }

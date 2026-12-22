@@ -1,0 +1,281 @@
+import { ArrowRight, Check, GitFork, Search, createElement } from "lucide";
+import { findAvoidance } from "./avoidance";
+import { maxConditionFields, passingCondition } from "./passing-condition";
+import type { Guard, Provenance } from "./provenance";
+import type { Route } from "./routes";
+import type { Space } from "./space";
+import { fields, show } from "./trace";
+import "./avoid-panel.css";
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text = "",
+  cls = "",
+) {
+  const node = document.createElement(tag);
+  node.className = cls;
+  node.textContent = text;
+  return node;
+}
+function icon(shape: typeof Check) {
+  return createElement(shape, { width: 15, height: 15, "aria-hidden": "true" });
+}
+function leaves(test?: Guard): Guard[] {
+  if (!test) return [];
+  return test.children?.flatMap(leaves) ?? [test];
+}
+export function avoidancePanel(
+  space: Space,
+  failed: Route,
+  data: Provenance | undefined,
+  apply: (route: Route, step?: number) => void,
+  expand?: () => void,
+) {
+  const result = findAvoidance(space, failed, data);
+  const panel = el("div", "", "avoid-panel");
+  const target = space.edges[failed.edges.at(-1)!];
+  const same = result.matches.length > 0;
+  const routes = same ? result.matches : result.alternatives;
+  const title = el("div", "", "avoid-summary");
+  const label = el(
+    "strong",
+    same
+      ? "Keep " + target.label
+      : "No confirmed passing path for " + target.label,
+  );
+  label.prepend(icon(same ? Check : GitFork));
+  if (same) label.className = "passed";
+  title.append(label);
+  if (routes.length > 1) {
+    const select = el("select");
+    select.ariaLabel = "Passing path";
+    routes.forEach((route, i) => {
+      const edge = space.edges[route.edges.at(-1)!];
+      select.add(
+        new Option(
+          "Path " + (i + 1) + " · " + edge.label + " → S" + edge.to,
+          String(i),
+        ),
+      );
+    });
+    select.onchange = () => preview(routes[Number(select.value)]);
+    title.append(select);
+  }
+  const detail = el("div", "", "avoid-preview");
+  detail.ariaLive = "polite";
+  panel.append(title);
+  if (!same) {
+    panel.append(
+      el(
+        "p",
+        routes.length
+          ? "These branches pass the next check. Continuing the original action is unverified."
+          : "No passing fork was found on this part of the recorded path.",
+      ),
+    );
+  }
+  if (!data)
+    panel.append(
+      el(
+        "p",
+        "Matching by action label only. Re-run with source to check branch identity.",
+      ),
+    );
+  panel.append(detail);
+  if (result.frontier.length || result.limited) {
+    const limit = el("div", "", "avoid-limit");
+    limit.append(
+      el(
+        "small",
+        result.frontier.length
+          ? "Partial search · " +
+              result.frontier.length +
+              " reachable states can expand."
+          : "Exploration limits leave some possibilities unchecked.",
+      ),
+    );
+    if (!same && expand && result.frontier.length) {
+      const more = el("button", "Search deeper");
+      more.prepend(icon(Search));
+      more.title = "Expand up to 32 passing states";
+      more.onclick = expand;
+      limit.append(more);
+    }
+    panel.append(limit);
+  }
+  function preview(route: Route) {
+    let fork = 0;
+    while (
+      fork < failed.edges.length &&
+      failed.edges[fork] === route.edges[fork]
+    )
+      fork++;
+    const split = space.edges[failed.edges[fork]].from;
+    const last = route.edges.at(-1)!;
+    const passed = space.edges[last];
+    const head = el("h3", "Branch at step " + fork + " · S" + split);
+    detail.replaceChildren(head);
+    function trail(path: Route, ok: boolean, expanded = false) {
+      const line = el(
+        "div",
+        "",
+        ok ? "avoid-trail success" : "avoid-trail failure",
+      );
+      line.append(el("strong", ok ? "Pass" : "Fail"), el("code", "S" + split));
+      const steps = path.edges.slice(fork);
+      let more: HTMLButtonElement | undefined;
+      if (!expanded && steps.length > 6) {
+        more = el("button", steps.length - 2 + " more steps");
+        more.onclick = () => {
+          line.replaceChildren(...trail(path, ok, true).childNodes);
+        };
+      }
+      for (const [index, id] of steps.entries()) {
+        if (more && index > 0 && index < steps.length - 1) {
+          if (index === 1) line.append(more);
+          continue;
+        }
+        const edge = space.edges[id];
+        const step = el("span");
+        step.append(
+          icon(ArrowRight),
+          el("code", edge.label),
+          el("small", "S" + edge.to),
+        );
+        line.append(step);
+      }
+      return line;
+    }
+    detail.append(trail(failed, false), trail(route, true));
+    if (same) {
+      const condition = passingCondition(space, failed, route, data);
+      const card = el("div", "", "avoid-condition");
+      const info = el("div");
+      info.append(el("strong", "Suggested condition before " + target.label));
+      if (condition) {
+        const expression = el("div", "", "avoid-expression");
+        condition.terms.forEach(({ field, value }, index) => {
+          if (index) expression.append(el("small", "AND"));
+          expression.append(el("code", field + " = " + value));
+        });
+        const { passing, failing } = condition;
+        info.append(
+          expression,
+          el(
+            "small",
+            "Matched " +
+              passing +
+              (passing === 1 ? " pass" : " passes") +
+              " and 0 of " +
+              failing +
+              (failing === 1 ? " failure" : " failures") +
+              " in the explored map.",
+          ),
+        );
+      } else {
+        info.append(
+          el(
+            "small",
+            "No distinguishing condition found among the first " +
+              maxConditionFields +
+              " changed scalar inputs, alone or in pairs.",
+          ),
+        );
+      }
+      const inspect = el("button", "Inspect inputs");
+      inspect.title = "Open this path one step before " + target.label;
+      inspect.onclick = () => apply(route, route.edges.length - 1);
+      card.append(info, inspect);
+      detail.append(card);
+    }
+    const original = leaves(data?.byCheck?.[target.to]);
+    const passing = leaves(data?.byCheck?.[passed.to]);
+    const changes = el("div", "", "avoid-tests");
+    original.forEach((test, i) => {
+      const next = passing[i];
+      if (
+        !test.expression ||
+        !next ||
+        test.expression !== next.expression ||
+        test.start !== next.start ||
+        test.status === next.status ||
+        ![test.status, next.status].every(
+          (s) => s === "passed" || s === "failed",
+        )
+      )
+        return;
+      const row = el("div");
+      row.append(
+        el("code", test.expression),
+        el("span", test.status === "passed" ? "True" : "False"),
+        icon(ArrowRight),
+        el("strong", next.status === "passed" ? "True" : "False"),
+      );
+      changes.append(row);
+    });
+    if (changes.childElementCount)
+      detail.append(el("h3", "Conditions that changed"), changes);
+    const keys = new Set(
+      original.concat(passing).flatMap((c) => c.fields ?? []),
+    );
+    const shown = new Map<string, string>();
+    function differences(
+      before: number,
+      after: number,
+      heading: string,
+      filter?: Set<string>,
+    ) {
+      const a = fields(space.nodes[before].state);
+      const b = fields(space.nodes[after].state);
+      const rows = el("div", "", "avoid-deltas");
+      for (const key of filter ?? new Set([...a.keys(), ...b.keys()])) {
+        const left = show(a.get(key)),
+          right = show(b.get(key));
+        const pair = JSON.stringify([left, right]);
+        if (left === right || shown.get(key) === pair) continue;
+        shown.set(key, pair);
+        const row = el("div");
+        row.append(
+          el("code", key),
+          el("code", left),
+          icon(ArrowRight),
+          el("code", right),
+        );
+        rows.append(row);
+      }
+      if (rows.childElementCount) detail.append(el("h3", heading), rows);
+    }
+    if (same)
+      differences(
+        target.from,
+        passed.from,
+        "Before " + target.label + " · original → proposed",
+      );
+    differences(
+      target.to,
+      passed.to,
+      same
+        ? "After " + target.label + " · additional changes"
+        : "After the fork · original → proposed",
+      keys.size ? keys : undefined,
+    );
+    const footer = el("div", "", "avoid-footer");
+    const take = el("button", "Use this path", "primary");
+    take.prepend(icon(GitFork));
+    take.onclick = () => apply(route);
+    footer.append(
+      el(
+        "small",
+        "Checked from S" +
+          split +
+          " through S" +
+          passed.to +
+          ". Later steps may still fail.",
+      ),
+      take,
+    );
+    detail.append(footer);
+  }
+  if (routes.length) preview(routes[0]);
+  return panel;
+}

@@ -1,4 +1,5 @@
 import { canExpand } from "./frontier.ts";
+import type { Route } from "./routes";
 import type { Space } from "./space";
 import { fields, record, show } from "./trace.ts";
 
@@ -24,7 +25,8 @@ export type Strategy = {
   goal: Goal;
 };
 
-export type Continuation = { expand: number[] } | { strategy: Strategy };
+export type Continuation =
+  { expand: number[] } | { strategy: Strategy } | { avoid: Route };
 
 export type SearchResult = {
   batches: number[][];

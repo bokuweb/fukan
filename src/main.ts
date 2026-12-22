@@ -627,6 +627,7 @@ function openSpace(
     saved,
     provenance,
     carry,
+    model ? (avoid) => revisit({ avoid }) : undefined,
   );
   const paused = carry ? [...stops] : [];
   explorer.begin();
@@ -800,7 +801,12 @@ el("attach").onclick = () => {
 
 type QuintResult =
   | { spec: Project }
-  | { space: Space; provenance: Provenance; search?: SearchResult }
+  | {
+      space: Space;
+      provenance: Provenance;
+      search?: SearchResult;
+      batches?: number[][];
+    }
   | { trace: unknown; runtime?: Runtime }
   | { error: string };
 const dialog = document.querySelector("dialog")!;
@@ -945,6 +951,18 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?avoid": (session) => {
+      session.followLabel("review");
+      session.followLabel("publish");
+      session.showAvoidance(2);
+    },
+    "?overlay": (session) => {
+      session.followLabel("smallCart");
+      session.followLabel("charge");
+      el("explain").click();
+      el("compare-failures").click();
+      el("overlay-graphs").click();
+    },
     "?failures": (session) => {
       session.followLabel("smallCart");
       session.followLabel("charge");
@@ -1032,6 +1050,8 @@ function demo(mode = "") {
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
+      "?avoid": [release, "release.qnt", 4, "safeRelease"],
+      "?overlay": [invoices, "failures.qnt", 3, "safeInvoice"],
       "?failures": [invoices, "failures.qnt", 3, "safeInvoice"],
       "?graph": [approval, "approval.qnt", 3, "withinLimit"],
       "?causes": [approval, "approval.qnt", 3, "withinLimit"],
@@ -1116,18 +1136,23 @@ function revisit(request?: Continuation) {
   const saved = currentSession();
   const strategy =
     request && "strategy" in request ? request.strategy : undefined;
-  el("recheck-title").textContent = strategy
-    ? "Searching for a match…"
-    : request
-      ? "Expanding frontier…"
-      : "Checking saved states…";
-  message.textContent = strategy
-    ? "Expanding up to " +
-      strategy.budget +
-      " states. Cancel to keep the previous map."
-    : request
-      ? "Looking for new transitions in " + snapshot.entry
-      : "Running " + snapshot.entry + " and comparing the recorded path.";
+  const avoid = request && "avoid" in request ? request.avoid : undefined;
+  el("recheck-title").textContent = avoid
+    ? "Finding a passing path…"
+    : strategy
+      ? "Searching for a match…"
+      : request
+        ? "Expanding frontier…"
+        : "Checking saved states…";
+  message.textContent = avoid
+    ? "Expanding up to 32 passing states. Cancel to keep the previous map."
+    : strategy
+      ? "Expanding up to " +
+        strategy.budget +
+        " states. Cancel to keep the previous map."
+      : request
+        ? "Looking for new transitions in " + snapshot.entry
+        : "Running " + snapshot.entry + " and comparing the recorded path.";
   dismiss.textContent = "Cancel";
   recheck.classList.toggle("quick", !!request);
   recheck.showModal();
@@ -1139,7 +1164,8 @@ function revisit(request?: Continuation) {
       invariant: saved.space.check?.name ?? "",
       resume: { saved, request, model: snapshot },
       onExplore: (session, search) => {
-        if (strategy && search)
+        if (avoid) session.showAvoidance(avoid.edges.length);
+        else if (strategy && search)
           showResult(strategy, search, session.jump, searchTarget);
         else if (!request) {
           el("flow-toggle").click();
@@ -1221,7 +1247,7 @@ function execute(
               : undefined,
           );
         if ("space" in result) {
-          const batches = result.search?.batches ?? manual;
+          const batches = result.batches ?? result.search?.batches ?? manual;
           const expanded = batches.flat();
           const saved =
             resume &&
@@ -1290,6 +1316,7 @@ function execute(
               maxSteps,
               explore: discover,
               expansions: [...(resume?.model.expansions ?? []), ...manual],
+              avoid: request && "avoid" in request ? request.avoid : undefined,
               strategy:
                 request && "strategy" in request ? request.strategy : undefined,
               invariant: discover ? exploration.invariant : undefined,
@@ -1357,6 +1384,8 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?avoid",
+    "?overlay",
     "?failures",
     "?graph",
     "?causes",

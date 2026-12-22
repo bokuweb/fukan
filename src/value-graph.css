@@ -173,3 +173,131 @@
 .vg-fit:disabled + .vg-replay {
   margin-left: auto;
 }
+
+.vg-overlay {
+  --changed: #a05309;
+  :root[data-theme="dark"] & {
+    --changed: #ffbd70;
+  }
+  [data-status="shared"] {
+    --status: var(--muted);
+  }
+  [data-status="changed"] {
+    --status: var(--changed);
+  }
+  [data-status="exclusive"] {
+    --status: var(--decision);
+  }
+  .vg-summary {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    font-weight: 600;
+    margin-block: 10px;
+    span {
+      color: var(--status);
+    }
+    span::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+  }
+  .vg-edge {
+    stroke: var(--status);
+  }
+  .vg-edge[data-status="shared"] {
+    stroke-width: 1.3;
+  }
+  .vg-badge {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--decision);
+    padding: 1px 4px;
+    font-size: 11px;
+    font-weight: 650;
+  }
+  .vg-differences[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--tint);
+  }
+  &.vg-dim
+    [data-status="shared"]:is(.vg-edge, .vg-node):not(
+      :hover,
+      :focus,
+      [aria-pressed="true"]
+    ) {
+    opacity: 0.22;
+  }
+  .vg-detail {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  }
+  .vg-row {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    min-width: 0;
+  }
+  .vg-copy {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .vg-warning {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--muted);
+  }
+}
+#counterexample .vg-overlay .vg-node {
+  border-left: 3px solid var(--status);
+  small {
+    color: var(--status);
+    font-size: 11px;
+    font-weight: 650;
+  }
+  strong {
+    white-space: pre;
+  }
+}
+.vg-overlay .vg-key[data-kind] {
+  color: var(--muted);
+}
+
+.vg-diff-nav {
+  display: none;
+  .vg-dim & {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .vg-current {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    width: 132px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .vg-variable {
+    font-weight: 650;
+    color: var(--status);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #counterexample & button {
+    padding: 6px;
+    flex: none;
+  }
+}
