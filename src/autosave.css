@@ -39,7 +39,7 @@ header #autosave {
   }
 }
 #autosave-dialog {
-  width: min(430px, 94vw);
+  width: min(520px, 94vw);
   background: var(--surface);
   form {
     display: grid;
@@ -83,5 +83,49 @@ header #autosave {
     color: var(--failure);
     border: 0;
     background: transparent;
+  }
+}
+#autosave-dialog #saved-sessions {
+  display: block;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  input {
+    flex: 1 1 120px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--text);
+    background: var(--control);
+    font: inherit;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  li {
+    margin-top: 12px;
+    padding: 12px;
+    background: var(--control);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+  }
+  small:not(:empty) {
+    display: block;
+    margin-top: 6px;
+  }
+  .remove {
+    color: var(--failure);
+    margin-left: auto;
   }
 }

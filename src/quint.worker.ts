@@ -1,3 +1,4 @@
+import { autoValidate } from "./auto-validation";
 import { validationFrontier, type Validation } from "./validation";
 import { futureSafety } from "./future";
 import { findAvoidance } from "./avoidance";
@@ -221,6 +222,18 @@ function run(request: Request) {
       if ("avoid" in action) {
         const batches: number[][] = [];
         const { provenance: sourceData } = snapshot();
+        if (action.validation?.automation === "run" && action.future) {
+          const result = autoValidate(
+            space,
+            action.avoid,
+            action.future,
+            sourceData,
+            action.validation,
+            expandFrontier,
+            (progress) => self.postMessage({ progress }),
+          );
+          return { ...snapshot(), ...result };
+        }
         const nextState = () => {
           if (action.validation) return validationFrontier(space);
           if (action.future) {

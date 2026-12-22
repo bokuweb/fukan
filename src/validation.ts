@@ -1,3 +1,4 @@
+import type { AutoSummary } from "./auto-validation";
 import { sameAction } from "./avoidance.ts";
 import { canExpand } from "./frontier.ts";
 import { conditionMatches, type Condition } from "./passing-condition.ts";
@@ -7,7 +8,11 @@ import type { Space } from "./space";
 import { fields } from "./trace.ts";
 
 export const maxValidations = 50;
-export type Validation = { condition: Condition; edgeStart: number };
+export type Validation = {
+  condition: Condition;
+  edgeStart: number;
+  automation?: "run" | AutoSummary;
+};
 
 export type ValidationEntry = Validation & {
   failed: Route;

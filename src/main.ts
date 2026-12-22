@@ -1,3 +1,6 @@
+import releaseWindow from "../examples/release-window.qnt?raw";
+import type { AutoSummary, RoundProgress } from "./auto-validation";
+import type { ValidationEntry } from "./validation";
 import dispatchChecks from "../examples/dispatch-checks.qnt?raw";
 import { autosave } from "./autosave";
 import { maxValidations, recordValidation } from "./validation";
@@ -834,6 +837,8 @@ type QuintResult =
       provenance: Provenance;
       search?: SearchResult;
       batches?: number[][];
+      rounds?: ValidationEntry[];
+      summary?: AutoSummary;
     }
   | { trace: unknown; runtime?: Runtime }
   | { error: string };
@@ -979,6 +984,10 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?auto": (session) => {
+      el("check-result").click();
+      session.showAvoidance(2);
+    },
     "?rounds": (session) => {
       el("check-result").click();
       session.showAvoidance(2);
@@ -1100,6 +1109,7 @@ function demo(mode = "") {
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
+      "?auto": [releaseWindow, "release-window.qnt", 2, "safe"],
       "?rounds": [dispatchChecks, "dispatch-checks.qnt", 2, "safe"],
       "?audit": [audit, "audit.qnt", 2, "authorized"],
       "?infer": [deploy, "deploy.qnt", 3, "allowed"],
@@ -1192,26 +1202,31 @@ function revisit(request?: Continuation) {
   const strategy =
     request && "strategy" in request ? request.strategy : undefined;
   const detour = request && "avoid" in request ? request : undefined;
-  el("recheck-title").textContent = detour?.validation
-    ? "Testing the original condition…"
+  const automatic = detour?.validation?.automation === "run";
+  el("recheck-title").textContent = automatic
+    ? "Validating and refining…"
+    : detour?.validation
+      ? "Testing the original condition…"
+      : detour
+        ? detour.future
+          ? "Checking later transitions…"
+          : "Finding a passing path…"
+        : strategy
+          ? "Searching for a match…"
+          : request
+            ? "Expanding frontier…"
+            : "Checking saved states…";
+  message.textContent = automatic
+    ? "Checking the frontier in rounds of 32 states. Cancel to discard this run."
     : detour
-      ? detour.future
-        ? "Checking later transitions…"
-        : "Finding a passing path…"
+      ? "Expanding up to 32 passing states. Cancel to keep the previous map."
       : strategy
-        ? "Searching for a match…"
+        ? "Expanding up to " +
+          strategy.budget +
+          " states. Cancel to keep the previous map."
         : request
-          ? "Expanding frontier…"
-          : "Checking saved states…";
-  message.textContent = detour
-    ? "Expanding up to 32 passing states. Cancel to keep the previous map."
-    : strategy
-      ? "Expanding up to " +
-        strategy.budget +
-        " states. Cancel to keep the previous map."
-      : request
-        ? "Looking for new transitions in " + snapshot.entry
-        : "Running " + snapshot.entry + " and comparing the recorded path.";
+          ? "Looking for new transitions in " + snapshot.entry
+          : "Running " + snapshot.entry + " and comparing the recorded path.";
   dismiss.textContent = "Cancel";
   recheck.classList.toggle("quick", !!request);
   recheck.showModal();
@@ -1222,14 +1237,20 @@ function revisit(request?: Continuation) {
     {
       invariant: saved.space.check?.name ?? "",
       resume: { saved, request, model: snapshot },
-      onExplore: (session, search) => {
-        if (detour)
+      onExplore: (session, search, summary) => {
+        if (detour) {
+          const history = detour.validation && session.snapshot().validations;
+          const latest = history?.at(-1);
+          if (summary && history) {
+            const offset = history.length - summary.steps.length;
+            for (const step of summary.steps) step.round += offset;
+          }
           session.showAvoidance(
             detour.avoid.edges.length,
             detour.future,
-            detour.validation && session.snapshot().validations?.at(-1),
+            latest && summary ? { ...latest, automation: summary } : latest,
           );
-        else if (strategy && search)
+        } else if (strategy && search)
           showResult(strategy, search, session.jump, searchTarget);
         else if (!request) {
           el("flow-toggle").click();
@@ -1264,6 +1285,7 @@ function execute(
         onExplore?: (
           session: ReturnType<typeof mount>,
           search?: SearchResult,
+          summary?: AutoSummary,
         ) => void;
       },
 ) {
@@ -1328,14 +1350,16 @@ function execute(
             request.validation &&
             request.future
           ) {
-            const entry = recordValidation(
-              result.space,
-              request.avoid,
-              request.future,
-              result.provenance,
-              request.validation,
-            );
-            saved.validations = [...(saved.validations ?? []), entry].slice(
+            const rounds = result.rounds ?? [
+              recordValidation(
+                result.space,
+                request.avoid,
+                request.future,
+                result.provenance,
+                request.validation,
+              ),
+            ];
+            saved.validations = [...(saved.validations ?? []), ...rounds].slice(
               -maxValidations,
             );
           }
@@ -1368,7 +1392,8 @@ function execute(
           live = worker;
           if (request && (flowOpen || sourceOpen))
             el(flowOpen ? "flow-toggle" : "source-toggle").click();
-          if (discover) exploration.onExplore?.(session, result.search);
+          if (discover)
+            exploration.onExplore?.(session, result.search, result.summary);
         } else load(result.trace, file, undefined, result.runtime);
         if (resume) recheck.close();
         else dialog.close();
@@ -1386,7 +1411,15 @@ function execute(
     };
     worker.onerror = (e) =>
       complete({ error: e.message || "Quint failed to start." });
-    worker.onmessage = ({ data }: MessageEvent<QuintResult>) => complete(data);
+    worker.onmessage = ({
+      data,
+    }: MessageEvent<QuintResult | { progress: RoundProgress }>) => {
+      if (worker !== active?.worker) return;
+      if ("progress" in data) {
+        const { round, expanded, terms, violations } = data.progress;
+        message.textContent = `Round ${round} · ${expanded} states expanded · ${terms} checks · ${violations} counterexamples. Cancel to discard this run.`;
+      } else complete(data);
+    };
 
     worker.postMessage(
       reuse
@@ -1468,6 +1501,7 @@ if (["?flow", "?instances", "?nested"].includes(location.search)) {
   structure.click();
 } else if (
   [
+    "?auto",
     "?rounds",
     "?audit",
     "?infer",

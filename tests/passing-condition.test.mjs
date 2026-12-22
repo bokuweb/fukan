@@ -419,33 +419,35 @@ for (const rareOutcome of [0, 1]) {
   });
 }
 
-test("uses a counterexample to extend nine required flags beyond the field window", () => {
-  const flags = Array.from({ length: 9 }, (_, i) => "flag" + i);
-  const state = Object.fromEntries(flags.map((field) => [field, true]));
-  for (let i = 0; i < 110; i++) state["noise" + i] = false;
-  state.revoked = false;
-  const rows = flags.map((field) => [{ ...state, [field]: false }, 0]);
-  rows.splice(1, 0, [state, 1]);
-  const original = passingCondition(samples(...rows), failed, passed);
-  assert.equal(original?.terms.length, 9);
-  rows.push([{ ...state, revoked: true }, 0]);
-  const space = samples(...rows);
-  assert.equal(passingCondition(space, failed, passed), undefined);
-  const refined = passingCondition(
-    space,
-    failed,
-    passed,
-    undefined,
-    "standard",
-    original,
-  );
-  assert.equal(refined?.terms.length, 10);
-  for (const [input, to] of rows)
-    assert.equal(matches(refined, input), Boolean(to));
-  assert.equal(matches(original, rows.at(-1)[0]), true);
-});
+for (const count of [9, 12]) {
+  test(`uses a counterexample to extend ${count} required flags beyond the field window`, () => {
+    const flags = Array.from({ length: count }, (_, i) => "flag" + i);
+    const state = Object.fromEntries(flags.map((field) => [field, true]));
+    for (let i = 0; i < 110; i++) state["noise" + i] = false;
+    state.revoked = false;
+    const rows = flags.map((field) => [{ ...state, [field]: false }, 0]);
+    rows.splice(1, 0, [state, 1]);
+    const original = passingCondition(samples(...rows), failed, passed);
+    assert.equal(original?.terms.length, count);
+    rows.push([{ ...state, revoked: true }, 0]);
+    const space = samples(...rows);
+    assert.equal(passingCondition(space, failed, passed), undefined);
+    const refined = passingCondition(
+      space,
+      failed,
+      passed,
+      undefined,
+      "standard",
+      original,
+    );
+    assert.equal(refined?.terms.length, count + 1);
+    for (const [input, to] of rows)
+      assert.equal(matches(refined, input), Boolean(to));
+    assert.equal(matches(original, rows.at(-1)[0]), true);
+  });
+}
 
-for (const count of [8, 9, 10]) {
+for (const count of [8, 9, 10, 11, 14]) {
   test(`recovers ${count} required flags and either of two alternatives`, () => {
     const flags = Array.from({ length: count }, (_, i) => "flag" + i);
     const state = Object.fromEntries(flags.map((field) => [field, true]));
@@ -494,4 +496,33 @@ test("refines ten flags against common and rare counterexamples beyond the field
   assert.equal(refined?.terms.length, 12);
   for (const [input, to] of rows)
     assert.equal(matches(refined, input), Boolean(to));
+});
+
+test("recovers a conjunction requiring all 96 fields", () => {
+  const state = Object.fromEntries(
+    Array.from({ length: 96 }, (_, i) => ["flag" + i, true]),
+  );
+  const rows = Object.keys(state).map((field) => [
+    { ...state, [field]: false },
+    0,
+  ]);
+  rows.splice(1, 0, [state, 1]);
+  const condition = passingCondition(samples(...rows), failed, passed);
+  assert.equal(condition?.terms.length, 96);
+  for (const [input, to] of rows)
+    assert.equal(matches(condition, input), Boolean(to));
+});
+
+test("covers all sixteen alternatives even with a short safe suggestion", () => {
+  const state = Object.fromEntries(
+    Array.from({ length: 16 }, (_, i) => ["flag" + i, false]),
+  );
+  const rows = [
+    [state, 0],
+    ...Object.keys(state).map((field) => [{ ...state, [field]: true }, 1]),
+  ];
+  const condition = passingCondition(samples(...rows), failed, passed);
+  assert.equal(condition?.passing, 16);
+  for (const [input, to] of rows)
+    assert.equal(matches(condition, input), Boolean(to));
 });

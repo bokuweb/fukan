@@ -3,6 +3,12 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?auto",
+    title: "Auto validate a release",
+    description: "Follow twelve checks through a revoked key and a late hold.",
+    diagram: `<path d="M25 36H155M55 36V15H115V36M115 36V57H55V36"/><g class="blue"><circle cx="25" cy="36" r="9"/><path d="M78 10L85 15L78 20M92 52L85 57L92 62"/></g><g class="red"><circle cx="55" cy="36" r="9"/><circle cx="115" cy="36" r="9"/></g><g class="green"><circle cx="155" cy="36" r="13"/><path d="M149 36L154 41L162 31"/></g>`,
+  },
+  {
     mode: "?rounds",
     title: "Compare validation rounds",
     description:

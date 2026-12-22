@@ -7,7 +7,8 @@ import { fields, record, show } from "./trace.ts";
 export const maxConditionFields = 96;
 export const maxConditionValues = 8;
 
-export const maxConditionTerms = 12;
+export const maxConditionTerms = maxConditionFields;
+const fullSearchTerms = 12;
 type Mode = "standard" | "wide";
 
 export type Term = { field: string; value: string; op?: "<=" | ">=" };
@@ -246,6 +247,14 @@ export function passingCondition(
   });
 
   const candidates = [...leaves.values()];
+  if (failing.length > fullSearchTerms) {
+    const required = requiredConjunction(
+      candidates,
+      passing.length,
+      failing.length,
+    );
+    if (required) return required;
+  }
   const result = search(
     candidates,
     passing.length,
@@ -294,6 +303,40 @@ type Candidate = {
   good: number;
   bad: number;
 };
+
+function requiredConjunction(
+  leaves: Candidate[],
+  passing: number,
+  failing: number,
+): Condition | undefined {
+  const selected = leaves.filter(({ mask }) => mask[0] & 1);
+  if (selected.length <= fullSearchTerms) return;
+  const split = Math.ceil(passing / 32);
+  const excludes = (leaf: Candidate, i: number) =>
+    !(leaf.mask[split + (i >>> 5)] & (1 << (i & 31)));
+  const required = new Set<Candidate>();
+  for (let i = 0; i < failing; i++) {
+    let only: Candidate | undefined;
+    for (const leaf of selected) {
+      if (!excludes(leaf, i)) continue;
+      if (only) {
+        only = undefined;
+        break;
+      }
+      only = leaf;
+    }
+    if (only) {
+      if (only.good !== passing) return;
+      required.add(only);
+    }
+  }
+  if (required.size <= fullSearchTerms || required.size > maxConditionTerms)
+    return;
+  const terms = [...required];
+  for (let i = 0; i < failing; i++)
+    if (!terms.some((leaf) => excludes(leaf, i))) return;
+  return { terms: terms.map((leaf) => leaf.expr), passing, failing };
+}
 
 function maskKey(items: Map<number, Candidate>, mask: Uint32Array) {
   let key = 0;
@@ -402,6 +445,8 @@ function search(
     if (seeds.size >= leafLimit) break;
   }
   const levels: Candidate[][] = [[], [...seeds]];
+  let mistakes = Infinity;
+  let lastImprovement = 1;
   for (let size = 2; size <= maxConditionTerms; size++) {
     const next = new Map<number, Candidate>();
     let rawLimit = -Infinity,
@@ -469,7 +514,8 @@ function search(
         }
       }
     }
-    for (let left = 1; left <= size / 2; left++) {
+    const maxLeft = size <= fullSearchTerms ? size / 2 : 2;
+    for (let left = 1; left <= maxLeft; left++) {
       const xs = size === 2 ? leaves : levels[left];
       const ys = size === 2 ? leaves : levels[size - left];
       for (let i = 0; i < xs.length; i++) {
@@ -486,7 +532,21 @@ function search(
       }
     }
     if (best?.passing === passing) break;
-    levels[size] = rank([...next.values()], groupLimit);
+    if (size >= fullSearchTerms) levels[size - 2] = [];
+    if (bestSize === size) lastImprovement = size;
+    levels[size] = rank(
+      [...next.values()],
+      size <= fullSearchTerms ? groupLimit : leafLimit,
+    );
+    for (const item of levels[size]) {
+      if (!(item.mask[0] & 1)) continue;
+      const errors = passing - item.good + item.bad;
+      if (errors < mistakes) {
+        mistakes = errors;
+        lastImprovement = size;
+      }
+    }
+    if (size >= fullSearchTerms && size - lastImprovement >= 2) break;
   }
   return best;
 }

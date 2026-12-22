@@ -467,3 +467,61 @@
     color: var(--text);
   }
 }
+#counterexample {
+  .avoid-condition > .inference-tools:has(.auto-run:not([hidden])) {
+    flex-basis: 100%;
+    .auto-run {
+      color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+      background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+      &:hover {
+        background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+      }
+    }
+  }
+  .auto-validation:not([hidden]) {
+    display: grid;
+    gap: 7px;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    > div,
+    strong,
+    ol {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    > div {
+      justify-content: space-between;
+    }
+    strong svg {
+      color: var(--accent);
+    }
+    small {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 12px;
+    }
+    ol {
+      list-style: none;
+      margin: 3px 0 0;
+      padding: 0;
+      max-height: 112px;
+      overflow: auto;
+    }
+    li {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      background: var(--control);
+      border-radius: 6px;
+      padding: 6px 9px;
+    }
+    .refuted {
+      color: var(--failure);
+      background: color-mix(in srgb, var(--failure) 8%, var(--surface));
+    }
+  }
+}
