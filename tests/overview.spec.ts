@@ -1,20 +1,23 @@
 import { test, expect } from "@playwright/test";
 
-test("browse all 65,536 states, isolate violations and jump to a member without changing the map", async ({
+test("browse all 131,072 states, isolate violations and jump to a member without changing the map", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.goto("/?atlas");
   await page.locator("#run-search").click();
-  await expect(page.locator("#result-state")).toHaveText("S65535 · n = 65536", {
-    timeout: 20000,
-  });
+  await expect(page.locator("#result-state")).toHaveText(
+    "S131071 · n = 131072",
+    {
+      timeout: 20000,
+    },
+  );
   const launch = page.locator("#map .graph-launch");
   await launch.click();
   const panel = page.locator("#full-graph");
-  await expect(panel).toContainText("65,536 states · 65,535 transitions");
-  await expect(panel.locator(".full-results")).toContainText("S65535");
+  await expect(panel).toContainText("131,072 states · 131,071 transitions");
+  await expect(panel.locator(".full-results")).toContainText("S131071");
   expect(await panel.locator(".full-plot button").count()).toBeLessThanOrEqual(
     63,
   );
@@ -71,11 +74,11 @@ test("browse all 65,536 states, isolate violations and jump to a member without 
   await zoom.click();
   await panel.getByLabel("Reset zoom").click();
   await expect(panel.locator(".full-results")).toContainText("S32766");
-  await panel.locator("input").fill("S65535");
+  await panel.locator("input").fill("S131071");
   await panel.locator("input").press("Enter");
-  await expect(page.locator('#map [data-node="65535"]')).toHaveAttribute(
+  await expect(page.locator('#map [data-node="131071"]')).toHaveAttribute(
     "aria-current",
     "step",
   );
-  await expect(page.locator("#summary")).toContainText("65536 states");
+  await expect(page.locator("#summary")).toContainText("131072 states");
 });

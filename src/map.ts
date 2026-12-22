@@ -1,3 +1,4 @@
+import { compactMap } from "./compact-map";
 import { layers } from "./map-layout";
 import { canExpand } from "./frontier";
 import { compactName } from "./instances";
@@ -28,7 +29,7 @@ export type MapCamera = {
   y: number;
   scale: number;
 };
-let observer: ResizeObserver | undefined;
+let disconnect: (() => void) | undefined;
 type Move = { edge: number; reverse: boolean; duration: number };
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -76,11 +77,12 @@ export function drawMap(
   restore?: MapCamera,
 ) {
   const map = document.getElementById("map")!;
-  observer?.disconnect();
+  disconnect?.();
   const scene = document.createElement("div");
   scene.className = "map-scene";
   const compactScale = 0.32;
   const large = space.nodes.length > 60 || space.edges.length > 100;
+  const accelerated = space.nodes.length >= 1024 || space.edges.length >= 4096;
   const dense = large && space.edges.length > 8 * space.nodes.length;
   scene.classList.toggle("layered", large);
   const exits = space.nodes.map((): number[] => []);
@@ -216,12 +218,13 @@ export function drawMap(
   const lines = document.createElementNS("http://www.w3.org/2000/svg", "path");
   outline.append(lines, blocks);
   blocks.addEventListener("click", (event) => {
+    if (spread) return;
     const matrix = svg.getScreenCTM();
     if (!matrix) return;
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(
       matrix.inverse(),
     );
-    const id = positions.nodes.findIndex(
+    const id = nodes().findIndex(
       (n) =>
         Math.abs(p.x - n.x) <= n.width / 2 &&
         Math.abs(p.y - n.y) <= n.height / 2,
@@ -230,8 +233,36 @@ export function drawMap(
     visit(id);
     readState(id);
   });
+  const route = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  route.classList.add("compact-route");
+  route.style.display = "none";
+  route.setAttribute("aria-hidden", "true");
+  route.innerHTML = '<path/><circle r="5"/>';
+  const info = document.createElement("div");
+  info.className = "compact-key";
+  info.hidden = true;
+  const selected = document.createElement("button");
+  selected.onclick = () => {
+    if (current !== undefined) readState(current);
+  };
+  info.append(selected);
+  if (violations.size) {
+    const nextFailure = document.createElement("button");
+    nextFailure.textContent =
+      violations.size.toLocaleString("en-US") +
+      " violation" +
+      (violations.size === 1 ? "" : "s");
+    nextFailure.title = "Go to next violation";
+    nextFailure.onclick = () => {
+      const ids = space.check!.violations;
+      const id = ids[(ids.indexOf(current ?? -1) + 1) % ids.length];
+      visit(id);
+      readState(id);
+    };
+    info.append(nextFailure);
+  }
   overview.append(mini);
-  map.replaceChildren(scene, tools, overview);
+  map.replaceChildren(scene, route, tools, overview, info);
   let framing: "initial" | "manual" | "fit" = "initial";
   let showOverview = restore?.overview;
 
@@ -240,36 +271,64 @@ export function drawMap(
     scale = 1,
     x = 0,
     y = 0;
+  let gpu: ReturnType<typeof compactMap>;
+  let fallback = false;
+  let sx = 1,
+    sy = 1;
+  function available() {
+    const left = vertical ? tools.offsetWidth + 6 : 0;
+    const top = accelerated ? 50 : 0;
+    const bottom = overview.hidden
+      ? vertical
+        ? 0
+        : tools.offsetHeight + 14
+      : overview.offsetHeight + 14;
+    return {
+      left,
+      top,
+      w: map.clientWidth - left,
+      h: map.clientHeight - top - bottom,
+    };
+  }
+  function axes() {
+    sx = sy = scale;
+    if (!accelerated || scale >= compactScale) return;
+    const { w, h } = available();
+    sx = Math.max(scale, Math.min(0.22, (w - 32) / width));
+    sy = Math.max(scale, Math.min(0.22, (h - 30) / height));
+  }
   function paint() {
-    percent.textContent = Math.max(1, Math.round(scale * 100)) + "%";
+    percent.textContent = scale < 0.01 ? "<1%" : Math.round(scale * 100) + "%";
     if (!overview.hidden) {
-      viewport.setAttribute("x", String(-x / scale));
-      viewport.setAttribute("y", String(-y / scale));
-      viewport.setAttribute("width", String(map.clientWidth / scale));
-      viewport.setAttribute("height", String(map.clientHeight / scale));
+      viewport.setAttribute("x", String(-x / sx));
+      viewport.setAttribute("y", String(-y / sy));
+      viewport.setAttribute("width", String(map.clientWidth / sx));
+      viewport.setAttribute("height", String(map.clientHeight / sy));
     }
     if (large) syncViewport();
-    scene.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+    scene.style.transform = `translate(${x}px,${y}px) scale(${sx},${sy})`;
   }
   let current: number | undefined;
   function reveal(id = current) {
     if (id === undefined || !map.clientWidth || !positions) return;
-    const node = positions.nodes[id];
+    const node = nodes()[id];
     if (restore && id === current) {
       framing = "manual";
       scale = restore.scale;
-      x = map.clientWidth / 2 + restore.x - node.x * scale;
-      y = map.clientHeight / 2 + restore.y - node.y * scale;
+      axes();
+      x = map.clientWidth / 2 + restore.x - node.x * sx;
+      y = map.clientHeight / 2 + restore.y - node.y * sy;
       restore = undefined;
       const targets = [
         node,
-        ...exits[id].map((edge) => positions.nodes[space.edges[edge].to]),
+        ...exits[id].map((edge) => nodes()[space.edges[edge].to]),
       ];
       function shift(
         offset: number,
         size: number,
         centers: number[],
         half: number,
+        scale: number,
       ) {
         const min = half + 16 - Math.min(...centers) * scale - offset;
         const max = size - half - 16 - Math.max(...centers) * scale - offset;
@@ -279,19 +338,21 @@ export function drawMap(
         x,
         map.clientWidth,
         targets.map((b) => b.x),
-        (node.width * scale) / 2,
+        (node.width * sx) / 2,
+        sx,
       );
       y += shift(
         y,
         map.clientHeight,
         targets.map((b) => b.y),
-        (node.height * scale) / 2,
+        (node.height * sy) / 2,
+        sy,
       );
     }
-    const centerX = x + node.x * scale,
-      centerY = y + node.y * scale;
-    const marginX = (node.width * scale) / 2 + 14,
-      marginY = (node.height * scale) / 2 + 16;
+    const centerX = x + node.x * sx,
+      centerY = y + node.y * sy;
+    const marginX = (node.width * sx) / 2 + 14,
+      marginY = (node.height * sy) / 2 + 16;
     const room =
       vertical && exits[id].length
         ? Math.min(130 * scale, Math.max(0, map.clientHeight - 2 * marginY))
@@ -323,27 +384,21 @@ export function drawMap(
     if (scale >= compactScale || !positions || !map.clientWidth) return;
     framing = "manual";
     scale = 1;
+    axes();
     x = map.clientWidth / 2 - positions.nodes[id].x;
     y = map.clientHeight / 2 - positions.nodes[id].y;
     reveal(id);
   }
   function fit(min = 0) {
-    const gutter = vertical ? tools.offsetWidth + 6 : 0;
-    const w = map.clientWidth - gutter,
-      h =
-        map.clientHeight -
-        (overview.hidden
-          ? vertical
-            ? 0
-            : tools.offsetHeight + 14
-          : overview.offsetHeight + 14);
+    const { left, top, w, h } = available();
     scale = Math.max(
-      0.001,
+      0.000001,
       min,
       Math.min(1.2, (w - 32) / width, (h - 30) / height),
     );
-    x = (w - width * scale) / 2 + gutter;
-    y = (h - height * scale) / 2;
+    axes();
+    x = (w - width * sx) / 2 + left;
+    y = (h - height * sy) / 2 + top;
     if (min) reveal();
     paint();
   }
@@ -353,10 +408,29 @@ export function drawMap(
     cy = map.clientHeight / 2,
   ) {
     framing = "manual";
-    const next = Math.min(3, Math.max(Math.min(0.1, scale), scale * factor));
-    x = cx - ((cx - x) * next) / scale;
-    y = cy - ((cy - y) * next) / scale;
-    scale = next;
+    const px = (cx - x) / sx,
+      py = (cy - y) / sy;
+    const min = accelerated
+      ? Math.max(
+          0.000001,
+          Math.min(
+            0.1,
+            (available().w - 32) / width,
+            (available().h - 30) / height,
+          ),
+        )
+      : Math.min(0.1, scale);
+
+    scale = Math.min(3, Math.max(min, scale * factor));
+    axes();
+    const nextSpread = accelerated && scale < compactScale;
+    if (spread !== nextSpread && current !== undefined) {
+      x = map.clientWidth / 2 - nodes()[current].x * sx;
+      y = map.clientHeight / 2 - nodes()[current].y * sy;
+      return paint();
+    }
+    x = cx - px * sx;
+    y = cy - py * sy;
     paint();
   }
   function control(
@@ -383,7 +457,10 @@ export function drawMap(
     showOverview = !!overview.hidden;
     updateOverview();
     if (framing === "fit") fit();
-    else reveal();
+    else {
+      axes();
+      reveal();
+    }
   });
   function updateOverview() {
     overview.hidden = !(
@@ -401,8 +478,8 @@ export function drawMap(
         )
       : { x: width / 2, y: height / 2 };
     framing = "manual";
-    x = map.clientWidth / 2 - Math.max(0, Math.min(width, center.x)) * scale;
-    y = map.clientHeight / 2 - Math.max(0, Math.min(height, center.y)) * scale;
+    x = map.clientWidth / 2 - Math.max(0, Math.min(width, center.x)) * sx;
+    y = map.clientHeight / 2 - Math.max(0, Math.min(height, center.y)) * sy;
     paint();
   };
 
@@ -490,6 +567,24 @@ export function drawMap(
     ring.onfinish = clear;
   }
   let positions: ReturnType<typeof layers>;
+  function nodes() {
+    return (scale < compactScale && positions.branches) || positions.nodes;
+  }
+  let spread = false;
+  function edgeAt(i: number) {
+    const e = positions.edges[i];
+    if (!spread) return e;
+    const { from, to } = space.edges[i];
+    const a = nodes()[from],
+      b = nodes()[to];
+    if (from === to)
+      return {
+        x: e.x + a.x - positions.nodes[from].x,
+        y: e.y + a.y - positions.nodes[from].y,
+        points: [],
+      };
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, points: [a, b] };
+  }
   let bounds: { left: number; right: number; top: number; bottom: number }[] =
     [];
   let moving: number | undefined;
@@ -513,7 +608,7 @@ export function drawMap(
   }
   function updatePoint() {
     if (current === undefined || !positions) return;
-    const node = positions.nodes[current];
+    const node = nodes()[current];
     activePoint.setAttribute("x", String(node.x - node.width / 2));
     activePoint.setAttribute("y", String(node.y - node.height / 2));
     activePoint.setAttribute("width", String(node.width));
@@ -521,10 +616,76 @@ export function drawMap(
   }
   function syncViewport() {
     const compact = scale < compactScale;
-    outline.style.display = compact ? "" : "none";
+    if (spread !== (compact && accelerated)) {
+      spread = compact && accelerated;
+      scene.classList.toggle("spread", spread);
+      buttons.forEach((button, i) => place(button, nodes()[i]));
+      links.forEach(placeLink);
+      updatePoint();
+      drawMini();
+    }
+    info.hidden = !spread || current === undefined;
+    route.style.display = info.hidden ? "none" : "";
+    if (spread && current !== undefined) {
+      const points = nodes();
+      const xy = (i: number) => [x + points[i].x * sx, y + points[i].y * sy];
+      const [cx, cy] = xy(current);
+      route.lastElementChild!.setAttribute("cx", String(cx));
+      route.lastElementChild!.setAttribute("cy", String(cy));
+      route.firstElementChild!.setAttribute(
+        "d",
+        Array.from(currentEdges, (i) => {
+          const { from, to } = space.edges[i];
+          return "M" + xy(from) + "L" + xy(to);
+        }).join(""),
+      );
+    }
+    if (!info.hidden && selected.textContent !== "S" + current) {
+      selected.textContent = "S" + current;
+      selected.title = "Open S" + current + " at 100%";
+    }
+    if (compact && accelerated && !gpu && !fallback) {
+      const lost = () => {
+        fallback = true;
+        gpu?.dispose();
+        gpu = undefined;
+        paint();
+      };
+      gpu = compactMap(nodes(), space.edges, !!vertical, violations, lost);
+      if (gpu) map.prepend(gpu.canvas);
+      else fallback = true;
+    }
+    if (gpu) {
+      gpu.canvas.hidden = !compact;
+      if (compact) gpu.draw(map.clientWidth, map.clientHeight, sx, sy, x, y);
+    }
+    outline.style.display = compact && !gpu ? "" : "none";
+    if (compact && !gpu && !lines.hasAttribute("d")) {
+      lines.setAttribute(
+        "d",
+        positions.edges
+          .map((_, i) => {
+            const e = edgeAt(i);
+            return e.points.length
+              ? curve(e.points)
+              : loop(nodes()[space.edges[i].from], e, !!vertical);
+          })
+          .join(""),
+      );
+
+      blocks.setAttribute(
+        "d",
+        nodes()
+          .map(
+            ({ x, y, width: w, height: h }) =>
+              `M${x - w / 2} ${y - h / 2}h${w}v${h}h-${w}Z`,
+          )
+          .join(""),
+      );
+    }
     const padding = 180;
-    const left = -x / scale - padding,
-      top = -y / scale - padding;
+    const left = -x / sx - padding,
+      top = -y / sy - padding;
     const right = (map.clientWidth - x) / scale + padding,
       bottom = (map.clientHeight - y) / scale + padding;
     const pinned = new Set([current]);
@@ -534,7 +695,8 @@ export function drawMap(
       pinned.add(space.edges[edge].to);
     }
     const focused = document.activeElement;
-    positions.nodes.forEach((n, i) => {
+    function syncNode(i: number) {
+      const n = nodes()[i];
       const button = buttons.get(i);
       if (
         pinned.has(i) ||
@@ -550,8 +712,9 @@ export function drawMap(
         button.remove();
         buttons.delete(i);
       }
-    });
-    bounds.forEach((b, i) => {
+    }
+    function syncEdge(i: number) {
+      const b = bounds[i];
       const link = links.get(i);
       const { from, to } = space.edges[i];
       if (
@@ -579,22 +742,55 @@ export function drawMap(
         link.tag.remove();
         links.delete(i);
       }
-    });
+    }
+    if (compact) {
+      for (const id of new Set([...buttons.keys(), ...pinned]))
+        if (id !== undefined) syncNode(id);
+      for (const id of new Set([
+        ...links.keys(),
+        ...currentEdges,
+        moving,
+        highlighted,
+      ]))
+        if (id !== undefined) syncEdge(id);
+    } else {
+      positions.nodes.forEach((_, i) => syncNode(i));
+      bounds.forEach((_, i) => syncEdge(i));
+    }
   }
   function placeLink({ path, tag }: ReturnType<typeof makeLink>, i: number) {
     const { from, to } = space.edges[i];
-    const edge = positions.edges[i];
+    const edge = edgeAt(i);
     path.setAttribute(
       "d",
-      from === to
-        ? loop(positions.nodes[from], edge, !!vertical)
-        : curve(edge.points),
+      from === to ? loop(nodes()[from], edge, !!vertical) : curve(edge.points),
     );
     place(tag, edge);
   }
   let vertical: boolean | undefined;
   let previousWidth = 0,
     previousHeight = 0;
+  function drawMini() {
+    const occupied = new Set<number>();
+    const miniNodes = accelerated
+      ? nodes().filter((n) => {
+          const key =
+            Math.floor((n.x * 180) / width) * 128 +
+            Math.floor((n.y * 108) / height);
+          if (occupied.has(key)) return false;
+          occupied.add(key);
+          return true;
+        })
+      : nodes();
+    const rects = miniNodes
+      .map(({ x, y, width: nw, height: nh }) => {
+        const w = accelerated ? Math.max(nw, width / 180) : nw,
+          h = accelerated ? Math.max(nh, height / 108) : nh;
+        return `M${x - w / 2} ${y - h / 2}h${w}v${h}h-${w}Z`;
+      })
+      .join("");
+    dots.setAttribute("d", rects);
+  }
   function resize() {
     cancelMove?.();
     if (!map.clientWidth || !map.clientHeight) return;
@@ -608,8 +804,13 @@ export function drawMap(
       framing === "fit" ? 0 : narrow || space.nodes.length > 10 ? 0.8 : 0.6;
     if (vertical === narrow) {
       if (framing !== "manual") return fit(minScale);
-      x += dx;
-      y += dy;
+      const cx = map.clientWidth / 2,
+        cy = map.clientHeight / 2;
+      const px = (cx - dx - x) / sx,
+        py = (cy - dy - y) / sy;
+      axes();
+      x = cx - px * sx;
+      y = cy - py * sy;
       return paint();
     }
     vertical = narrow;
@@ -623,6 +824,7 @@ export function drawMap(
         narrow,
         sample.offsetWidth,
         sample.offsetHeight,
+        accelerated,
       );
       bounds = positions.edges.map((edge) => {
         const xs = [edge.x, ...edge.points.map((p) => p.x)],
@@ -634,31 +836,19 @@ export function drawMap(
           bottom: Math.max(...ys),
         };
       });
-      lines.setAttribute(
-        "d",
-        positions.edges
-          .map((e, i) =>
-            e.points.length
-              ? curve(e.points)
-              : loop(positions.nodes[space.edges[i].from], e, narrow),
-          )
-          .join(""),
-      );
+      gpu?.dispose();
+      gpu = undefined;
+      lines.removeAttribute("d");
     } else positions = dagreLayout(narrow);
     ({ width, height } = positions);
     svg.setAttribute("width", String(width));
     svg.setAttribute("height", String(height));
-    buttons.forEach((button, i) => place(button, positions.nodes[i]));
+    buttons.forEach((button, i) => place(button, nodes()[i]));
     links.forEach(placeLink);
     mini.setAttribute("viewBox", `-32 -32 ${width + 64} ${height + 64}`);
-    const rects = positions.nodes
-      .map(
-        ({ x, y, width: w, height: h }) =>
-          `M${x - w / 2} ${y - h / 2}h${w}v${h}h-${w}Z`,
-      )
-      .join("");
-    dots.setAttribute("d", rects);
-    if (large) blocks.setAttribute("d", rects);
+    if (accelerated) mini.setAttribute("preserveAspectRatio", "none");
+    drawMini();
+    blocks.removeAttribute("d");
     updatePoint();
     mini.replaceChildren(
       ...(large ? [] : [...links.values()].map(({ path }) => path.cloneNode())),
@@ -668,8 +858,9 @@ export function drawMap(
     );
     if (restore && current !== undefined) reveal();
     else if (framing === "manual" && current !== undefined) {
-      x = map.clientWidth / 2 - positions.nodes[current].x * scale;
-      y = map.clientHeight / 2 - positions.nodes[current].y * scale;
+      axes();
+      x = map.clientWidth / 2 - nodes()[current].x * sx;
+      y = map.clientHeight / 2 - nodes()[current].y * sy;
       reveal();
     } else fit(minScale);
   }
@@ -697,6 +888,7 @@ export function drawMap(
     });
     layout(graph);
     return {
+      branches: undefined,
       width: graph.graph().width!,
       height: graph.graph().height!,
       nodes: space.nodes.map((_, i) => graph.node(String(i))),
@@ -710,17 +902,31 @@ export function drawMap(
     space.nodes.forEach((_, i) => mountNode(i));
   }
   resize();
-  observer = new ResizeObserver(resize);
+  const theme = new MutationObserver(() => {
+    if (gpu && !gpu.canvas.hidden) paint();
+  });
+  theme.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  const observer = new ResizeObserver(resize);
+  disconnect = () => {
+    observer.disconnect();
+    theme.disconnect();
+    gpu?.dispose();
+  };
   observer.observe(map);
+  let origin: Point | undefined;
   let drag: Point | undefined;
   map.onpointerdown = (e) => {
     if (
       e.button ||
-      e.target === blocks ||
+      (!spread && e.target === blocks) ||
       (e.target as Element).closest("button")
     )
       return;
     map.setPointerCapture(e.pointerId);
+    origin = { x: e.clientX, y: e.clientY };
     drag = { x: e.clientX - x, y: e.clientY - y };
   };
   map.onpointermove = (e) => {
@@ -729,6 +935,45 @@ export function drawMap(
     x = e.clientX - drag.x;
     y = e.clientY - drag.y;
     paint();
+  };
+  map.onpointerup = (e) => {
+    if (
+      !drag ||
+      !origin ||
+      !spread ||
+      !map.hasPointerCapture(e.pointerId) ||
+      Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 4
+    )
+      return;
+    const box = map.getBoundingClientRect();
+    const px = e.clientX - box.left - x,
+      py = e.clientY - box.top - y;
+    let priority = false;
+    let best = Infinity,
+      id = -1;
+    nodes().forEach((n, i) => {
+      const dx = n.x * sx - px,
+        dy = n.y * sy - py;
+      if (
+        Math.abs(dx) > Math.max(5, (n.width * sx) / 2) ||
+        Math.abs(dy) > Math.max(5, (n.height * sy) / 2)
+      )
+        return;
+      const d = dx * dx + dy * dy;
+      const flagged =
+        violations.has(i) &&
+        Math.abs(dx) <= Math.max(3.5, (n.width * sx) / 2) &&
+        Math.abs(dy) <= Math.max(3.5, (n.height * sy) / 2);
+      if ((flagged && !priority) || (priority === flagged && d < best)) {
+        priority = flagged;
+        best = d;
+        id = i;
+      }
+    });
+    if (id >= 0) {
+      visit(id);
+      readState(id);
+    }
   };
   map.onlostpointercapture = () => {
     drag = undefined;
@@ -849,12 +1094,12 @@ export function drawMap(
   }
   function camera(): MapCamera | undefined {
     if (current === undefined || !map.clientWidth || !positions) return;
-    const active = positions.nodes[current];
+    const active = nodes()[current];
     return {
       scale,
       overview: showOverview,
-      x: x + active.x * scale - map.clientWidth / 2,
-      y: y + active.y * scale - map.clientHeight / 2,
+      x: x + active.x * sx - map.clientWidth / 2,
+      y: y + active.y * sy - map.clientHeight / 2,
     };
   }
   return { focus, highlight, watch, locate, camera, readState };

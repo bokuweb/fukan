@@ -5,6 +5,7 @@ export function layers(
   vertical: boolean,
   width: number,
   height: number,
+  spread = false,
 ) {
   const children = space.nodes.map((): number[] => []);
   const placed = new Set(space.roots);
@@ -30,6 +31,7 @@ export function layers(
     slots[id] = (slots[row[0]] + slots[row[row.length - 1]]) / 2;
   }
   space.roots.forEach(place);
+  const original = spread ? slots.slice() : undefined;
   const levels: number[][] = [];
   space.nodes.forEach(({ depth }, id) => (levels[depth] ??= []).push(id));
   for (const row of levels) {
@@ -102,7 +104,14 @@ export function layers(
       ],
     };
   });
+  const branches =
+    original &&
+    nodes.map((node, i) => ({
+      ...node,
+      ...point(centers[i].advance, original[i] * breadth),
+    }));
   return {
+    branches,
     nodes,
     edges,
     width: vertical ? span : length,
