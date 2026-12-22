@@ -767,3 +767,43 @@ for (const mode of ["standard", "wide"]) {
     },
   );
 }
+
+for (const mode of ["standard", "wide"]) {
+  test(
+    mode + " distinguishes opposite guard sets sharing the same label",
+    () => {
+      const rows = [];
+      for (const alternate of [false, true]) {
+        for (let i = 0; i < 16; i++) {
+          const state = {
+            label: "id" + i,
+            ...Object.fromEntries(
+              Array.from({ length: 40 }, (_, j) => ["d" + j, i % 3 === 0]),
+            ),
+            ...Object.fromEntries(
+              Array.from({ length: 14 }, (_, j) => [
+                "z" + j,
+                Boolean(i % 2) !== alternate,
+              ]),
+            ),
+          };
+          rows.push([{ ...state, z0: !state.z0 }, 0], [state, 1]);
+          if (alternate)
+            for (let j = 1; j < 14; j++)
+              rows.push([{ ...state, ["z" + j]: !state["z" + j] }, 0]);
+        }
+      }
+      const condition = passingCondition(
+        samples(...rows),
+        failed,
+        passed,
+        undefined,
+        mode,
+      );
+      assert.equal(condition?.passing, 32);
+      assert.ok(termsOf(condition).length <= maxConditionTerms);
+      for (const [state, to] of rows)
+        assert.equal(matches(condition, state), Boolean(to));
+    },
+  );
+}
