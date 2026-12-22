@@ -1579,7 +1579,7 @@ function execute(
               entry: file,
               maxSteps,
               explore: discover,
-              legacyLimitBatch: resume?.model.legacyLimitBatch,
+              batchCaps: resume?.model.batchCaps,
               expansions: [...(resume?.model.expansions ?? []), ...manual],
               ...(request && "avoid" in request ? request : {}),
               strategy:

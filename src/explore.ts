@@ -11,7 +11,7 @@ import type { SourceMap } from "@informalsystems/quint/dist/src/parsing/quintPar
 import { evidence, type Assignment } from "./provenance";
 import type { Space } from "./space";
 import { action, show } from "./trace";
-import { canExpand, legacyLimits, maxStates, maxTransitions } from "./frontier";
+import { canExpand, maxStates } from "./frontier";
 
 const maxChoices = 128;
 const maxEvaluations = 8192;
@@ -208,15 +208,15 @@ export function explore({
   }
   checkNewStates(0);
 
-  function expandFrontier(ids: number[], legacy = false) {
+  function expandFrontier(ids: number[], cap = maxStates) {
     if (
       !ids.length ||
       new Set(ids).size !== ids.length ||
       ids.some((id) => !Number.isInteger(id) || !canExpand(space, id))
     )
       throw Error("Choose unexpanded states within the exploration limits.");
-    stateLimit = legacy ? legacyLimits.states : maxStates;
-    transitionLimit = legacy ? legacyLimits.transitions : maxTransitions;
+    stateLimit = cap;
+    transitionLimit = 2 * cap;
     remaining = maxEvaluations;
     const start = queue.length;
     for (const id of ids) {
@@ -233,6 +233,7 @@ export function explore({
       }
     }
     checkNewStates(start);
+    return pending.length > ids.length;
   }
   return { space, provenance, expandFrontier };
 }

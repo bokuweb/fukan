@@ -73,7 +73,7 @@ function matchesField(actual: unknown, { op, value }: FieldGoal) {
 export function search(
   space: Space,
   strategy: Strategy,
-  expand: (ids: number[]) => void,
+  expand: (ids: number[]) => boolean | void,
 ): SearchResult {
   const steps = searchSteps(space, strategy, expand);
   let result = steps.next();
@@ -84,7 +84,7 @@ export function search(
 export function* searchSteps(
   space: Space,
   { order, goal, budget }: Strategy,
-  expand: (ids: number[]) => void,
+  expand: (ids: number[]) => boolean | void,
 ): Generator<number[][], SearchResult> {
   if (!Number.isInteger(budget) || budget < 1 || budget > maxStates)
     throw Error(`Choose a budget between 1 and ${maxStates} states.`);
@@ -127,6 +127,8 @@ export function* searchSteps(
 
   const batches: number[][] = [];
   const { nodes } = space;
+  const frontier: number[][] = [];
+  let queued = 0;
   let checked = 0;
   for (;;) {
     let match: number | undefined;
@@ -149,18 +151,16 @@ export function* searchSteps(
         ...(satisfied && { satisfied }),
       };
 
-    let next: number | undefined;
-    for (let id = 0; id < nodes.length; id++) {
-      if (!canExpand(space, id)) continue;
-      if (
-        next === undefined ||
-        (order === "breadth"
-          ? nodes[id].depth < nodes[next].depth
-          : nodes[id].depth > nodes[next].depth)
-      )
-        next = id;
+    for (; queued < nodes.length; queued++) {
+      if (canExpand(space, queued))
+        (frontier[nodes[queued].depth] ??= []).push(queued);
     }
-    if (next === undefined) {
+    const next = (
+      order === "breadth"
+        ? frontier.find((queue) => queue?.length)
+        : frontier.findLast((queue) => queue?.length)
+    )?.shift();
+    if (next === undefined || !canExpand(space, next)) {
       const incomplete =
         space.initialLimited || nodes.some((node) => node.limit);
       return { batches, reason: incomplete ? "limited" : "exhausted" };
@@ -168,7 +168,11 @@ export function* searchSteps(
     if (batches.length === budget) return { batches, reason: "budget" };
     if (batches.length && batches.length % 16 === 0) yield batches;
     const batch = [next];
-    expand(batch);
+    const depthsChanged = expand(batch);
+    if (depthsChanged) {
+      frontier.length = 0;
+      queued = 0;
+    }
     batches.push(batch);
   }
 }

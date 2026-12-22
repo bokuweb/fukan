@@ -1,6 +1,11 @@
 import type { Strategy } from "./strategy";
 import type { Condition } from "./passing-condition";
-import { legacyLimits, maxStates, maxTransitions } from "./frontier.ts";
+import {
+  type BatchCaps,
+  legacyCaps,
+  maxStates,
+  maxTransitions,
+} from "./frontier.ts";
 import { conditionMatches, maxConditionTerms } from "./passing-condition.ts";
 import {
   validationRoundSize,
@@ -39,7 +44,7 @@ export type Session = {
     maxSteps: number;
     initialSteps?: number;
     expansions?: number[][];
-    legacyLimitBatch?: number;
+    batchCaps?: BatchCaps;
   };
 };
 
@@ -310,10 +315,11 @@ function validateCheckpoint(
 function validateModel(
   value: unknown,
   size: number,
-): asserts value is Session["model"] {
+): asserts value is
+  (Session["model"] & { legacyLimitBatch?: number }) | undefined {
   if (value === undefined) return;
   requireValid(record(value), "the saved model");
-  const { files, entry, maxSteps, initialSteps, expansions } = value;
+  const { files, entry, maxSteps, initialSteps, expansions, batchCaps } = value;
   requireValid(
     Array.isArray(files) &&
       files.every(
@@ -325,6 +331,16 @@ function validateModel(
       ) &&
       new Set(files.map((file) => file.path)).size === files.length &&
       files.some((file) => file.path === entry) &&
+      (batchCaps === undefined ||
+        (record(batchCaps) &&
+          Array.isArray(expansions) &&
+          value.legacyLimitBatch === undefined &&
+          Object.entries(batchCaps).every(
+            ([batch, cap]) =>
+              String(Number(batch)) === batch &&
+              index(Number(batch), expansions.length) &&
+              legacyCaps.some((limit) => limit === cap),
+          ))) &&
       (value.legacyLimitBatch === undefined ||
         (Array.isArray(expansions) &&
           index(value.legacyLimitBatch, expansions.length))) &&
@@ -370,22 +386,27 @@ export function parseSession(data: unknown): Session {
   validateSpace(space);
   validateHistory(validations, space);
   validateModel(savedModel, space.nodes.length);
-  let model = savedModel;
-  if (
-    model?.expansions &&
-    model.legacyLimitBatch === undefined &&
-    space.nodes.length <= legacyLimits.states &&
-    space.edges.length <= legacyLimits.transitions &&
-    model.expansions.at(-1)?.some((id) => {
-      const { limit } = space.nodes[id];
-      return (
-        (limit === "states" && space.nodes.length === legacyLimits.states) ||
-        (limit === "transitions" &&
-          space.edges.length === legacyLimits.transitions)
-      );
-    })
-  )
-    model = { ...model, legacyLimitBatch: model.expansions.length - 1 };
+  let model: Session["model"] = savedModel;
+  if (savedModel?.expansions && !savedModel.batchCaps) {
+    const { legacyLimitBatch, ...source } = savedModel;
+    const batchCaps: BatchCaps = {};
+    if (legacyLimitBatch !== undefined) batchCaps[legacyLimitBatch] = 1024;
+    const last = savedModel.expansions.length - 1;
+    for (const cap of legacyCaps) {
+      if (space.nodes.length > cap || space.edges.length > 2 * cap) continue;
+      if (
+        savedModel.expansions[last].some((id) => {
+          const { limit } = space.nodes[id];
+          return (
+            (limit === "states" && space.nodes.length === cap) ||
+            (limit === "transitions" && space.edges.length === 2 * cap)
+          );
+        })
+      )
+        batchCaps[last] = cap;
+    }
+    if (Object.keys(batchCaps).length) model = { ...source, batchCaps };
+  }
   validateCheckpoint(model?.checkpoint, space, validations);
   validateRoute(route, space);
   if (pinned !== undefined) validateRoute(pinned, space);
