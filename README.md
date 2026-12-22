@@ -290,7 +290,7 @@ Open `?avoid` or choose **Find passing path** in a violation reached by a transi
 
 ![The second review changes the condition that blocked a safe release](docs/avoidance.png)
 
-**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups of up to eight terms. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
+**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups of up to ten terms. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
 
 Open `?infer` or choose **Infer a release rule** in Examples. A release needs a signature, a review or emergency approval, and a test or waiver. Select another path to see which checks satisfy each group. The rule covers all nine passing releases and excludes all 23 failures.
 
@@ -308,11 +308,11 @@ On a partial map with a runnable model, **Search deeper** expands up to 32 reach
 
 ### Validate a condition beyond the current map
 
-Open `?audit` or choose **Validate a condition** in Examples. The seven entry checks explain every decision in the first two steps. Choose **Validate beyond map**. A badge can be revoked while its holder waits. The next `enter` still satisfies all seven checks and violates `authorized`.
+Open `?audit` or choose **Validate a condition** in Examples. The nine entry checks explain every decision in the first two steps. Choose **Validate beyond map**. A badge can be revoked while its holder waits. The next `enter` still satisfies all nine checks and violates `authorized`.
 
-![The original seven checks admit a revoked badge. The new suggestion adds revoked = false.](docs/validation.png)
+![The original nine checks admit a revoked badge. The new suggestion adds revoked = false.](docs/validation.png)
 
-**Open counterexample** follows the failing transition. **Undo** returns to the earlier failure. The expanded map suggests an eighth check, `revoked = false`. That suggestion already incorporates the new evidence.
+**Open counterexample** follows the failing transition. **Undo** returns to the earlier failure. The expanded map suggests a tenth check, `revoked = false`. That suggestion already incorporates the new evidence.
 
 On a runnable partial map, validation freezes the expression and expands up to 32 nonviolating states, shallowest first. Only new transitions for the same action from nonviolating states count. The panel separates passes and failures that satisfied the expression from those it excluded.
 
@@ -320,7 +320,19 @@ On a runnable partial map, validation freezes the expression and expands up to 3
 - **No counterexample found** means the expression matched new passes and no new failures. This is a bounded check.
 - **No new matches** means there were no new transitions satisfying the expression. Check the counts to see whether any comparable transitions appeared.
 
-**Continue validation** keeps the original expression and accumulates evidence across batches. Cancel discards the pending batch. Saving a session preserves completed expansions and the selected path. The validation report lasts only while the panel is open.
+When a failure satisfies the original condition, Fukan uses it to refine the suggestion. It keeps the original comparisons in consideration and prioritizes fields that differ between the selected pass and the counterexamples. This happens before the 96-field cutoff. If that search finds no rule, the worker retries the usual ordering. **New** marks comparisons absent from the original rule.
+
+**Continue validation** keeps the original expression and accumulates evidence across batches. **Validate refined rule** starts a separate check when there are still states to expand. Only transitions discovered after refinement count toward that check. Cancel discards the pending batch.
+
+### Review earlier validations
+
+Close the report and choose **Validation history** in the inspector. Each completed round records the original rule, the selected and failing paths, the comparable transitions and the first counterexample path, if any. Later exploration can reveal a shorter route without changing the saved one.
+
+![A saved validation with links to the condition and counterexample](docs/validation-history.png)
+
+- **Review condition** reopens the recorded verdict alongside a suggestion computed on the current map.
+- **Open counterexample** follows the recorded failure directly.
+- **Save session** includes the latest 50 rounds in the `.fukan.json` file. Open it to review them without Quint source. **Save with source** also lets you continue exploration after reopening. The browser does not automatically save sessions.
 
 ### Rank passing paths
 

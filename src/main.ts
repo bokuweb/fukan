@@ -1,3 +1,4 @@
+import { maxValidations, recordValidation } from "./validation";
 import audit from "../examples/audit.qnt?raw";
 import invoices from "../examples/failures.qnt?raw";
 import approval from "../examples/approval.qnt?raw";
@@ -1203,7 +1204,7 @@ function revisit(request?: Continuation) {
           session.showAvoidance(
             detour.avoid.edges.length,
             detour.future,
-            detour.validation,
+            detour.validation && session.snapshot().validations?.at(-1),
           );
         else if (strategy && search)
           showResult(strategy, search, session.jump, searchTarget);
@@ -1296,6 +1297,24 @@ function execute(
               result.space,
               expanded.length ? expanded : undefined,
             );
+          if (
+            saved &&
+            request &&
+            "avoid" in request &&
+            request.validation &&
+            request.future
+          ) {
+            const entry = recordValidation(
+              result.space,
+              request.avoid,
+              request.future,
+              result.provenance,
+              request.validation,
+            );
+            saved.validations = [...(saved.validations ?? []), entry].slice(
+              -maxValidations,
+            );
+          }
           const model = resume?.model ?? {
             files: structuredClone(files),
             entry: file,
