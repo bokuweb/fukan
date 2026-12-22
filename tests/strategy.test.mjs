@@ -142,3 +142,27 @@ test("grouping changes the match on the same state", () => {
   assert.throws(() => run(any(c, all({ kind: "violation" }))), /invariant/);
   assert.throws(() => run(any(c, all({ ...b, value: "x" }))), /integer/);
 });
+
+test("a shortcut reorders the pending frontier by depth and then state id", () => {
+  const nodes = [1, 100, 2].map((depth) => ({
+    depth,
+    state: {},
+    limit: "depth",
+  }));
+  const result = search(
+    { nodes, edges: [] },
+    {
+      order: "breadth",
+      budget: 3,
+      goal: { kind: "field", field: "n", op: "=", value: "5" },
+    },
+    ([id]) => {
+      delete nodes[id].limit;
+      if (id === 0) {
+        nodes[1].depth = 2;
+        return true;
+      }
+    },
+  );
+  assert.deepEqual(result, { reason: "exhausted", batches: [[0], [1], [2]] });
+});

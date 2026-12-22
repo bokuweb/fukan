@@ -3,6 +3,12 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?atlas",
+    title: "Explore the full graph",
+    description: "Search 16,384 states and inspect groups by depth.",
+    diagram: `<path d="M20 36H57L100 16H155M57 36L100 56H155M100 16L155 36L100 56"/><g class="blue"><circle cx="20" cy="36" r="4"/><circle cx="57" cy="36" r="6"/><circle cx="100" cy="16" r="7"/><circle cx="100" cy="56" r="7"/></g><g class="green"><circle cx="155" cy="16" r="8"/><circle cx="155" cy="36" r="9"/><circle cx="155" cy="56" r="8"/></g>`,
+  },
+  {
     mode: "?snapshots",
     title: "Overlay saved maps",
     description: "Compare two checkouts and follow changed branches.",

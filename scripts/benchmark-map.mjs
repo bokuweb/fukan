@@ -1,12 +1,18 @@
 import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
-const source = readFileSync("examples/frontier.qnt", "utf8").replaceAll(
-  "512",
-  "4096",
-);
-const urls = process.argv.slice(2);
-if (urls.length !== 2)
-  throw Error("Provide the baseline and candidate Vite preview URLs.");
+const [baseline, candidate, size = "4096"] = process.argv.slice(2);
+if (!baseline || !candidate || !["4096", "16384"].includes(size))
+  throw Error(
+    "Provide the baseline and candidate Vite preview URLs and optionally 4096 or 16384.",
+  );
+const urls = [baseline, candidate];
+const target = Number(size);
+const counts = [257, 515, 1031, 2063, 4127, 8255]
+  .filter((n) => n < target)
+  .concat(target);
+const source = readFileSync("examples/frontier.qnt", "utf8")
+  .replace("512", String(target / 2 + 1))
+  .replace("512", String(target / 2));
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL });
 try {
   for (let i = 0; i < 5; i++)
@@ -26,11 +32,11 @@ try {
       await page.waitForFunction(() =>
         document.querySelector("#summary").textContent.includes("128 states"),
       );
-      const data = await page.evaluate(async () => {
+      const data = await page.evaluate(async (counts) => {
         const q = (s) => document.querySelector(s),
           frame = () => new Promise((r) => requestAnimationFrame(r));
         let ms;
-        for (const n of [257, 515, 1031, 2063, 4096]) {
+        for (const n of counts) {
           await frame();
           const start = performance.now();
           q("#extend-model").click();
@@ -51,12 +57,12 @@ try {
           edges: document.querySelectorAll("#map [data-edge]").length,
           summary: q("#summary").textContent,
         };
-      });
+      }, counts);
       await page.locator("#find").click();
-      await page.locator("#finder input").fill("S4095");
+      await page.locator("#finder input").fill("S" + (target - 1));
       await page.keyboard.press("Enter");
       await page.waitForSelector(
-        '#map [data-node="4095"][aria-current="step"]',
+        `#map [data-node="${target - 1}"][aria-current="step"]`,
         { timeout: 3000 },
       );
       console.log(url, JSON.stringify(data));

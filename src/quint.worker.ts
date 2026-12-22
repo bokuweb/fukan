@@ -14,6 +14,7 @@ import { toItf } from "@informalsystems/quint/dist/src/itf";
 import { parseProject, resolveProject } from "./project";
 import { bindingPath } from "./instances";
 import type { Runtime } from "./provenance";
+import type { BatchCaps } from "./frontier";
 import { explore } from "./explore";
 import { searchSteps, type Strategy, type Continuation } from "./strategy";
 
@@ -37,7 +38,7 @@ type Request =
       maxSteps: number;
       explore?: boolean;
       expansions?: number[][];
-      legacyLimitBatch?: number;
+      batchCaps?: BatchCaps;
       strategy?: Strategy;
       avoid?: Route;
       future?: Route;
@@ -223,7 +224,7 @@ function run(request: Request) {
       },
     });
     for (const [i, ids] of (request.expansions ?? []).entries())
-      expandFrontier(ids, i === request.legacyLimitBatch);
+      expandFrontier(ids, request.batchCaps?.[i]);
     resume = async (action) => {
       if ("strategy" in action) {
         const { strategy } = action;

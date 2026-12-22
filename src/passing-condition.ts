@@ -72,20 +72,73 @@ function integers(values: Scalar[]) {
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-function thresholds(passes: Scalar[], failures: Scalar[]) {
+function fieldCandidates(field: string, passes: Scalar[], failures: Scalar[]) {
   const counts = new Map<string | bigint, number>();
   for (const v of passes)
     if (v !== undefined) counts.set(v, (counts.get(v) ?? 0) + 1);
   const values = [...counts.keys()];
-  if (values.length <= maxConditionValues) return values;
+  if (values.length <= maxConditionValues) return { values };
+
+  const bad = integers(failures);
+  const ints = integers(values);
+  const ranges = new Map<
+    number,
+    { low: bigint; high: bigint; count: number }
+  >();
+  let i = 0;
+  for (const v of ints) {
+    while (i < bad.length && bad[i] < v) i++;
+    if (bad[i] === v) continue;
+    const range = ranges.get(i) ?? { low: v, high: v, count: 0 };
+    range.high = v;
+    range.count += counts.get(v)!;
+    ranges.set(i, range);
+  }
+  const ranked = [...ranges.values()].sort((a, b) => b.count - a.count);
+  const selected = passes[0];
+  function cover(): Condition | undefined {
+    if (selected === undefined || failures.includes(selected)) return;
+    if (ranked.length > maxConditionTerms) return;
+    const terms: (Term | Group)[] = [];
+    let passing = 0;
+    let size = 0;
+    for (const { low, high, count } of ranked) {
+      if (low === high) terms.push({ field, value: String(low) });
+      else {
+        const lower: Term = { field, value: String(low), op: ">=" };
+        const upper: Term = { field, value: String(high), op: "<=" };
+        if (!bad.length || low < bad[0]) terms.push(upper);
+        else if (high > bad[bad.length - 1]) terms.push(lower);
+        else {
+          terms.push({ terms: [lower, upper] });
+          size++;
+        }
+      }
+      if (++size > maxConditionTerms) return;
+      passing += count;
+    }
+    const blocked = values.length > ints.length ? new Set(failures) : undefined;
+    for (const value of values) {
+      if (typeof value !== "string" || blocked?.has(value)) continue;
+      if (++size > maxConditionTerms) return;
+      terms.push({ field, value });
+      passing += counts.get(value)!;
+    }
+    const group: Group =
+      terms.length > 1
+        ? { terms, join: "OR" }
+        : "terms" in terms[0]
+          ? terms[0]
+          : { terms };
+    return { ...group, passing, failing: failures.length };
+  }
+  const condition = cover();
 
   let keep = new Set([values[0]]);
-  const ints = integers(values);
   if (ints.length) {
     keep.add(ints[0]);
     keep.add(ints[ints.length - 1]);
-    const bad = integers(failures);
-    const selected = passes[0];
+
     const below = (limit: bigint) => ints.findLast((v) => v < limit);
     const above = (limit: bigint) => ints.find((v) => v > limit);
     if (bad.length) {
@@ -100,25 +153,12 @@ function thresholds(passes: Scalar[], failures: Scalar[]) {
         if (upper !== undefined) keep.add(below(upper) ?? selected);
       }
 
-      const ranges = new Map<
-        number,
-        { low: bigint; high: bigint; count: number }
-      >();
-      let i = 0;
-      for (const v of ints) {
-        while (i < bad.length && bad[i] < v) i++;
-        if (bad[i] === v) continue;
-        const range = ranges.get(i) ?? { low: v, high: v, count: 0 };
-        range.high = v;
-        range.count += counts.get(v)!;
-        ranges.set(i, range);
-      }
-      const ranked = [...ranges.values()].sort((a, b) => b.count - a.count);
       for (const { low, high } of ranked) {
         const bounds = new Set([...keep, low, high]);
         if (bounds.size > maxConditionValues) continue;
         keep = bounds;
-        if (keep.size === maxConditionValues) return [...keep];
+        if (keep.size === maxConditionValues)
+          return { values: [...keep], condition };
       }
     }
   }
@@ -126,7 +166,7 @@ function thresholds(passes: Scalar[], failures: Scalar[]) {
     keep.add(v);
     if (keep.size === maxConditionValues) break;
   }
-  return [...keep];
+  return { values: [...keep], condition };
 }
 
 export function passingCondition(
@@ -239,6 +279,7 @@ export function passingCondition(
   const split = Math.ceil(passing.length / 32);
   const words = split + Math.ceil(failing.length / 32);
   const leaves = new Map<number, Candidate>();
+  let direct: Condition | undefined;
   names.forEach((field, index) => {
     const passes = passing.map((row) => row[index]);
     const failures = failing.map((row) => row[index]);
@@ -262,7 +303,10 @@ export function passingCondition(
     }
     for (const term of seeds)
       if (term.field === field) add(term, termPredicate(term));
-    for (const v of thresholds(passes, failures)) {
+    const { values, condition } = fieldCandidates(field, passes, failures);
+    if (condition && (!direct || betterCondition(condition, direct)))
+      direct = condition;
+    for (const v of values) {
       const term = { field, value: String(v) };
       add(term, predicate(v));
       if (typeof v === "bigint") {
@@ -272,6 +316,7 @@ export function passingCondition(
     }
   });
 
+  if (names.length === 1 && direct) return direct;
   const candidates = [...leaves.values()];
   const cutoff = mode === "wide" ? 0 : fullSearchTerms;
   if (failing.length > cutoff) {
@@ -290,7 +335,8 @@ export function passingCondition(
     mode,
     seeds,
   );
-  if (!result) return;
+  if (!result) return direct;
+  if (direct && direct.passing > result.passing) return direct;
   const used = new Set(termsOf(result));
   if (used.size <= 2) return result;
   const reduced = search(

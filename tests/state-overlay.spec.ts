@@ -57,6 +57,13 @@ test("large overlay navigates to the last discovered state without rendering tho
   const panel = page.locator("#session-diff");
   await expect(panel.locator(".graph-key .shared")).toContainText("39 states");
   await expect(panel.locator(".graph-key .added")).toContainText("4057 states");
+  await panel.getByRole("button", { name: "Full graph" }).click();
+  const full = page.locator("#full-graph");
+  await expect(full.locator(".full-legend .added")).toContainText("4,057");
+  await full.locator(".full-legend .added").click();
+  await full.locator("input").fill("S4095");
+  await full.locator(".full-results button").click();
+  await expect(panel.locator(".graph-info")).toContainText("4096");
   const query = panel.getByLabel("Find graph state");
   await query.fill("S1");
   await expect(panel.getByLabel("Inspect state").locator("option")).toHaveCount(

@@ -1,8 +1,9 @@
 import type { Space } from "./space";
 
-export const legacyLimits = { states: 1024, transitions: 2048 };
-export const maxStates = 4096;
-export const maxTransitions = 8192;
+export const legacyCaps = [1024, 4096] as const;
+export type BatchCaps = Partial<Record<number, (typeof legacyCaps)[number]>>;
+export const maxStates = 16384;
+export const maxTransitions = 2 * maxStates;
 
 export function canExpand(space: Space, id: number) {
   const node = space.nodes[id];

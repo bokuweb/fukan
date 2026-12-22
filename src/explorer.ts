@@ -1,3 +1,4 @@
+import { graphButton, showOverview } from "./overview.view";
 import { showValidationHistory } from "./validation-history";
 import type { Validation } from "./validation";
 import { explainViolation } from "./counterexample";
@@ -358,6 +359,11 @@ export function mount(
     }
   }
   const map = drawMap(space, visit, take, highlight, taken, carry?.camera);
+  if (space.nodes.length > 24 || space.edges.length > 48) {
+    byId("map").append(
+      graphButton(() => showOverview(space, ids[cursor], jumpToState)),
+    );
+  }
   const panel = sourcePanel(space, provenance, map.locate);
   const flow = flowPanel(
     provenance,

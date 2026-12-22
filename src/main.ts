@@ -1,3 +1,4 @@
+import atlas from "../examples/atlas.qnt?raw";
 import { compareSnapshots } from "./session-diff.view";
 import sampleCheckout from "../examples/checkout.fukan.json?raw";
 import type { Checkpoint } from "./session";
@@ -181,6 +182,9 @@ const local = autosave(
   },
 );
 el("pin").addEventListener("click", () => local.schedule());
+el("map").addEventListener("click", (event) => {
+  if ((event.target as Element).closest(".graph-launch")) stop();
+});
 el("autosave").addEventListener("click", () => stop());
 function saveSession(includeSource: boolean) {
   if (!explorer) return;
@@ -562,6 +566,7 @@ outcomes.onclick = () => {
 };
 document.onkeydown = (e) => {
   if (
+    document.getElementById("full-graph")?.hasAttribute("open") ||
     el("recheck").hasAttribute("open") ||
     el("spec").hasAttribute("open") ||
     el("target-dialog").hasAttribute("open") ||
@@ -1014,6 +1019,12 @@ function demo(mode = "") {
   if (["?flow", "?instances", "?nested"].includes(mode))
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
+    "?atlas": () => {
+      chooseTarget("16384");
+      const budget = el("target-budget") as HTMLInputElement;
+      budget.value = "8192";
+      budget.dispatchEvent(new Event("input"));
+    },
     "?large": () => {
       chooseTarget("4096");
       const budget = el("target-budget") as HTMLInputElement;
@@ -1143,7 +1154,12 @@ function demo(mode = "") {
   const scenarios: Record<string, readonly [string, string, number, string?]> =
     {
       "?frontier": tree,
-      "?large": [frontier.replaceAll("512", "4096"), "large-tree.qnt", 2],
+      "?atlas": [atlas, "atlas.qnt", 2, "allowed"],
+      "?large": [
+        frontier.replace("n < 512", "n <= 2048").replace("n < 512", "n < 2048"),
+        "large-tree.qnt",
+        2,
+      ],
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
@@ -1579,7 +1595,7 @@ function execute(
               entry: file,
               maxSteps,
               explore: discover,
-              legacyLimitBatch: resume?.model.legacyLimitBatch,
+              batchCaps: resume?.model.batchCaps,
               expansions: [...(resume?.model.expansions ?? []), ...manual],
               ...(request && "avoid" in request ? request : {}),
               strategy:
@@ -1650,6 +1666,7 @@ if (["?flow", "?instances", "?nested"].includes(location.search)) {
   structure.click();
 } else if (
   [
+    "?atlas",
     "?large",
     "?snapshots",
     "?auto",
