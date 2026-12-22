@@ -129,3 +129,96 @@ header #autosave {
     margin-left: auto;
   }
 }
+#autosave-dialog #session-diff {
+  width: min(580px, 94vw);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  form {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pair,
+  article div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .pair {
+    margin: 20px 0;
+    button {
+      margin-top: 24px;
+    }
+  }
+  label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    font-size: 12px;
+  }
+  select {
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+  small {
+    font-size: 11px;
+    font-weight: 400;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  th,
+  td {
+    padding: 10px 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  th:first-child {
+    text-align: left;
+  }
+  thead {
+    color: var(--muted);
+    background: var(--control);
+  }
+  td:last-child {
+    color: var(--muted);
+  }
+  td:is(.changed, .better, .worse) {
+    font-weight: 650;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    color: var(--accent);
+  }
+  td.worse {
+    color: var(--failure);
+  }
+  td.better {
+    color: var(--positive);
+  }
+  h3 {
+    font-size: 14px;
+    margin: 20px 0 12px;
+  }
+  article div {
+    margin-top: 12px;
+    align-items: center;
+  }
+  b {
+    grid-column: 1/-1;
+    font: 600 12px monospace;
+  }
+  code {
+    border-radius: 6px;
+    padding: 8px;
+    background: var(--control);
+  }
+  code:last-child {
+    color: var(--accent);
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+}
