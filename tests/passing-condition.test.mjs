@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { passingCondition } from "../src/passing-condition.ts";
+import { passingCondition, termMatches } from "../src/passing-condition.ts";
 
 function samples(...rows) {
   return {
@@ -206,12 +206,75 @@ test("retains both sides of the selected interval among many passing values", ()
       1,
     ]),
   );
-  assert.deepEqual(passingCondition(space, failed, passed), {
-    terms: [
-      { field: "n", op: ">=", value: "11" },
-      { field: "n", op: "<=", value: "19" },
-    ],
-    passing: 9,
-    failing: 2,
+  const condition = passingCondition(space, failed, passed);
+  assert.equal(condition.passing, 17);
+  assert.equal(condition.failing, 2);
+  for (let n = 6; n <= 24; n++)
+    assert.equal(matches(condition, { n }), n !== 10 && n !== 20);
+});
+
+function matches(expr, state) {
+  if ("field" in expr) return termMatches(expr, state[expr.field]);
+  return expr.terms[expr.join ? "some" : "every"]((term) =>
+    matches(term, state),
+  );
+}
+
+for (const predicate of [
+  (a, b, c) => a && b && c,
+  (a, b, c) => a && (b || c),
+  (a, b, c) => a || (b && c),
+  (a, b, c, d) => a && b && c && d,
+  (a, b, c, d) => a || b || c || d,
+  (a, b, c, d) => (a || b) && (c || d),
+  (a, b, c, d) => (a && b) || (c && d),
+  (a, b, c, d) => a || (b && (c || d)),
+]) {
+  test("explains every row of " + predicate, () => {
+    const rows = Array.from({ length: 2 ** predicate.length }, (_, bits) => {
+      const values = Array.from({ length: predicate.length }, (_, i) =>
+        Boolean(bits & (1 << i)),
+      );
+      return [
+        Object.fromEntries(values.map((v, i) => ["abcd"[i], v])),
+        Number(predicate(...values)),
+      ];
+    });
+    const good = rows.filter(([, to]) => to);
+    const bad = rows.filter(([, to]) => !to);
+    for (const selected of good) {
+      const space = samples(
+        bad[0],
+        selected,
+        ...bad.slice(1),
+        ...good.filter((row) => row !== selected),
+      );
+      const condition = passingCondition(space, failed, passed);
+      assert.equal(condition.passing, good.length);
+      assert.equal(condition.failing, bad.length);
+      for (const [state, to] of rows)
+        assert.equal(matches(condition, state), Boolean(to));
+      space.edges.push({ from: 3, to: 0, label: "pay" });
+      assert.equal(passingCondition(space, failed, passed), undefined);
+    }
   });
+}
+
+test("counts every edge across word boundaries with many distinct integer values", () => {
+  let seed = 42;
+  const rows = Array.from({ length: 1024 }, (_, i) => [
+    Object.fromEntries(
+      Array.from({ length: 32 }, (_, j) => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return ["v" + j, seed >>> 20];
+      }),
+    ),
+    i % 2,
+  ]);
+  const condition = passingCondition(samples(...rows), failed, passed);
+  assert.ok(matches(condition, rows[1][0]));
+  const matched = rows.filter(([state]) => matches(condition, state));
+  assert.ok(matched.every(([, to]) => to));
+  assert.equal(condition.passing, matched.length);
+  assert.equal(condition.failing, 512);
 });

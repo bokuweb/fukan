@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { futureSafety } from "../src/future.ts";
+import { futureSafety, safetyIndex } from "../src/future.ts";
 import { maxStates } from "../src/frontier.ts";
 
 test("a closed cycle excludes incoming failures and unrelated limits", () => {
@@ -75,4 +75,36 @@ test("a full state space blocks expansion but still reports the limit", () => {
     frontier: [],
     limited: 1,
   });
+});
+
+test("known failures outrank hard limits and shortest distances survive cycles", () => {
+  const space = {
+    nodes: [
+      {},
+      { limit: "choices" },
+      {},
+      {},
+      { limit: "depth", depth: 100 },
+      {},
+      {},
+    ],
+    check: { violations: [3, 2] },
+    edges: [
+      { from: 0, to: 1 },
+      { from: 1, to: 0 },
+      { from: 1, to: 3 },
+      { from: 0, to: 2 },
+      { from: 5, to: 4 },
+      { from: 4, to: 5 },
+    ],
+  };
+  assert.deepEqual(safetyIndex(space), [
+    { status: "risk", distance: 1 },
+    { status: "risk", distance: 1 },
+    { status: "risk", distance: 0 },
+    { status: "risk", distance: 0 },
+    { status: "partial" },
+    { status: "partial" },
+    { status: "clear" },
+  ]);
 });

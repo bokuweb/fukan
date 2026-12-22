@@ -3,6 +3,12 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?rank",
+    title: "Rank passing paths",
+    description: "See who can stay inside after their escort leaves.",
+    diagram: `<path d="M23 36H58Q69 36 69 23T82 10H150M57 36H123M58 36Q69 36 69 49T82 62H105"/><g class="blue"><circle cx="23" cy="36" r="9"/><circle cx="123" cy="36" r="8" stroke-dasharray="4 3"/></g><g class="green"><circle cx="150" cy="10" r="9"/><path d="M145 10L149 14L155 6"/></g><g class="red"><rect x="97" y="54" width="16" height="16" rx="4"/><path d="M102 59L108 65M102 65L108 59"/></g>`,
+  },
+  {
     mode: "?future",
     title: "Check what happens next",
     description: "Compare two passing balances after a renewal fee.",

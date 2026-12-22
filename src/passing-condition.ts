@@ -7,10 +7,13 @@ import { fields, record, show } from "./trace.ts";
 export const maxConditionFields = 32;
 export const maxConditionValues = 8;
 
-type Term = { field: string; value: string; op?: "<=" | ">=" };
-type Condition = {
-  terms: Term[];
-  join?: "OR";
+export const maxConditionTerms = 4;
+const leafLimit = 24;
+const groupLimit = 128;
+
+export type Term = { field: string; value: string; op?: "<=" | ">=" };
+export type Group = { terms: (Term | Group)[]; join?: "OR" };
+type Condition = Group & {
   passing: number;
   failing: number;
 };
@@ -144,29 +147,16 @@ export function passingCondition(
 
   const selected = passing.indexOf(rows.get(alternative.from)!);
   [passing[0], passing[selected]] = [passing[selected], passing[0]];
-  type Candidate = {
-    term: Term;
-    pass: Uint8Array;
-    fail: Uint8Array;
-    count: number;
-    safe: boolean;
-  };
-  const candidates: Candidate[] = [];
+  const leaves = new Map<bigint, Candidate>();
   names.forEach((field, index) => {
     const passes = passing.map((row) => row[index]);
     const failures = failing.map((row) => row[index]);
+    const values = [...passes, ...failures];
     function add(term: Term, matches: (v: Scalar) => boolean) {
-      const pass = Uint8Array.from(passes, (v) => Number(matches(v)));
-      const fail = Uint8Array.from(failures, (v) => Number(matches(v)));
-      const safe = !fail.includes(1);
-      if (!safe && !pass[0]) return;
-      candidates.push({
-        term,
-        pass,
-        fail,
-        safe,
-        count: pass.reduce((n, b) => n + b, 0),
-      });
+      const mask = truthMask(values, matches);
+      const cost = Number(!!term.op);
+      if ((leaves.get(mask)?.cost ?? Infinity) > cost)
+        leaves.set(mask, { expr: term, mask, cost });
     }
     for (const v of thresholds(passes, failures)) {
       const term = { field, value: String(v) };
@@ -178,50 +168,123 @@ export function passingCondition(
     }
   });
 
+  return search([...leaves.values()], passing.length, failing.length);
+}
+
+type Candidate = { expr: Term | Group; mask: bigint; cost: number };
+
+function truthMask(values: Scalar[], matches: (v: Scalar) => boolean) {
+  const words: string[] = [];
+  for (let i = 0; i < values.length; i += 32) {
+    let word = 0;
+    for (let j = i; j < Math.min(i + 32, values.length); j++)
+      if (matches(values[j])) word |= 1 << (j - i);
+    words.push((word >>> 0).toString(16).padStart(8, "0"));
+  }
+  return BigInt("0x" + words.reverse().join(""));
+}
+
+function countBits(mask: bigint) {
+  const bits = mask.toString(2);
+  let count = 0;
+  for (let i = 0; i < bits.length; i++) if (bits[i] === "1") count++;
+  return count;
+}
+
+function combine(a: Term | Group, b: Term | Group, join?: "OR"): Group {
+  const parts = (expr: Term | Group) =>
+    "terms" in expr && expr.join === join ? expr.terms : [expr];
+  const terms = [...parts(a), ...parts(b)];
+  return join ? { terms, join } : { terms };
+}
+
+function search(leaves: Candidate[], passing: number, failing: number) {
+  const goal = (1n << BigInt(passing)) - 1n;
   let best: Condition | undefined;
-  let bestBounds = Infinity;
-  function consider(count: number, a: Candidate, b?: Candidate, join?: "OR") {
-    const terms = b ? [a.term, b.term] : [a.term];
-    const bounds = terms.filter((term) => term.op).length;
+  let bestSize = Infinity;
+  let bestCost = Infinity;
+
+  function consider({ mask, expr, cost }: Candidate, size: number) {
+    if (!(mask & 1n) || mask > goal) return;
+    const count = countBits(mask);
     if (
       best &&
       (count < best.passing ||
-        (count === best.passing &&
-          (terms.length > best.terms.length || bounds >= bestBounds)))
+        (count === best.passing && (size > bestSize || cost >= bestCost)))
     )
       return;
-    best = { terms, passing: count, failing: failing.length };
-    if (join) best.join = join;
-    bestBounds = bounds;
+    const group = "terms" in expr ? expr : { terms: [expr] };
+    best = { ...group, passing: count, failing };
+    bestSize = size;
+    bestCost = cost;
   }
-  for (const a of candidates) if (a.safe && a.pass[0]) consider(a.count, a);
-  if (best?.passing === passing.length) return best;
-  for (let i = 0; i < candidates.length; i++) {
-    const a = candidates[i];
-    for (let j = i + 1; j < candidates.length; j++) {
-      const b = candidates[j];
-      if (a.safe && b.safe) {
-        if (
-          !(a.pass[0] || b.pass[0]) ||
-          a.count + b.count < (best?.passing ?? 0)
-        )
-          continue;
-        let count = 0;
-        for (let k = 0; k < passing.length; k++) count += a.pass[k] | b.pass[k];
-        if (count > Math.max(a.count, b.count)) consider(count, a, b, "OR");
-      } else {
-        if (
-          a.safe ||
-          b.safe ||
-          Math.min(a.count, b.count) < (best?.passing ?? 0)
-        )
-          continue;
-        if (a.fail.some((bit, k) => Boolean(bit && b.fail[k]))) continue;
-        let count = 0;
-        for (let k = 0; k < passing.length; k++) count += a.pass[k] & b.pass[k];
-        consider(count, a, b);
+
+  for (const leaf of leaves) consider(leaf, 1);
+  if (best?.passing === passing) return best;
+
+  function rank(items: Candidate[], limit: number) {
+    return items
+      .map((item) => ({ item, errors: countBits(item.mask ^ goal) }))
+      .sort((a, b) => a.errors - b.errors || a.item.cost - b.item.cost)
+      .slice(0, limit)
+      .map(({ item }) => item);
+  }
+  function merge(
+    a: Candidate,
+    b: Candidate,
+    size: number,
+    join?: "OR",
+    next?: Map<bigint, Candidate>,
+  ) {
+    const mask = join ? a.mask | b.mask : a.mask & b.mask;
+    if (mask === a.mask || mask === b.mask || !(mask & goal)) return;
+    if (!next && (!(mask & 1n) || mask > goal)) return;
+    const cost =
+      a.cost +
+      b.cost +
+      Number("terms" in a.expr && a.expr.join !== join) +
+      Number("terms" in b.expr && b.expr.join !== join);
+    if ((next?.get(mask)?.cost ?? Infinity) <= cost) return;
+    const candidate = { mask, cost, expr: combine(a.expr, b.expr, join) };
+    next?.set(mask, candidate);
+    consider(candidate, size);
+  }
+
+  const shortlist = rank(leaves, leafLimit);
+  const seeds = new Set(shortlist);
+  const pairs = new Map<bigint, Candidate>();
+  for (let i = 0; i < leaves.length; i++) {
+    const a = leaves[i];
+    for (let j = i + 1; j < leaves.length; j++) {
+      const b = leaves[j];
+      const next = seeds.has(a) && seeds.has(b) ? pairs : undefined;
+      if (next || a.mask & b.mask & 1n) merge(a, b, 2, undefined, next);
+      if (next || (a.mask <= goal && b.mask <= goal))
+        merge(a, b, 2, "OR", next);
+    }
+  }
+  if (best?.passing === passing) return best;
+
+  const levels: Candidate[][] = [
+    [],
+    shortlist,
+    rank([...pairs.values()], groupLimit),
+  ];
+  for (let size = 3; size <= maxConditionTerms; size++) {
+    const next =
+      size < maxConditionTerms ? new Map<bigint, Candidate>() : undefined;
+    for (let left = 1; left <= size / 2; left++) {
+      const xs = levels[left];
+      const ys = levels[size - left];
+      for (let i = 0; i < xs.length; i++) {
+        for (let j = xs === ys ? i + 1 : 0; j < ys.length; j++) {
+          merge(xs[i], ys[j], size, undefined, next);
+          merge(xs[i], ys[j], size, "OR", next);
+        }
       }
     }
+    if (best?.passing === passing || !next) break;
+    levels[size] = rank([...next.values()], groupLimit);
   }
   return best;
 }

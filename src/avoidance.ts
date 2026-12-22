@@ -1,3 +1,4 @@
+import { safetyIndex } from "./future.ts";
 import { canExpand } from "./frontier.ts";
 import type { Provenance } from "./provenance";
 import type { Route } from "./routes";
@@ -18,7 +19,12 @@ export function sameAction(
   return a?.length === 1 && b?.length === 1 && a[0] === b[0];
 }
 
-export function findAvoidance(space: Space, route: Route, data?: Provenance) {
+export function findAvoidance(
+  space: Space,
+  route: Route,
+  data?: Provenance,
+  selected?: Route,
+) {
   const matches: Route[] = [];
   const alternatives: Route[] = [];
   const frontier: number[] = [];
@@ -34,6 +40,7 @@ export function findAvoidance(space: Space, route: Route, data?: Provenance) {
     if (!failed.has(to)) outgoing[from].push(i);
   });
 
+  const candidates: { edge: number; keep: number }[] = [];
   const parent = new Map<number, number | undefined>();
   for (let keep = route.edges.length - 1; keep >= 0; keep--) {
     const start = space.edges[route.edges[keep]].from;
@@ -60,23 +67,39 @@ export function findAvoidance(space: Space, route: Route, data?: Provenance) {
           parent.set(to, i);
           queue.push(to);
         }
-        if (
-          matches.length >= maxResults ||
-          i === route.edges[keep] ||
-          !sameAction(space, data, last, i)
-        )
-          continue;
-        const suffix = [i];
-        let edge = parent.get(id);
-        while (edge !== undefined) {
-          suffix.push(edge);
-          edge = parent.get(space.edges[edge].from);
-        }
-        matches.push({
-          root: route.root,
-          edges: route.edges.slice(0, keep).concat(suffix.reverse()),
-        });
+        if (i !== route.edges[keep] && sameAction(space, data, last, i))
+          candidates.push({ edge: i, keep });
       }
+    }
+  }
+
+  if (candidates.length) {
+    const safety = safetyIndex(space);
+    const priority = { clear: 0, partial: 1, risk: 2 };
+    candidates.sort((a, b) => {
+      const left = safety[space.edges[a.edge].to];
+      const right = safety[space.edges[b.edge].to];
+      if (left.status === "risk" && right.status === "risk")
+        return right.distance - left.distance;
+      return priority[left.status] - priority[right.status];
+    });
+
+    for (const [rank, { edge, keep }] of candidates.entries()) {
+      if (rank >= maxResults && edge !== selected?.edges.at(-1)) continue;
+      const suffix = [edge];
+      let previous = parent.get(space.edges[edge].from);
+      while (previous !== undefined) {
+        suffix.push(previous);
+        previous = parent.get(space.edges[previous].from);
+      }
+      const edges = route.edges.slice(0, keep).concat(suffix.reverse());
+      if (
+        rank < maxResults ||
+        (selected?.root === route.root &&
+          selected.edges.length === edges.length &&
+          edges.every((e, i) => selected.edges[i] === e))
+      )
+        matches.push({ root: route.root, edges });
     }
   }
   return {
