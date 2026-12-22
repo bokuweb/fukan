@@ -199,6 +199,10 @@ Open the **tried** meter on **Map** to see the remaining transitions or choose *
 
 ## Resume an exploration
 
+The drive icon in the toolbar opens **Browser autosave**. Choose **Restore exploration** to reopen the latest local copy. By default Fukan saves the explored states, selected path, step, pin, view and validation history in this browser. **Include Quint source** also saves the model files for future exploration. This setting applies to subsequent explorations. Switching back to **Exploration only** removes the source from the browser copy.
+
+One copy is shared across tabs on the same origin. Choose **Off** to stop future saves and **Forget copy** to remove the existing copy. If storage is unavailable or full, the drive icon shows a warning and manual downloads still work.
+
 Choose **Save session** to download a `.fukan.json` file. Use **Open file** or drop the file onto Fukan to resume. Try the [saved checkout](examples/checkout.fukan.json) and switch to **Compare** to see the pinned shipment alongside the refund.
 
 **Save with source** includes the Quint files supplied to Explore, the entry file, the initial depth and the ordered batches of expanded state IDs. This includes the contents of all selected model files, so review them before sharing. Opening the session only loads the recorded graph. Choose **Re-run saved model** to check it against the included files. Fukan restores Flow, Source and reference links if the recorded states, transitions and check results match. A mismatch leaves the saved exploration in place. Your editor stays separate.
@@ -290,7 +294,7 @@ Open `?avoid` or choose **Find passing path** in a violation reached by a transi
 
 ![The second review changes the condition that blocked a safe release](docs/avoidance.png)
 
-**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups of up to ten terms. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
+**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups of up to twelve terms. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
 
 Open `?infer` or choose **Infer a release rule** in Examples. A release needs a signature, a review or emergency approval, and a test or waiver. Select another path to see which checks satisfy each group. The rule covers all nine passing releases and excludes all 23 failures.
 
@@ -332,7 +336,21 @@ Close the report and choose **Validation history** in the inspector. Each comple
 
 - **Review condition** reopens the recorded verdict alongside a suggestion computed on the current map.
 - **Open counterexample** follows the recorded failure directly.
-- **Save session** includes the latest 50 rounds in the `.fukan.json` file. Open it to review them without Quint source. **Save with source** also lets you continue exploration after reopening. The browser does not automatically save sessions.
+- **Save session** includes the latest 50 rounds in the `.fukan.json` file. Open it to review them without Quint source. **Save with source** also lets you continue exploration after reopening.
+
+### Refine a rule against several counterexamples
+
+Open `?rounds` or choose **Compare validation rounds** in Examples.
+
+1. Choose **Validate beyond map**. The original ten checks allow dispatch after both damage and recall. Use the **Counterexample** menu to inspect each path and its changed inputs.
+2. Fukan chooses a comparison that excludes the most remaining failing inputs while keeping the selected pass. It removes those inputs from consideration for the next choice and repeats. The resulting comparisons and the original checks get priority in the bounded search. The final rule must still exclude every known comparable failure.
+3. Choose **Validate refined rule**. The two new checks, `damaged = false` and `recalled = false`, are now tested on transitions discovered after the first round.
+
+![Two new checks after inspecting the dispatch failures](docs/dispatch-checks.png)
+
+Close the report and open **Validation history → Compare latest two**. Use **From round** and **To round** to compare any pair. Expand the shared checks to inspect the unchanged terms. The comparison shows how many transition IDs overlap. In this example each round covers 24 transitions, with none shared. The second rule excludes all 16 failures in its round. That result only covers the observed transitions.
+
+![Two rounds showing the changed comparisons and different evidence](docs/validation-comparison.png)
 
 ### Rank passing paths
 
