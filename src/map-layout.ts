@@ -111,6 +111,7 @@ export function layers(
       ...point(centers[i].advance, original[i] * breadth),
     }));
   return {
+    levels,
     branches,
     nodes,
     edges,

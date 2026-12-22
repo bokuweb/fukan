@@ -37,6 +37,7 @@ export function showOverview(
   current: number,
   jump: (id: number) => void,
   label = (id: number) => "S" + id,
+  selection?: { group: number[]; nearest: number },
 ) {
   const panel = document.createElement("dialog");
   panel.id = "full-graph";
@@ -64,13 +65,20 @@ export function showOverview(
     panel.remove();
   };
   const { nodes } = graph;
-  const values = nodes.map((n) => show(n.state));
+  const values = new Map<number, string>();
+  function value(id: number) {
+    if (!values.has(id)) values.set(id, show(nodes[id].state));
+    return values.get(id)!;
+  }
   const history: {
     focus?: Set<number>;
     anchor: number;
     query?: string;
     tone?: Tone;
   }[] = [{ anchor: current }];
+  const picked = selection && new Set(selection.group);
+  if (selection && picked)
+    history.push({ focus: picked, anchor: selection.nearest });
   const plot = panel.querySelector<HTMLElement>(".full-plot")!;
   const legend = panel.querySelector(".full-legend")!;
   const [out, into, reset] =
@@ -93,6 +101,10 @@ export function showOverview(
   function draw() {
     const frame = history.at(-1)!;
     const { focus, anchor } = frame;
+    const inspecting = !!focus && focus === picked;
+    panel.querySelector("h2")!.textContent = inspecting
+      ? "Overlapping states"
+      : "Full graph";
     const compact = matchMedia("(max-width: 650px)").matches;
     const {
       clusters,
@@ -120,13 +132,16 @@ export function showOverview(
     panel.querySelector(".full-zoom small")!.textContent = focus
       ? "Level " + (history.length - 1)
       : "All";
-    panel.querySelector(".full-note")!.textContent = focus
-      ? number.format(focus.size) +
-        " states in focus. Faded dots show directly connected states."
-      : "Larger dots group more states. Select a group and press + to see smaller groups and their connections.";
+    panel.querySelector(".full-note")!.textContent = inspecting
+      ? "Select a dot and press + to narrow the group. Faded dots show connected states."
+      : focus
+        ? number.format(focus.size) +
+          " states in focus. Faded dots show directly connected states."
+        : "Larger dots group more states. Select a group and press + to see smaller groups and their connections.";
 
-    panel.querySelector("small")!.textContent =
-      `${number.format(scope?.size ?? nodes.length)} states · ${number.format(transitions)} transitions · Depth ${start}–${depth}`;
+    panel.querySelector("small")!.textContent = inspecting
+      ? `${number.format(focus.size)} selected · ${number.format(scope!.size - focus.size)} connected · Depth ${start}–${depth}`
+      : `${number.format(scope?.size ?? nodes.length)} states · ${number.format(transitions)} transitions · Depth ${start}–${depth}`;
 
     const counts = new Map<Tone, number>();
     for (const c of clusters)
@@ -298,8 +313,14 @@ export function showOverview(
         button.className = clusters[owner[id]].tone;
         button.innerHTML = "<span></span><code></code>";
         button.children[0].textContent = label(id);
-        button.children[1].textContent = values[id];
-        button.title = values[id];
+        button.children[1].textContent = value(id);
+        button.title = value(id);
+        if (inspecting && id === selection?.nearest) {
+          button.classList.add("nearest");
+          const badge = document.createElement("span");
+          badge.textContent = "Nearest";
+          button.children[1].append(badge);
+        }
         button.append(
           createElement(ArrowRight, {
             width: 15,
@@ -318,18 +339,27 @@ export function showOverview(
     function updateMatches(restore = false) {
       const q = search.value.trim().toLowerCase();
       const exact = /^s\d+$/.test(q);
-      matches =
-        q || selectedTone
-          ? values.flatMap((v, i) =>
-              (!scope || scope.has(i)) &&
-              (!selectedTone || clusters[owner[i]].tone === selectedTone) &&
-              (exact
-                ? label(i).toLowerCase().split(" → ").includes(q)
-                : v.toLowerCase().includes(q))
-                ? [i]
-                : [],
-            )
-          : undefined;
+      matches = undefined;
+      if (q || selectedTone) {
+        const found: number[] = [];
+        matches = found;
+        const consider = (id: number) => {
+          if (selectedTone && clusters[owner[id]].tone !== selectedTone) return;
+          if (
+            q &&
+            !(exact
+              ? label(id).toLowerCase().split(" → ").includes(q)
+              : value(id).toLowerCase().includes(q))
+          )
+            return;
+          found.push(id);
+        };
+        if (scope) scope.forEach(consider);
+        else if (exact && !nodes[0].presence) {
+          const id = Number(q.slice(1));
+          if (id < nodes.length) consider(id);
+        } else nodes.forEach((_, id) => consider(id));
+      }
       page = restore
         ? Math.floor(
             (matches ?? clusters[active].ids).indexOf(anchor) / perPage,

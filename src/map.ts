@@ -1,3 +1,4 @@
+import { pickStates } from "./map-pick";
 import { compactMap } from "./compact-map";
 import { layers } from "./map-layout";
 import { canExpand } from "./frontier";
@@ -74,6 +75,7 @@ export function drawMap(
   take: (i: number) => void,
   preview: (edge?: number) => void,
   tried: ReadonlySet<number>,
+  inspect: (ids: number[], nearest: number) => void,
   restore?: MapCamera,
 ) {
   const map = document.getElementById("map")!;
@@ -262,7 +264,10 @@ export function drawMap(
     info.append(nextFailure);
   }
   overview.append(mini);
-  map.replaceChildren(scene, route, tools, overview, info);
+  const hint = document.createElement("div");
+  hint.className = "map-hint";
+  hint.hidden = true;
+  map.replaceChildren(scene, route, tools, overview, info, hint);
   let framing: "initial" | "manual" | "fit" = "initial";
   let showOverview = restore?.overview;
 
@@ -298,6 +303,7 @@ export function drawMap(
     sy = Math.max(scale, Math.min(0.22, (h - 30) / height));
   }
   function paint() {
+    hint.hidden = true;
     percent.textContent = scale < 0.01 ? "<1%" : Math.round(scale * 100) + "%";
     if (!overview.hidden) {
       viewport.setAttribute("x", String(-x / sx));
@@ -888,6 +894,7 @@ export function drawMap(
     });
     layout(graph);
     return {
+      levels: [],
       branches: undefined,
       width: graph.graph().width!,
       height: graph.graph().height!,
@@ -918,7 +925,24 @@ export function drawMap(
   observer.observe(map);
   let origin: Point | undefined;
   let drag: Point | undefined;
+  function pick(e: PointerEvent) {
+    const box = map.getBoundingClientRect();
+    return pickStates(
+      positions.levels,
+      nodes(),
+      violations,
+      !!vertical,
+      sx,
+      sy,
+      e.clientX - box.left - x,
+      e.clientY - box.top - y,
+    );
+  }
+  map.onpointerleave = () => {
+    hint.hidden = true;
+  };
   map.onpointerdown = (e) => {
+    hint.hidden = true;
     if (
       e.button ||
       (!spread && e.target === blocks) ||
@@ -930,7 +954,29 @@ export function drawMap(
     drag = { x: e.clientX - x, y: e.clientY - y };
   };
   map.onpointermove = (e) => {
-    if (!drag || !map.hasPointerCapture(e.pointerId)) return;
+    if (!drag || !map.hasPointerCapture(e.pointerId)) {
+      if (
+        !spread ||
+        e.pointerType !== "mouse" ||
+        (e.target as Element).closest("button")
+      ) {
+        hint.hidden = true;
+        return;
+      }
+      const { ids, nearest } = pick(e);
+      hint.hidden = !ids.length;
+      if (hint.hidden) return;
+      const box = map.getBoundingClientRect();
+      hint.textContent =
+        ids.length > 1
+          ? ids.length.toLocaleString("en-US") + " states · Inspect"
+          : "S" + nearest + " · Open";
+      hint.style.left =
+        Math.max(8, Math.min(box.width - 170, e.clientX - box.left + 14)) +
+        "px";
+      hint.style.top = Math.max(8, e.clientY - box.top - 40) + "px";
+      return;
+    }
     framing = "manual";
     x = e.clientX - drag.x;
     y = e.clientY - drag.y;
@@ -945,34 +991,11 @@ export function drawMap(
       Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 4
     )
       return;
-    const box = map.getBoundingClientRect();
-    const px = e.clientX - box.left - x,
-      py = e.clientY - box.top - y;
-    let priority = false;
-    let best = Infinity,
-      id = -1;
-    nodes().forEach((n, i) => {
-      const dx = n.x * sx - px,
-        dy = n.y * sy - py;
-      if (
-        Math.abs(dx) > Math.max(5, (n.width * sx) / 2) ||
-        Math.abs(dy) > Math.max(5, (n.height * sy) / 2)
-      )
-        return;
-      const d = dx * dx + dy * dy;
-      const flagged =
-        violations.has(i) &&
-        Math.abs(dx) <= Math.max(3.5, (n.width * sx) / 2) &&
-        Math.abs(dy) <= Math.max(3.5, (n.height * sy) / 2);
-      if ((flagged && !priority) || (priority === flagged && d < best)) {
-        priority = flagged;
-        best = d;
-        id = i;
-      }
-    });
-    if (id >= 0) {
-      visit(id);
-      readState(id);
+    const { ids, nearest } = pick(e);
+    if (ids.length > 1) inspect(ids, nearest);
+    else if (nearest >= 0) {
+      visit(nearest);
+      readState(nearest);
     }
   };
   map.onlostpointercapture = () => {

@@ -261,6 +261,17 @@
       color: var(--muted);
     }
   }
+  .full-results button.nearest {
+    background: var(--tint);
+    border-color: var(--active-line);
+    code span {
+      margin-left: 10px;
+      color: var(--accent);
+      font:
+        550 11px Inter,
+        sans-serif;
+    }
+  }
   .full-pages {
     margin-top: 10px;
   }

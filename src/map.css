@@ -324,3 +324,15 @@
     padding: 0 6px;
   }
 }
+.map-hint {
+  position: absolute;
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: var(--card-shadow);
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}

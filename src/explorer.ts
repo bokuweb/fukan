@@ -358,7 +358,19 @@ export function mount(
       };
     }
   }
-  const map = drawMap(space, visit, take, highlight, taken, carry?.camera);
+  const map = drawMap(
+    space,
+    visit,
+    take,
+    highlight,
+    taken,
+    (group, nearest) =>
+      showOverview(space, ids[cursor], jumpToState, undefined, {
+        group,
+        nearest,
+      }),
+    carry?.camera,
+  );
   if (space.nodes.length > 24 || space.edges.length > 48) {
     byId("map").append(
       graphButton(() => showOverview(space, ids[cursor], jumpToState)),

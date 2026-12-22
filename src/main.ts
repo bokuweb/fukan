@@ -182,9 +182,18 @@ const local = autosave(
   },
 );
 el("pin").addEventListener("click", () => local.schedule());
-el("map").addEventListener("click", (event) => {
-  if ((event.target as Element).closest(".graph-launch")) stop();
-});
+document.addEventListener(
+  "beforetoggle",
+  (e) => {
+    if (
+      e.target instanceof HTMLDialogElement &&
+      e.target.id === "full-graph" &&
+      e.newState === "open"
+    )
+      stop();
+  },
+  true,
+);
 el("autosave").addEventListener("click", () => stop());
 function saveSession(includeSource: boolean) {
   if (!explorer) return;
