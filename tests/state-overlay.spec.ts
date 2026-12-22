@@ -60,6 +60,13 @@ test("large overlay navigates to the last discovered state without rendering tho
   await panel.getByRole("button", { name: "Full graph" }).click();
   const full = page.locator("#full-graph");
   await expect(full.locator(".full-legend .added")).toContainText("4,057");
+  await full
+    .getByRole("button", { name: /Depth 11 · Added/ })
+    .first()
+    .click();
+  await full.getByLabel("Zoom into group").click();
+  await expect(full.locator(".full-zoom")).toContainText("Level 1");
+  await full.getByLabel("Reset zoom").click();
   await full.locator(".full-legend .added").click();
   await full.locator("input").fill("S4095");
   await full.locator(".full-results button").click();

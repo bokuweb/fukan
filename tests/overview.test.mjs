@@ -57,3 +57,30 @@ test("added and removed actions between identical endpoints stay separate", () =
     ],
   );
 });
+
+test("zoom separates neighbors at the same depth and retains only incident edges", () => {
+  const nodes = Array.from({ length: 9 }, () => ({
+    depth: 3,
+    presence: "shared",
+  }));
+  const edges = [
+    [0, 1],
+    [1, 2],
+    [2, 1],
+    [1, 1],
+    [2, 3],
+    [3, 4],
+    [8, 7],
+  ].map(([from, to]) => ({ from, to, presence: "added" }));
+  const view = overview({ nodes, edges }, 9, 7, new Set([1, 2]));
+  assert.deepEqual([...view.visible].sort(), [0, 1, 2, 3]);
+  assert.equal(view.start, 3);
+  assert.equal(view.transitions, 5);
+  assert.deepEqual(view.clusters[view.owner[1]].ids, [1]);
+  assert.deepEqual(view.clusters[view.owner[2]].ids, [2]);
+  assert.deepEqual(view.clusters[view.owner[0]].ids, [0, 3]);
+  assert.equal(
+    view.links.reduce((n, l) => n + l.count, 0),
+    5,
+  );
+});
