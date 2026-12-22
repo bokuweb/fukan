@@ -267,26 +267,30 @@ export function explainViolation(
       avoid.prepend(icon(RouteIcon));
       avoid.onclick = () => {
         const failed = cases[0].route;
-        wide("Avoid this failure", () => restore("find-avoidance"));
-        body.append(
-          avoidancePanel(
-            space,
-            failed,
-            data,
-            (selected, step) => {
-              dialog.close();
-              replace(selected);
-              if (step !== undefined) seek(step);
-            },
-            expandAvoidance
-              ? (candidate) => {
-                  dialog.close();
-                  expandAvoidance(failed, candidate);
-                }
-              : undefined,
-            at === avoidAt ? future : undefined,
-          ),
+        const view = avoidancePanel(
+          space,
+          failed,
+          data,
+          (selected, step) => {
+            dialog.close();
+            replace(selected);
+            if (step !== undefined) seek(step);
+          },
+          expandAvoidance
+            ? (candidate) => {
+                dialog.close();
+                expandAvoidance(failed, candidate);
+              }
+            : undefined,
+          at === avoidAt ? future : undefined,
         );
+        dialog.addEventListener("close", view.dispose, { once: true });
+        wide("Avoid this failure", () => {
+          dialog.removeEventListener("close", view.dispose);
+          view.dispose();
+          restore("find-avoidance");
+        });
+        body.append(view.panel);
       };
       tools.append(avoid);
     }

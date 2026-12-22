@@ -13,9 +13,10 @@ import { futureSafety } from "./future";
 import {
   type Group,
   maxConditionTerms,
+  betterCondition,
   maxConditionFields,
   maxConditionValues,
-  passingCondition,
+  type passingCondition,
   termMatches,
 } from "./passing-condition";
 import type { Guard, Provenance } from "./provenance";
@@ -209,7 +210,139 @@ export function avoidancePanel(
     }
     panel.append(limit);
   }
+  const cache = new Map<
+    Route,
+    { condition: ReturnType<typeof passingCondition>; wide: boolean }
+  >();
+  let worker: Worker | undefined;
+  function dispose() {
+    worker?.terminate();
+    worker = undefined;
+  }
+
+  function inferenceCard(route: Route) {
+    const card = el("div", "", "avoid-condition");
+    const info = el("div");
+    const heading = el("strong", "Suggested condition before " + target.label);
+    const content = el("div", "", "inference-result");
+    const status = el("small", "", "inference-status");
+    status.role = "status";
+    const inspect = el("button", "Inspect inputs");
+    inspect.title = "Open this path one step before " + target.label;
+    inspect.onclick = () => apply(route, route.edges.length - 1);
+    const action = el("button");
+    const tools = el("div", "", "inference-tools");
+    tools.append(action, inspect);
+    info.append(heading, content, status);
+    card.append(info, tools);
+
+    function render() {
+      const result = cache.get(route);
+      const condition = result?.condition;
+      content.replaceChildren();
+      if (condition) {
+        const from = space.edges[route.edges.at(-1)!].from;
+        const { passing, failing } = condition;
+        content.append(
+          expressionView(condition, fields(space.nodes[from].state)),
+          el(
+            "small",
+            "Matched " +
+              passing +
+              (passing === 1 ? " pass" : " passes") +
+              " and 0 of " +
+              failing +
+              (failing === 1 ? " failure" : " failures") +
+              " in the explored map.",
+          ),
+        );
+      } else if (result) {
+        content.append(
+          el(
+            "small",
+            "No distinguishing condition found with up to " +
+              maxConditionTerms +
+              " terms, " +
+              maxConditionFields +
+              " inputs and " +
+              maxConditionValues +
+              " values each.",
+          ),
+        );
+      }
+      if (result?.wide && document.activeElement === action) inspect.focus();
+      action.hidden = !!result?.wide;
+      action.title =
+        result && !result.wide
+          ? "Keep more candidate combinations for each group size"
+          : "";
+      action.textContent = result ? "Search wider" : "Retry";
+      action.onclick = () => run(!!result);
+      status.textContent = result?.wide ? "Wider search complete" : "";
+    }
+
+    function run(wide: boolean) {
+      dispose();
+      status.textContent = wide
+        ? "Testing more combinations…"
+        : "Comparing passing and failing inputs…";
+      action.title = "";
+      status.ariaBusy = "true";
+      action.hidden = false;
+      action.textContent = "Cancel";
+      action.onclick = () => {
+        dispose();
+        render();
+        status.ariaBusy = "false";
+        status.textContent = "Search cancelled";
+      };
+      function error() {
+        dispose();
+        render();
+        status.ariaBusy = "false";
+        status.textContent = "Could not finish the search. Try again.";
+      }
+      try {
+        const current = new Worker(
+          new URL("./condition.worker.ts", import.meta.url),
+          { type: "module" },
+        );
+        worker = current;
+        current.onmessage = ({
+          data: condition,
+        }: MessageEvent<ReturnType<typeof passingCondition>>) => {
+          if (worker !== current) return;
+          dispose();
+          const previous = cache.get(route)?.condition;
+          const best =
+            previous && (!condition || !betterCondition(condition, previous))
+              ? previous
+              : condition;
+          cache.set(route, { condition: best, wide });
+          status.ariaBusy = "false";
+          render();
+        };
+        current.onerror = () => {
+          if (worker === current) error();
+        };
+        const request: Parameters<typeof passingCondition> = [
+          space,
+          failed,
+          route,
+          data && { byEdge: data.byEdge },
+          wide ? "wide" : "standard",
+        ];
+        current.postMessage(request);
+      } catch {
+        error();
+      }
+    }
+    if (cache.has(route)) render();
+    else run(false);
+    return card;
+  }
   function preview(index: number) {
+    dispose();
     const route = routes[index];
     buttons.forEach((button, i) => (button.ariaPressed = String(index === i)));
     const fork = forkStep(failed, route);
@@ -251,50 +384,7 @@ export function avoidancePanel(
     }
     detail.append(trail(failed, false), trail(route, true));
     if (same) {
-      const condition = passingCondition(space, failed, route, data);
-      const card = el("div", "", "avoid-condition");
-      const info = el("div");
-      info.append(el("strong", "Suggested condition before " + target.label));
-      if (condition) {
-        const expression = expressionView(
-          condition,
-          fields(space.nodes[passed.from].state),
-        );
-        const { passing, failing } = condition;
-        info.append(
-          expression,
-          el(
-            "small",
-            "Matched " +
-              passing +
-              (passing === 1 ? " pass" : " passes") +
-              " and 0 of " +
-              failing +
-              (failing === 1 ? " failure" : " failures") +
-              " in the explored map.",
-          ),
-        );
-      } else {
-        info.append(
-          el(
-            "small",
-            "No distinguishing condition found with up to " +
-              maxConditionTerms +
-              " terms, " +
-              maxConditionFields +
-              " inputs and " +
-              maxConditionValues +
-              " values each.",
-          ),
-        );
-      }
-      const inspect = el("button", "Inspect inputs");
-      inspect.title = "Open this path one step before " + target.label;
-      inspect.onclick = () => apply(route, route.edges.length - 1);
-      card.append(info, inspect);
-      detail.append(card);
-    }
-    if (same) {
+      detail.append(inferenceCard(route));
       const { visited, limited, witness, frontier } = futures[index];
       const future = el("div", "", "avoid-future");
       future.dataset.status = witness ? "risk" : limited ? "partial" : "clear";
@@ -482,5 +572,5 @@ export function avoidancePanel(
     detail.append(footer);
   }
   if (routes.length) preview(active);
-  return panel;
+  return { panel, dispose };
 }
