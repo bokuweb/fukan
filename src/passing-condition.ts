@@ -187,7 +187,8 @@ function* guardPositions(width: number, end: number): Generator<number[]> {
     for (const prefix of guardPositions(width - 1, i)) yield [...prefix, i];
 }
 
-const maxGuardWidth = 5;
+const combinationWidth = 5;
+const maxRankedGuards = 12;
 
 function rankGuards(
   indices: number[],
@@ -196,7 +197,8 @@ function rankGuards(
   target: number,
 ) {
   const available = indices.filter((i) => i !== target);
-  if (available.length <= 1) return available;
+  const ranked: number[] = [];
+  if (available.length <= 1) return { keys: available, ranked };
   const sample = new Map<Scalar, Scalar[]>();
   const sampleLimit = 256;
   const stride = Math.ceil(passing.length / sampleLimit);
@@ -206,14 +208,18 @@ function rankGuards(
       sample.set(row[target], row);
   }
   let conflicts: [Scalar[], Scalar[]][] = [];
-  for (const bad of failing) {
-    const good = sample.get(bad[target]);
-    if (good) conflicts.push([good, bad]);
-    if (conflicts.length === sampleLimit) break;
-  }
-
-  const ranked: number[] = [];
-  while (conflicts.length && ranked.length < maxGuardWidth) {
+  let cursor = 0;
+  while (ranked.length < maxRankedGuards) {
+    while (cursor < failing.length && conflicts.length < sampleLimit) {
+      const bad = failing[cursor++];
+      const good = sample.get(bad[target]);
+      if (
+        good &&
+        !ranked.some((key) => good[key] !== undefined && good[key] !== bad[key])
+      )
+        conflicts.push([good, bad]);
+    }
+    if (!conflicts.length) break;
     let best = -1;
     let most = 0;
     for (const key of available) {
@@ -231,7 +237,10 @@ function rankGuards(
       ([good, bad]) => good[best] === undefined || good[best] === bad[best],
     );
   }
-  return [...ranked, ...available.filter((key) => !ranked.includes(key))];
+  return {
+    keys: [...ranked, ...available.filter((key) => !ranked.includes(key))],
+    ranked,
+  };
 }
 
 function splitCover(
@@ -500,10 +509,10 @@ export function passingCondition(
     const indices = splits.map((s) => s.index);
     const guards = targets.map((target) => ({
       target,
-      keys: rankGuards(indices, passing, failing, target),
+      ...rankGuards(indices, passing, failing, target),
     }));
     const count = Math.max(0, ...guards.map(({ keys }) => keys.length));
-    for (let width = 1; width <= Math.min(maxGuardWidth, count); width++) {
+    for (let width = 1; width <= Math.min(combinationWidth, count); width++) {
       let budget = mode === "wide" ? 32 : 12;
       outer: for (const positions of guardPositions(width, count))
         for (const { target, keys } of guards) {
@@ -520,6 +529,13 @@ export function passingCondition(
           if (--budget === 0 || direct?.passing === passing.length) break outer;
         }
       if (direct?.passing === passing.length) break;
+    }
+    for (const { target, ranked } of guards) {
+      if (direct?.passing === passing.length) break;
+      if (ranked.length <= combinationWidth) continue;
+      const candidate = splitCover(names, passing, failing, ranked, target);
+      if (candidate && (!direct || betterCondition(candidate, direct)))
+        direct = candidate;
     }
   }
   if (!result) return direct;
