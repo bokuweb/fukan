@@ -1,3 +1,4 @@
+import audit from "../examples/audit.qnt?raw";
 import invoices from "../examples/failures.qnt?raw";
 import approval from "../examples/approval.qnt?raw";
 import billing from "../examples/billing.qnt?raw";
@@ -630,7 +631,9 @@ function openSpace(
     saved,
     provenance,
     carry,
-    model ? (avoid, future) => revisit({ avoid, future }) : undefined,
+    model
+      ? (avoid, future, validation) => revisit({ avoid, future, validation })
+      : undefined,
   );
   const paused = carry ? [...stops] : [];
   explorer.begin();
@@ -957,6 +960,10 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?audit": (session) => {
+      el("check-result").click();
+      session.showAvoidance(2);
+    },
     "?infer": (session) => {
       el("check-result").click();
       session.showAvoidance(2);
@@ -1070,6 +1077,7 @@ function demo(mode = "") {
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
+      "?audit": [audit, "audit.qnt", 2, "authorized"],
       "?infer": [deploy, "deploy.qnt", 3, "allowed"],
       "?rank": [access, "access.qnt", 3, "permitted"],
       "?future": [reserve, "future.qnt", 5, "covered"],
@@ -1160,15 +1168,17 @@ function revisit(request?: Continuation) {
   const strategy =
     request && "strategy" in request ? request.strategy : undefined;
   const detour = request && "avoid" in request ? request : undefined;
-  el("recheck-title").textContent = detour
-    ? detour.future
-      ? "Checking later transitions…"
-      : "Finding a passing path…"
-    : strategy
-      ? "Searching for a match…"
-      : request
-        ? "Expanding frontier…"
-        : "Checking saved states…";
+  el("recheck-title").textContent = detour?.validation
+    ? "Testing the original condition…"
+    : detour
+      ? detour.future
+        ? "Checking later transitions…"
+        : "Finding a passing path…"
+      : strategy
+        ? "Searching for a match…"
+        : request
+          ? "Expanding frontier…"
+          : "Checking saved states…";
   message.textContent = detour
     ? "Expanding up to 32 passing states. Cancel to keep the previous map."
     : strategy
@@ -1190,7 +1200,11 @@ function revisit(request?: Continuation) {
       resume: { saved, request, model: snapshot },
       onExplore: (session, search) => {
         if (detour)
-          session.showAvoidance(detour.avoid.edges.length, detour.future);
+          session.showAvoidance(
+            detour.avoid.edges.length,
+            detour.future,
+            detour.validation,
+          );
         else if (strategy && search)
           showResult(strategy, search, session.jump, searchTarget);
         else if (!request) {
@@ -1410,6 +1424,7 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?audit",
     "?infer",
     "?rank",
     "?future",

@@ -1,3 +1,4 @@
+import type { Validation } from "./validation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -105,9 +106,14 @@ export function explainViolation(
   take: (index: number, edge: number) => void,
   pinned: Route | undefined,
   replace: (route: Route) => void,
-  expandAvoidance?: (route: Route, future?: Route) => void,
+  expandAvoidance?: (
+    route: Route,
+    future?: Route,
+    validation?: Validation,
+  ) => void,
   avoidAt?: number,
   future?: Route,
+  validation?: Validation,
 ) {
   const dialog = document.querySelector<HTMLDialogElement>("#counterexample")!;
   const check = space.check!;
@@ -277,12 +283,13 @@ export function explainViolation(
             if (step !== undefined) seek(step);
           },
           expandAvoidance
-            ? (candidate) => {
+            ? (candidate, check) => {
                 dialog.close();
-                expandAvoidance(failed, candidate);
+                expandAvoidance(failed, candidate, check);
               }
             : undefined,
           at === avoidAt ? future : undefined,
+          at === avoidAt ? validation : undefined,
         );
         dialog.addEventListener("close", view.dispose, { once: true });
         wide("Avoid this failure", () => {

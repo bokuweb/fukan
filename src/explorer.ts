@@ -1,3 +1,4 @@
+import type { Validation } from "./validation";
 import { explainViolation } from "./counterexample";
 import {
   createElement,
@@ -79,7 +80,11 @@ export function mount(
   saved?: Session,
   provenance?: Provenance,
   carry?: Continuity,
-  expandAvoidance?: (route: Route, future?: Route) => void,
+  expandAvoidance?: (
+    route: Route,
+    future?: Route,
+    validation?: Validation,
+  ) => void,
 ) {
   let route: Route = saved?.route ?? { root: space.roots[0], edges: [] };
   let cursor = saved?.cursor ?? 0;
@@ -274,7 +279,11 @@ export function mount(
   const why = byId("explain");
   why.hidden = true;
   let incidents: number[] = [];
-  const showViolation = (avoidAt?: number, future?: Route) => {
+  const showViolation = (
+    avoidAt?: number,
+    future?: Route,
+    validation?: Validation,
+  ) => {
     if (!incidents.length) return;
     explainViolation(
       space,
@@ -289,6 +298,7 @@ export function mount(
       expandAvoidance,
       avoidAt,
       future,
+      validation,
     );
   };
   const explain = () => showViolation();

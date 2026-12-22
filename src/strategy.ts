@@ -1,3 +1,4 @@
+import type { Validation } from "./validation";
 import { canExpand } from "./frontier.ts";
 import type { Route } from "./routes";
 import type { Space } from "./space";
@@ -28,7 +29,7 @@ export type Strategy = {
 export type Continuation =
   | { expand: number[] }
   | { strategy: Strategy }
-  | { avoid: Route; future?: Route };
+  | { avoid: Route; future?: Route; validation?: Validation };
 
 export type SearchResult = {
   batches: number[][];

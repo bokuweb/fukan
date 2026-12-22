@@ -290,7 +290,7 @@ Open `?avoid` or choose **Find passing path** in a violation reached by a transi
 
 ![The second review changes the condition that blocked a safe release](docs/avoidance.png)
 
-**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups of up to six terms. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
+**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups of up to eight terms. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
 
 Open `?infer` or choose **Infer a release rule** in Examples. A release needs a signature, a review or emergency approval, and a test or waiver. Select another path to see which checks satisfy each group. The rule covers all nine passing releases and excludes all 23 failures.
 
@@ -298,13 +298,29 @@ Open `?infer` or choose **Infer a release rule** in Examples. A release needs a 
 
 **Search wider** retries with more combinations. The previous suggestion stays visible while the search runs. You can cancel or switch paths. Returning to a path in the same panel restores its completed result.
 
-Fukan considers up to 96 scalar fields, starting with changed inputs, and up to eight observed passing values per field. It tests pairs and builds longer expressions from a shortlist. To keep rare outcomes visible, it ranks candidates both by total mistakes and by error rates within each outcome. The standard search keeps up to 48 single comparisons and 160 groups per size. **Search wider** raises those limits to 96 and 384. Both searches can miss useful rules. Unexplored states can contradict a suggestion.
+Fukan considers up to 96 scalar fields, starting with changed inputs, and up to eight observed passing values per field. It tests pairs and builds longer expressions from a shortlist. The shortlist balances total mistakes against error rates for passes and failures. When candidates compete for space, Fukan reserves room for comparisons that cover previously missed passes or exclude previously missed failures, whichever outcome is rarer. The number of distinct comparison results sets the group budget. Standard search keeps up to 48 single comparisons and 64–160 groups per size. **Search wider** raises those limits to 96 and 160–384. Both searches can miss useful rules. Unexplored states can contradict a suggestion.
 
 **Inspect inputs** opens the proposed path one step before the action. Expand the middle of a long path to see each transition.
 
 Fukan searches breadth first from each fork and ranks the known passing routes before showing the top three. With source evidence, the final action must match a single known branch. Without it, matching uses action labels alone. If no match is known, a suggested fork only passes the next check.
 
 On a partial map with a runnable model, **Search deeper** expands up to 32 reachable passing states at a time. It stops at the first match or when it runs out of expandable states. The check covers the detour through the selected action. Earlier violations and later steps remain outside that claim.
+
+### Validate a condition beyond the current map
+
+Open `?audit` or choose **Validate a condition** in Examples. The seven entry checks explain every decision in the first two steps. Choose **Validate beyond map**. A badge can be revoked while its holder waits. The next `enter` still satisfies all seven checks and violates `authorized`.
+
+![The original seven checks admit a revoked badge. The new suggestion adds revoked = false.](docs/validation.png)
+
+**Open counterexample** follows the failing transition. **Undo** returns to the earlier failure. The expanded map suggests an eighth check, `revoked = false`. That suggestion already incorporates the new evidence.
+
+On a runnable partial map, validation freezes the expression and expands up to 32 nonviolating states, shallowest first. Only new transitions for the same action from nonviolating states count. The panel separates passes and failures that satisfied the expression from those it excluded.
+
+- **Original condition refuted** means at least one new failure satisfied the expression.
+- **No counterexample found** means the expression matched new passes and no new failures. This is a bounded check.
+- **No new matches** means there were no new transitions satisfying the expression. Check the counts to see whether any comparable transitions appeared.
+
+**Continue validation** keeps the original expression and accumulates evidence across batches. Cancel discards the pending batch. Saving a session preserves completed expansions and the selected path. The validation report lasts only while the panel is open.
 
 ### Rank passing paths
 

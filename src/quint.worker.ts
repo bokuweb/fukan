@@ -1,3 +1,4 @@
+import { validationFrontier, type Validation } from "./validation";
 import { futureSafety } from "./future";
 import { findAvoidance } from "./avoidance";
 import type { Route } from "./routes";
@@ -30,6 +31,7 @@ type Request =
       strategy?: Strategy;
       avoid?: Route;
       future?: Route;
+      validation?: Validation;
       invariant?: string;
     };
 
@@ -220,6 +222,7 @@ function run(request: Request) {
         const batches: number[][] = [];
         const { provenance: sourceData } = snapshot();
         const nextState = () => {
+          if (action.validation) return validationFrontier(space);
           if (action.future) {
             const start = space.edges[action.future.edges.at(-1)!].to;
             const result = futureSafety(space, start);
@@ -241,7 +244,11 @@ function run(request: Request) {
       return snapshot();
     };
     if (request.avoid)
-      return resume({ avoid: request.avoid, future: request.future });
+      return resume({
+        avoid: request.avoid,
+        future: request.future,
+        validation: request.validation,
+      });
     return request.strategy
       ? resume({ strategy: request.strategy })
       : snapshot();
