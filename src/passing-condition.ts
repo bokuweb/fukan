@@ -7,7 +7,7 @@ import { fields, record, show } from "./trace.ts";
 export const maxConditionFields = 96;
 export const maxConditionValues = 8;
 
-export const maxConditionTerms = 10;
+export const maxConditionTerms = 12;
 type Mode = "standard" | "wide";
 
 export type Term = { field: string; value: string; op?: "<=" | ">=" };
@@ -148,21 +148,47 @@ export function passingCondition(
   }
   if (!changed.length) return;
 
-  const prior = new Set(feedback ? termsOf(feedback) : []);
+  const seeds = new Set(feedback ? termsOf(feedback) : []);
   const names = [...changed, ...unchanged];
   if (feedback) {
-    const priority = new Map<string, number>();
-    for (const { field } of prior) priority.set(field, space.edges.length + 1);
+    const counts = new Map<string, number>();
+    let remaining: string[][] = [];
     const seen = new Set<number>();
     space.edges.forEach(({ from, to }, index) => {
       if (!violations.has(to) || seen.has(from) || !comparable(index)) return;
       seen.add(from);
       const values = fields(space.nodes[from].state);
       if (!conditionMatches(feedback, values)) return;
-      for (const field of names)
-        if (scalar(values.get(field)) !== scalar(proposed.get(field)))
-          priority.set(field, (priority.get(field) ?? 0) + 1);
+      const differences = names.filter(
+        (field) => scalar(values.get(field)) !== scalar(proposed.get(field)),
+      );
+      remaining.push(differences);
+      for (const field of differences)
+        counts.set(field, (counts.get(field) ?? 0) + 1);
     });
+
+    const priority = new Map(counts);
+    const reserved = space.edges.length + 1;
+    for (const { field } of seeds) priority.set(field, reserved);
+    for (let i = 0; remaining.length && i < maxConditionTerms; i++) {
+      let best: string | undefined;
+      let most = 0;
+      for (const [field, count] of counts) {
+        if (count > most) {
+          best = field;
+          most = count;
+        }
+      }
+      if (best === undefined) return;
+      priority.set(best, reserved);
+      seeds.add({ field: best, value: String(scalar(proposed.get(best))) });
+      remaining = remaining.filter((differences) => {
+        if (!differences.includes(best)) return true;
+        for (const field of differences)
+          counts.set(field, counts.get(field)! - 1);
+        return false;
+      });
+    }
     names.sort((a, b) => (priority.get(b) ?? 0) - (priority.get(a) ?? 0));
   }
   names.splice(maxConditionFields);
@@ -207,7 +233,7 @@ export function passingCondition(
       if ((leaves.get(key)?.cost ?? Infinity) > cost)
         leaves.set(key, { expr: term, mask, cost, good, bad });
     }
-    for (const term of prior)
+    for (const term of seeds)
       if (term.field === field) add(term, termPredicate(term));
     for (const v of thresholds(passes, failures)) {
       const term = { field, value: String(v) };
@@ -225,7 +251,7 @@ export function passingCondition(
     passing.length,
     failing.length,
     mode,
-    prior,
+    seeds,
   );
   if (!result) return;
   const used = new Set(termsOf(result));
@@ -298,7 +324,7 @@ function search(
   passing: number,
   failing: number,
   mode: Mode,
-  prior?: Set<Term>,
+  preferred?: Set<Term>,
 ) {
   const leafLimit = mode === "wide" ? 96 : 48;
   const groupLimit = Math.min(
@@ -368,9 +394,9 @@ function search(
     return [...selected];
   }
   const seeds = new Set<Candidate>();
-  if (prior?.size)
+  if (preferred?.size)
     for (const leaf of leaves)
-      if ("field" in leaf.expr && prior.has(leaf.expr)) seeds.add(leaf);
+      if ("field" in leaf.expr && preferred.has(leaf.expr)) seeds.add(leaf);
   for (const leaf of rank([...leaves], leafLimit)) {
     seeds.add(leaf);
     if (seeds.size >= leafLimit) break;
