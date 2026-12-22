@@ -1,3 +1,4 @@
+import type { SearchProgress } from "./search-progress";
 import atlas from "../examples/atlas.qnt?raw";
 import { compareSnapshots } from "./session-diff.view";
 import sampleCheckout from "../examples/checkout.fukan.json?raw";
@@ -1027,19 +1028,16 @@ function demo(mode = "") {
   }
   if (["?flow", "?instances", "?nested"].includes(mode))
     return projectDemo(mode);
+  function treeTarget(size: number) {
+    chooseTarget(String(size));
+    const budget = el("target-budget") as HTMLInputElement;
+    budget.value = String(size / 2);
+    budget.dispatchEvent(new Event("input"));
+  }
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
-    "?atlas": () => {
-      chooseTarget("262144");
-      const budget = el("target-budget") as HTMLInputElement;
-      budget.value = "131072";
-      budget.dispatchEvent(new Event("input"));
-    },
-    "?large": () => {
-      chooseTarget("4096");
-      const budget = el("target-budget") as HTMLInputElement;
-      budget.value = "2048";
-      budget.dispatchEvent(new Event("input"));
-    },
+    "?atlas": () => treeTarget(262144),
+    "?atlas-xl": () => treeTarget(524288),
+    "?large": () => treeTarget(4096),
     "?target": () => chooseTarget("42"),
     "?auto": (session) => {
       el("check-result").click();
@@ -1164,6 +1162,12 @@ function demo(mode = "") {
     {
       "?frontier": tree,
       "?atlas": [atlas, "atlas.qnt", 2, "allowed"],
+      "?atlas-xl": [
+        atlas.replaceAll("131072", "262144"),
+        "atlas-xl.qnt",
+        2,
+        "allowed",
+      ],
       "?large": [
         frontier.replace("n < 512", "n <= 2048").replace("n < 512", "n < 2048"),
         "large-tree.qnt",
@@ -1237,6 +1241,42 @@ form.onsubmit = (event) => {
 const recheck = document.querySelector<HTMLDialogElement>("#recheck")!;
 const message = recheck.querySelector("p")!;
 const dismiss = recheck.querySelector("button")!;
+const liveSearch = el("live-search");
+function plotSearch(frame: SearchProgress) {
+  const { levels, states, transitions, violations } = frame;
+  const plot = liveSearch.querySelector("div")!;
+  liveSearch.hidden = false;
+  liveSearch.querySelector("strong")!.textContent =
+    states.toLocaleString() + " states";
+  liveSearch.querySelector("figcaption span")!.textContent =
+    transitions.toLocaleString() + " transitions";
+  const peak = Math.max(...levels);
+  while (plot.childElementCount > levels.length)
+    plot.lastElementChild!.remove();
+  levels.forEach((count, i) => {
+    const bar =
+      (plot.children[i] as HTMLElement) ??
+      plot.appendChild(document.createElement("i"));
+    bar.style.height = (100 * count) / peak + "%";
+    bar.title = "Depth " + i + " · " + count.toLocaleString() + " states";
+  });
+  plot.ariaLabel =
+    "States by depth. Largest layer at depth " +
+    levels.indexOf(peak) +
+    " with " +
+    peak.toLocaleString() +
+    " states.";
+  liveSearch.querySelector(".depth-axis span:last-child")!.textContent =
+    "Depth " + (levels.length - 1);
+  const note = liveSearch.querySelector("small")!;
+  note.hidden = violations === undefined;
+  note.classList.toggle("violations", !!violations);
+  note.textContent =
+    violations === 1
+      ? "1 violation found"
+      : (violations ?? 0).toLocaleString() + " violations so far";
+}
+
 const meter = recheck.querySelector("progress")!;
 const pauseButton = document.createElement("button");
 pauseButton.className = "primary";
@@ -1344,6 +1384,7 @@ function revisit(request?: Continuation) {
           : "Running " + snapshot.entry + " and comparing the recorded path.";
   dismiss.textContent = "Cancel";
   pauseButton.remove();
+  liveSearch.hidden = true;
   meter.hidden = !(strategy || automatic);
   if (!meter.hidden) {
     pauseButton.disabled = false;
@@ -1442,6 +1483,7 @@ function execute(
     el("recheck-title").textContent = "Exploration unchanged";
     message.textContent = text;
     pauseButton.remove();
+    liveSearch.hidden = true;
     meter.hidden = true;
     dismiss.textContent = "Close";
   }
@@ -1578,8 +1620,7 @@ function execute(
     worker.onmessage = ({
       data,
     }: MessageEvent<
-      | QuintResult
-      | { progress: RoundProgress | { expanded: number; states: number } }
+      QuintResult | { progress: RoundProgress | SearchProgress }
     >) => {
       if (worker !== active?.worker) return;
       if ("progress" in data) {
@@ -1587,7 +1628,12 @@ function execute(
         if (pauseButton.disabled) return;
         if ("states" in data.progress) {
           meter.value = data.progress.expanded;
-          message.textContent = `${data.progress.expanded} of ${meter.max} expanded · ${data.progress.states} states discovered`;
+          plotSearch(data.progress);
+          message.textContent =
+            data.progress.expanded.toLocaleString() +
+            " of " +
+            meter.max.toLocaleString() +
+            " expanded";
           return;
         }
         const { round, expanded, terms, violations } = data.progress;
@@ -1677,6 +1723,7 @@ if (["?flow", "?instances", "?nested"].includes(location.search)) {
 } else if (
   [
     "?atlas",
+    "?atlas-xl",
     "?large",
     "?snapshots",
     "?auto",

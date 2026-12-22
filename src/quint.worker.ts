@@ -1,3 +1,4 @@
+import { searchProgress } from "./search-progress";
 import { autoValidate } from "./auto-validation";
 import { validationFrontier, type Validation } from "./validation";
 import { futureSafety } from "./future";
@@ -228,17 +229,23 @@ function run(request: Request) {
     resume = async (action) => {
       if ("strategy" in action) {
         const { strategy } = action;
-        const steps = searchSteps(space, strategy, expandFrontier);
+        const progress = searchProgress(space);
+        let redraw = false;
+        let nextFrame = 0;
+        const steps = searchSteps(space, strategy, (ids) => {
+          const changed = expandFrontier(ids);
+          if (changed) redraw = true;
+          return changed;
+        });
         for (;;) {
           const next = steps.next();
           if (next.done) return { ...snapshot(), search: next.value };
           const batches = next.value;
-          if (
-            await report({
-              expanded: batches.length,
-              states: space.nodes.length,
-            })
-          ) {
+          if (performance.now() < nextFrame) continue;
+          const frame = progress(batches.length, redraw);
+          redraw = false;
+          nextFrame = performance.now() + 75;
+          if (await report(frame)) {
             return {
               ...snapshot(),
               batches,

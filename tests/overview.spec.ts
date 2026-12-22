@@ -82,3 +82,24 @@ test("browse all 262,144 states, isolate violations and jump to a member without
   );
   await expect(page.locator("#summary")).toContainText("262144 states");
 });
+
+test("the larger atlas reports violations while searching and reaches depth 19", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.goto("/?atlas-xl");
+  await page.locator("#run-search").click();
+  await expect(page.locator("#live-search small")).toHaveText(
+    "2 violations so far",
+    { timeout: 25000 },
+  );
+  await expect(page.locator("#result-state")).toHaveText(
+    "S524287 · n = 524288",
+    { timeout: 40000 },
+  );
+  await expect(page.locator("#summary")).toHaveText(
+    "524288 states · 524287 transitions",
+  );
+  await expect(page.locator("#position")).toHaveText("Step 19 / 19");
+  await expect(page.locator("#live-search")).toBeHidden();
+});
