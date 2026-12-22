@@ -578,3 +578,38 @@ test("covers a second interior interval beyond the first eight passing values", 
   for (const { from, to } of space.edges)
     assert.equal(matches(condition, space.nodes[from].state), to === 1);
 });
+
+for (const [kind, values] of [
+  ["intervals", Array.from({ length: 31 }, (_, n) => [n, Number(n % 5 !== 0)])],
+  ["labels", Array.from({ length: 17 }, (_, n) => ["id" + n, Number(n !== 0)])],
+]) {
+  test("covers disjoint " + kind + " beyond eight passing values", () => {
+    const rows = values.map(([x, to], i) => [
+      kind === "labels" ? { x, flag: i % 2 === 0 } : { x },
+      to,
+    ]);
+    const condition = passingCondition(samples(...rows), failed, passed);
+    assert.equal(condition.passing, rows.filter(([, to]) => to).length);
+    for (const [state, to] of rows)
+      assert.equal(matches(condition, state), Boolean(to));
+  });
+}
+
+test("skips conflicting values and counts repeated passes in a single field", () => {
+  const rows = [
+    [{ x: 0 }, 0],
+    [{ x: 1 }, 1],
+    [{ x: 0 }, 1],
+    [{ x: "blocked" }, 0],
+    [{ x: "blocked" }, 1],
+    ...Array.from({ length: 18 }, (_, i) => [{ x: "id" + (i % 9) }, 1]),
+  ];
+  const condition = passingCondition(samples(...rows), failed, passed);
+  assert.equal(condition.passing, 19);
+  assert.equal(condition.failing, 2);
+  for (const [state] of rows)
+    assert.equal(
+      matches(condition, state),
+      state.x !== 0 && state.x !== "blocked",
+    );
+});

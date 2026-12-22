@@ -527,9 +527,9 @@ export function avoidancePanel(
               maxConditionTerms +
               " terms, " +
               maxConditionFields +
-              " inputs and " +
+              " inputs. Group search samples " +
               maxConditionValues +
-              " values each.",
+              " values per input. Single-field rules also use additional values and ranges.",
           ),
         );
       }
