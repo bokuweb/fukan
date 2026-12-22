@@ -1,3 +1,4 @@
+import { savedSessions } from "./saved-sessions";
 import { parseSession, type Session } from "./session";
 import "./autosave.css";
 
@@ -34,12 +35,13 @@ export function autosave(
           ? "saved"
           : "ready";
     trigger.title =
-      error ||
-      (mode.value === "off"
-        ? "Autosave off"
-        : saved
-          ? "Saved in this browser · " + saved.name
-          : "Browser autosave");
+      "Browser sessions · " +
+      (error ||
+        (mode.value === "off"
+          ? "Autosave off"
+          : saved
+            ? "Saved in this browser · " + saved.name
+            : "Autosave ready"));
     status.textContent =
       error ||
       (saved
@@ -54,7 +56,7 @@ export function autosave(
           (saved.model ? " · Source included" : " · No source") +
           " · " +
           new Date(stamp).toLocaleString()
-        : "No exploration saved in this browser.");
+        : "No recovery copy saved.");
     resume.disabled = !saved;
     clear.disabled = !saved && !error;
   }
@@ -128,16 +130,28 @@ export function autosave(
     load();
     disarm();
   });
+  function openSession(session: Session) {
+    dialog.close();
+    protectDemo = false;
+    restore(session);
+  }
+  const refresh = savedSessions(
+    dialog,
+    read,
+    openSession,
+    () =>
+      mode.value === "source" && localStorage.getItem(preference) === "source",
+  );
+  dialog.addEventListener("keydown", (event) => event.stopPropagation());
   trigger.onclick = () => {
     flush();
     disarm();
+    refresh();
     dialog.showModal();
+    dialog.scrollTop = 0;
   };
   resume.onclick = () => {
-    if (!saved) return;
-    dialog.close();
-    protectDemo = false;
-    restore(saved);
+    if (saved) openSession(saved);
   };
   clear.onclick = () => {
     try {
