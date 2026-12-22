@@ -1,5 +1,5 @@
 import type { Validation } from "./validation";
-import { canExpand } from "./frontier.ts";
+import { canExpand, maxStates } from "./frontier.ts";
 import type { Route } from "./routes";
 import type { Space } from "./space";
 import { fields, record, show } from "./trace.ts";
@@ -28,7 +28,7 @@ export type Strategy = {
 
 export type Continuation =
   | { expand: number[] }
-  | { strategy: Strategy }
+  | { strategy: Strategy; expanded?: number }
   | { avoid: Route; future?: Route; validation?: Validation };
 
 export type SearchResult = {
@@ -72,11 +72,22 @@ function matchesField(actual: unknown, { op, value }: FieldGoal) {
 
 export function search(
   space: Space,
-  { order, goal, budget }: Strategy,
+  strategy: Strategy,
   expand: (ids: number[]) => void,
 ): SearchResult {
-  if (!Number.isInteger(budget) || budget < 1 || budget > 128)
-    throw Error("Choose a budget between 1 and 128 states.");
+  const steps = searchSteps(space, strategy, expand);
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
+export function* searchSteps(
+  space: Space,
+  { order, goal, budget }: Strategy,
+  expand: (ids: number[]) => void,
+): Generator<number[][], SearchResult> {
+  if (!Number.isInteger(budget) || budget < 1 || budget > maxStates)
+    throw Error("Choose a budget between 1 and 1024 states.");
   function validate(condition: Goal) {
     if ("conditions" in condition) {
       if (!condition.conditions.length)
@@ -155,6 +166,7 @@ export function search(
       return { batches, reason: incomplete ? "limited" : "exhausted" };
     }
     if (batches.length === budget) return { batches, reason: "budget" };
+    if (batches.length && batches.length % 16 === 0) yield batches;
     const batch = [next];
     expand(batch);
     batches.push(batch);

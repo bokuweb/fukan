@@ -278,13 +278,17 @@
             <b>Depth first</b><small>Deepest states first</small></label
           >
         </fieldset>
+        <label class="pause-first"
+          ><input type="checkbox" id="pause-first" />Pause after the first 16
+          expansions</label
+        >
         <div class="target-footer">
           <label
             >Expand up to
             <input
               type="number"
               min="1"
-              max="128"
+              max="1024"
               required
               id="target-budget"
               value="32"
@@ -392,6 +396,16 @@
             title="Focus mode (F)"
           ></button>
         </nav>
+        <div id="checkpoint" hidden>
+          <div><strong></strong><span></span></div>
+          <button id="resume-checkpoint" class="primary">Resume</button>
+          <button
+            id="end-checkpoint"
+            title="Keep this map and clear the checkpoint"
+          >
+            Finish here
+          </button>
+        </div>
         <div id="search-result" hidden role="status">
           <button id="result-state"></button><span></span>
           <details id="condition-results" hidden>
@@ -565,7 +579,8 @@
     <dialog id="recheck" aria-labelledby="recheck-title">
       <h2 id="recheck-title">Checking saved states…</h2>
       <p role="status"></p>
-      <button>Cancel</button>
+      <progress hidden aria-label="Exploration progress"></progress>
+      <div><button>Cancel</button></div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

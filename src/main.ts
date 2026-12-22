@@ -1,9 +1,16 @@
+import type { Checkpoint } from "./session";
 import releaseWindow from "../examples/release-window.qnt?raw";
 import type { AutoSummary, RoundProgress } from "./auto-validation";
 import type { ValidationEntry } from "./validation";
 import dispatchChecks from "../examples/dispatch-checks.qnt?raw";
 import { autosave } from "./autosave";
-import { maxValidations, recordValidation } from "./validation";
+import { termsOf } from "./passing-condition";
+import {
+  validationRoundSize,
+  maxValidations,
+  recordValidation,
+  validateCondition,
+} from "./validation";
 import audit from "../examples/audit.qnt?raw";
 import invoices from "../examples/failures.qnt?raw";
 import approval from "../examples/approval.qnt?raw";
@@ -13,7 +20,7 @@ import access from "../examples/access.qnt?raw";
 import reserve from "../examples/future.qnt?raw";
 import release from "../examples/release.qnt?raw";
 import type { Strategy, SearchResult, Continuation } from "./strategy";
-import { openTarget, resetTarget, showResult } from "./target";
+import { describe, openTarget, resetTarget, showResult } from "./target";
 import frontier from "../examples/frontier.qnt?raw";
 import { canExpand } from "./frontier";
 import "./style.css";
@@ -622,6 +629,7 @@ function openSpace(
   live?.terminate();
   live = undefined;
   snapshot = model;
+  showCheckpoint(model?.checkpoint, saved);
   resetTarget(!!carry);
   el("target").hidden = !provenance;
   el("model-tools").hidden = !model;
@@ -686,6 +694,7 @@ function load(
     live = undefined;
     explorer = undefined;
     snapshot = undefined;
+    showCheckpoint();
     el("model-tools").hidden = true;
     el("frontier").hidden = true;
     resetTarget();
@@ -836,6 +845,7 @@ type QuintResult =
       space: Space;
       provenance: Provenance;
       search?: SearchResult;
+      checkpoint?: Checkpoint;
       batches?: number[][];
       rounds?: ValidationEntry[];
       summary?: AutoSummary;
@@ -1174,13 +1184,65 @@ form.onsubmit = (event) => {
 const recheck = document.querySelector<HTMLDialogElement>("#recheck")!;
 const message = recheck.querySelector("p")!;
 const dismiss = recheck.querySelector("button")!;
+const meter = recheck.querySelector("progress")!;
+const pauseButton = document.createElement("button");
+pauseButton.className = "primary";
+function showCheckpoint(point?: Checkpoint, saved?: Session) {
+  const bar = el("checkpoint");
+  bar.hidden = !point;
+  if (!point) {
+    el("resume-checkpoint").onclick = null;
+    return;
+  }
+  const title = bar.querySelector("strong")!;
+  const detail = bar.querySelector("span")!;
+  const resume = el("resume-checkpoint");
+  if (point.kind === "search") {
+    const { strategy, expanded } = point;
+    title.textContent = "Search paused · " + describe(strategy.goal);
+    detail.textContent = `${strategy.order === "breadth" ? "Breadth" : "Depth"} first · ${expanded} expanded · ${strategy.budget} remaining`;
+    resume.onclick = () => revisit({ strategy, expanded });
+  } else {
+    const history = saved!.validations!.slice(-point.completed);
+    const last = history.at(-1)!;
+    title.textContent = "Validation paused";
+    detail.textContent = `${point.completed * validationRoundSize} expanded · ${last.edgeEnd} transitions on the map`;
+    resume.onclick = () =>
+      revisit({
+        avoid: last.failed,
+        future: last.selected,
+        validation: {
+          previous: history.map((entry, i) => ({
+            round: i + 1,
+            expanded: (i + 1) * validationRoundSize,
+            terms: termsOf(entry.condition).length,
+            violations: validateCondition(
+              saved!.space,
+              entry.failed,
+              undefined,
+              entry,
+            ).violations,
+          })),
+          condition: point.condition,
+          edgeStart: point.edgeStart,
+          automation: "run",
+        },
+      });
+  }
+  el("end-checkpoint").onclick = () => {
+    if (snapshot) delete snapshot.checkpoint;
+    showCheckpoint();
+    local.schedule();
+  };
+}
 recheck.oncancel = () => finish();
 dismiss.onclick = () => {
   finish();
   recheck.close();
 };
-function searchTarget(strategy: Strategy) {
+function searchTarget(strategy: Strategy, pause = false) {
   revisit({ strategy });
+  if (pause && active) pauseButton.click();
 }
 function chooseTarget(seed?: string | Strategy["goal"]) {
   if (!explorer) return;
@@ -1228,7 +1290,28 @@ function revisit(request?: Continuation) {
           ? "Looking for new transitions in " + snapshot.entry
           : "Running " + snapshot.entry + " and comparing the recorded path.";
   dismiss.textContent = "Cancel";
-  recheck.classList.toggle("quick", !!request);
+  pauseButton.remove();
+  meter.hidden = !(strategy || automatic);
+  if (!meter.hidden) {
+    pauseButton.disabled = false;
+    pauseButton.textContent = "Pause";
+    pauseButton.title = automatic
+      ? "Keep completed validation rounds"
+      : "Keep completed groups of 16 expansions";
+    dismiss.after(pauseButton);
+    if (strategy) {
+      meter.max = strategy.budget;
+      meter.value = 0;
+    } else meter.removeAttribute("value");
+    pauseButton.onclick = () => {
+      pauseButton.disabled = true;
+      pauseButton.textContent = "Pausing…";
+      message.textContent = automatic
+        ? "Finishing the current round…"
+        : "Finishing the current group of states…";
+    };
+  }
+  recheck.classList.toggle("quick", !!request && meter.hidden);
   recheck.showModal();
   execute(
     snapshot.files,
@@ -1250,9 +1333,18 @@ function revisit(request?: Continuation) {
             detour.future,
             latest && summary ? { ...latest, automation: summary } : latest,
           );
-        } else if (strategy && search)
-          showResult(strategy, search, session.jump, searchTarget);
-        else if (!request) {
+        } else if (strategy && search) {
+          const previous =
+            request && "strategy" in request ? (request.expanded ?? 0) : 0;
+          showResult(
+            { ...strategy, budget: strategy.budget + previous },
+            search,
+            session.jump,
+            searchTarget,
+            previous,
+            chooseTarget,
+          );
+        } else if (!request) {
           el("flow-toggle").click();
           notifySession("Source and references restored");
         } else {
@@ -1296,6 +1388,8 @@ function execute(
     if (!resume) return fail(text);
     el("recheck-title").textContent = "Exploration unchanged";
     message.textContent = text;
+    pauseButton.remove();
+    meter.hidden = true;
     dismiss.textContent = "Close";
   }
   if (run.disabled) return;
@@ -1379,6 +1473,22 @@ function execute(
                 ),
               }
             : model;
+          if (request) {
+            const checkpoint = result.checkpoint;
+            if (checkpoint?.kind === "search" && "strategy" in request)
+              checkpoint.expanded += request.expanded ?? 0;
+            if (checkpoint) updated.checkpoint = checkpoint;
+            else delete updated.checkpoint;
+            if (
+              saved &&
+              "avoid" in request &&
+              request.validation?.automation === "run" &&
+              !checkpoint
+            ) {
+              saved.route = request.avoid;
+              saved.cursor = request.avoid.edges.length;
+            }
+          }
           const flowOpen = !el("flow").hidden;
           const sourceOpen = !el("run-source").hidden;
           const session = openSpace(
@@ -1392,7 +1502,7 @@ function execute(
           live = worker;
           if (request && (flowOpen || sourceOpen))
             el(flowOpen ? "flow-toggle" : "source-toggle").click();
-          if (discover)
+          if (discover && !result.checkpoint)
             exploration.onExplore?.(session, result.search, result.summary);
         } else load(result.trace, file, undefined, result.runtime);
         if (resume) recheck.close();
@@ -1413,9 +1523,19 @@ function execute(
       complete({ error: e.message || "Quint failed to start." });
     worker.onmessage = ({
       data,
-    }: MessageEvent<QuintResult | { progress: RoundProgress }>) => {
+    }: MessageEvent<
+      | QuintResult
+      | { progress: RoundProgress | { expanded: number; states: number } }
+    >) => {
       if (worker !== active?.worker) return;
       if ("progress" in data) {
+        worker.postMessage({ pause: pauseButton.disabled });
+        if (pauseButton.disabled) return;
+        if ("states" in data.progress) {
+          meter.value = data.progress.expanded;
+          message.textContent = `${data.progress.expanded} of ${meter.max} expanded · ${data.progress.states} states discovered`;
+          return;
+        }
         const { round, expanded, terms, violations } = data.progress;
         message.textContent = `Round ${round} · ${expanded} states expanded · ${terms} checks · ${violations} counterexamples. Cancel to discard this run.`;
       } else complete(data);

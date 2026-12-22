@@ -141,7 +141,17 @@ Use **Target** on a live map to choose a field and value. Integers support all s
 
 Search checks all known states first, including other branches and initial states. It then expands one state at a time. **Breadth first** picks the shallowest eligible state. **Depth first** picks the deepest. Ties go to the lowest state ID. The numbers illustrate the order on a fresh binary tree.
 
-Set a budget of 1 to 128 expansions. **Continue** spends another budget on the remaining frontier. **Cancel** discards the current request. A budget stop or cutoff leaves some states unchecked. Save with source to replay the completed expansions in order.
+Set a budget of 1 to 1,024 expansions. **Continue** spends another budget on the remaining frontier. **Cancel** discards the current request. A budget stop or cutoff leaves some states unchecked. Save with source to replay the completed expansions in order.
+
+### Pause and resume
+
+Open `?target`, set **Value** to 400 and the budget to 256. Select **Pause after the first 16 expansions** and choose **Search**. Inspect the 39 states, or save this point before choosing **Resume**. The result is S399 after 197 expansions in total.
+
+![Paused search showing its order and the remaining budget](docs/checkpoint.png)
+
+During a longer run, **Pause** keeps the next completed group of 16 expansions. **Auto validate** pauses after a completed round of 32 states, retaining the next rule and the evidence collected so far. If the search finishes first, Fukan shows the result. **Finish here** keeps the map and clears the pending work. Starting a new expansion or search replaces the checkpoint. **Cancel** discards work since the last resume.
+
+To resume after a reload, choose **Save with source** or select **Include Quint source** before saving a named snapshot. Open the file or restore the snapshot and choose **Resume**. Fukan replays the saved expansion order before continuing. Source-free copies keep the explored map and validation history only.
 
 Large maps draw cards near the viewport and switch to a compact SVG at low zoom. Select a block or a search result to read its state at normal scale. To compare two production previews, run `node scripts/benchmark-map.mjs <baseline-url> <candidate-url>`. It measures the last expansion from 515 to 1,024 states and checks that S1023 can be selected.
 
@@ -206,6 +216,10 @@ The recovery copy is shared across tabs on the same origin. Choose **Off** to st
 To keep several explorations, enter a name and choose **Save snapshot**. Each snapshot keeps its own copy of the current path, map and validation rounds. Use **Restore**, **Rename** or **Delete** on an individual entry. Changing the autosave setting leaves existing snapshots intact, including any saved source. Delete those snapshots separately to remove their source. With autosave off, explicit snapshots omit source.
 
 ![Browser sessions on a narrow screen with a named release snapshot](docs/saved-sessions.png)
+
+With at least two saved snapshots, choose **Compare snapshots**. Pick **Before** and **After** or choose **Swap** to reverse the comparison. Counts describe each map. Variable values come from the selected step in each snapshot. The comparison leaves your active map unchanged. An unchecked model shows N/A, and different invariant names suppress the violation delta.
+
+![Comparing a paused search with its result](docs/session-diff.png)
 
 Choose **Save session** to download a `.fukan.json` file. Use **Open file** or drop the file onto Fukan to resume. Try the [saved checkout](examples/checkout.fukan.json) and switch to **Compare** to see the pinned shipment alongside the refund.
 
@@ -304,7 +318,7 @@ Open `?infer` or choose **Infer a release rule** in Examples. A release needs a 
 
 ![Five checks grouped into a release rule with the selected inputs highlighted](docs/inference.png)
 
-**Search wider** retries with more combinations. The previous suggestion stays visible while the search runs. You can cancel or switch paths. Returning to a path in the same panel restores its completed result.
+**Search wider** retries with more combinations. When there are more than 96 fields, it prioritizes fields that distinguish failing states from the selected pass before applying the cutoff. It also checks for mandatory comparisons before pruning short rules. The previous suggestion stays visible while the search runs. You can cancel or switch paths. Returning to a path in the same panel restores its completed result.
 
 Fukan considers up to 96 scalar fields, starting with changed inputs, and up to eight observed passing values per field. It tests pairs and builds longer expressions from a shortlist. The shortlist balances total mistakes against error rates for passes and failures. When candidates compete for space, Fukan reserves room for comparisons that cover previously missed passes or exclude previously missed failures, whichever outcome is rarer. The number of distinct comparison results sets the group budget. Standard search keeps up to 48 single comparisons and 64–160 groups per size. **Search wider** raises those limits to 96 and 160–384. Beyond twelve terms, each step adds one comparison or a pair and retains up to 48 groups in standard mode or 96 in wide mode. Search stops when two successive sizes fail to reduce classification errors or improve passing coverage of a separating rule, with a ceiling of 96 terms. When individual failures each force a specific check, Fukan can combine those checks directly if they cover every pass and exclude every failure. Both searches can miss useful rules. Unexplored states can contradict a suggestion.
 

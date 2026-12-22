@@ -1,7 +1,7 @@
+import { compareSnapshots, type Snapshot } from "./session-diff.view";
 import { parseSession, type Session } from "./session";
 
 const prefix = "fukan.snapshot.";
-type Snapshot = { label: string; time: number; session: Session };
 
 function decode(raw: string): Snapshot | undefined {
   try {
@@ -24,7 +24,7 @@ export function savedSessions(
     "beforeend",
     `
     <div role="region" id="saved-sessions" aria-labelledby="saved-title">
-      <h2 id="saved-title">Saved snapshots</h2>
+      <div><h2 id="saved-title">Saved snapshots</h2><button type="button" disabled>Compare snapshots</button></div>
       <form>
         <input aria-label="Session name" placeholder="Session name" maxlength="80" required>
         <button class="primary">Save snapshot</button>
@@ -39,10 +39,16 @@ export function savedSessions(
   const notice = section.querySelector("small")!;
   const list = section.querySelector("ul")!;
 
+  const compare = section.querySelector("button")!;
+  let comparison: HTMLDialogElement | undefined;
   let cancelEdit: (() => void) | undefined;
   function refresh(message = "") {
     cancelEdit = undefined;
     list.replaceChildren();
+    compare.disabled = true;
+    compare.onclick = null;
+    comparison?.close();
+    comparison = undefined;
     try {
       const rows = [];
       for (const key of Object.keys(localStorage)) {
@@ -52,6 +58,13 @@ export function savedSessions(
       }
       rows.sort((a, b) => (b.copy?.time ?? 0) - (a.copy?.time ?? 0));
       for (const row of rows) addRow(row.key, row.raw, row.copy);
+      const copies = rows.flatMap(({ copy }) => (copy ? [copy] : []));
+      if (copies.length >= 2) {
+        compare.disabled = false;
+        compare.onclick = () => {
+          comparison = compareSnapshots(dialog, copies);
+        };
+      }
       notice.textContent =
         message ||
         (rows.length

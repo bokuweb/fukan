@@ -3,6 +3,7 @@ import type { Provenance } from "./provenance";
 import type { Route } from "./routes";
 import type { Space } from "./space";
 import {
+  validationRoundSize,
   recordValidation,
   validationFrontier,
   validateCondition,
@@ -17,33 +18,40 @@ export type RoundProgress = {
   violations: number;
 };
 export type AutoSummary = {
-  reason: "exhausted" | "limited" | "unresolved" | "untested" | "no-matches";
+  reason:
+    | "paused"
+    | "exhausted"
+    | "limited"
+    | "unresolved"
+    | "untested"
+    | "no-matches";
   steps: RoundProgress[];
 };
 
-export function autoValidate(
+export async function autoValidate(
   space: Space,
   failed: Route,
   selected: Route,
   source: Pick<Provenance, "byEdge"> | undefined,
   initial: Validation,
   expand: (ids: number[]) => void,
-  progress: (step: RoundProgress) => void,
+  progress: (step: RoundProgress) => Promise<boolean>,
 ) {
   const batches: number[][] = [];
   const rounds: ValidationEntry[] = [];
-  const steps: RoundProgress[] = [];
+  const steps: RoundProgress[] = [...(initial.previous ?? [])];
+  const prior = steps.at(-1)?.expanded ?? 0;
   const finish = (reason: AutoSummary["reason"]) => ({
     batches,
     rounds,
     summary: { reason, steps },
   });
   let condition = initial.condition;
-  let edgeStart = space.edges.length;
+  let edgeStart = initial.edgeStart;
   const expanded = new Set<number>();
   for (;;) {
     const start = batches.length;
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < validationRoundSize; i++) {
       const id = validationFrontier(space);
       if (id === undefined) break;
       if (expanded.has(id))
@@ -69,13 +77,13 @@ export function autoValidate(
       entry,
     );
     const step = {
-      round: rounds.length,
-      expanded: batches.length,
+      round: steps.length + 1,
+      expanded: prior + batches.length,
       terms: termsOf(condition).length,
       violations,
     };
     steps.push(step);
-    progress(step);
+    const pause = await progress(step);
     if (validationFrontier(space) === undefined) {
       const invalid = new Set(space.check?.violations);
       if (
@@ -102,5 +110,15 @@ export function autoValidate(
       condition = next;
       edgeStart = space.edges.length;
     }
+    if (pause)
+      return {
+        ...finish("paused"),
+        checkpoint: {
+          kind: "validation" as const,
+          condition,
+          edgeStart,
+          completed: steps.length,
+        },
+      };
   }
 }

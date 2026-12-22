@@ -145,13 +145,18 @@ export function passingCondition(
     const previous = scalar(before.get(field));
     if (value !== undefined && previous !== undefined)
       (value === previous ? unchanged : changed).push(field);
-    if (!feedback && changed.length === maxConditionFields) break;
+    if (
+      mode === "standard" &&
+      !feedback &&
+      changed.length === maxConditionFields
+    )
+      break;
   }
   if (!changed.length) return;
 
   const seeds = new Set(feedback ? termsOf(feedback) : []);
   const names = [...changed, ...unchanged];
-  if (feedback) {
+  if (feedback || (mode === "wide" && names.length > maxConditionFields)) {
     const counts = new Map<string, number>();
     let remaining: string[][] = [];
     const seen = new Set<number>();
@@ -159,7 +164,7 @@ export function passingCondition(
       if (!violations.has(to) || seen.has(from) || !comparable(index)) return;
       seen.add(from);
       const values = fields(space.nodes[from].state);
-      if (!conditionMatches(feedback, values)) return;
+      if (feedback && !conditionMatches(feedback, values)) return;
       const differences = names.filter(
         (field) => scalar(values.get(field)) !== scalar(proposed.get(field)),
       );
@@ -247,11 +252,13 @@ export function passingCondition(
   });
 
   const candidates = [...leaves.values()];
-  if (failing.length > fullSearchTerms) {
+  const cutoff = mode === "wide" ? 0 : fullSearchTerms;
+  if (failing.length > cutoff) {
     const required = requiredConjunction(
       candidates,
       passing.length,
       failing.length,
+      cutoff,
     );
     if (required) return required;
   }
@@ -308,9 +315,10 @@ function requiredConjunction(
   leaves: Candidate[],
   passing: number,
   failing: number,
+  cutoff: number,
 ): Condition | undefined {
   const selected = leaves.filter(({ mask }) => mask[0] & 1);
-  if (selected.length <= fullSearchTerms) return;
+  if (selected.length <= cutoff) return;
   const split = Math.ceil(passing / 32);
   const excludes = (leaf: Candidate, i: number) =>
     !(leaf.mask[split + (i >>> 5)] & (1 << (i & 31)));
@@ -330,8 +338,7 @@ function requiredConjunction(
       required.add(only);
     }
   }
-  if (required.size <= fullSearchTerms || required.size > maxConditionTerms)
-    return;
+  if (required.size <= cutoff || required.size > maxConditionTerms) return;
   const terms = [...required];
   for (let i = 0; i < failing; i++)
     if (!terms.some((leaf) => excludes(leaf, i))) return;

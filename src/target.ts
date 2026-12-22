@@ -14,6 +14,11 @@ import "./target.css";
 const dialog = document.querySelector<HTMLDialogElement>("#target-dialog")!;
 const form = dialog.querySelector("form")!;
 const budget = form.querySelector<HTMLInputElement>("#target-budget")!;
+const pauseFirst = form.querySelector<HTMLInputElement>("#pause-first")!;
+function updatePause() {
+  pauseFirst.parentElement!.hidden = !(budget.valueAsNumber > 16);
+}
+budget.oninput = updatePause;
 const rules = form.querySelector<HTMLElement>(".target-rules")!;
 const groupTemplate =
   document.querySelector<HTMLTemplateElement>("#group-template")!;
@@ -23,12 +28,12 @@ const template = document.querySelector<HTMLTemplateElement>(
 const result = document.getElementById("search-result")!;
 const match = document.getElementById("result-state")!;
 const more = document.getElementById("resume-search")!;
-const target = document.getElementById("target")!;
+
 const details =
   document.querySelector<HTMLDetailsElement>("#condition-results")!;
 
 document.getElementById("close-target")!.onclick = () => dialog.close();
-document.getElementById("edit-search")!.onclick = () => target.click();
+
 document.getElementById("clear-search")!.onclick = () => resetTarget(true);
 
 export function resetTarget(keepInputs = false) {
@@ -94,7 +99,7 @@ export function openTarget(
   space: Space,
   id: number,
   watched: string | undefined,
-  run: (s: Strategy) => void,
+  run: (s: Strategy, pause?: boolean) => void,
   seed?: string | Strategy["goal"],
 ) {
   const current = fields(space.nodes[id].state);
@@ -239,27 +244,31 @@ export function openTarget(
     e.preventDefault();
     const goal = readGoal(rules.firstElementChild!);
     dialog.close();
-    run({
-      order:
-        form.querySelector<HTMLInputElement>("input:checked")!.value ===
-        "breadth"
-          ? "breadth"
-          : "depth",
-      budget: budget.valueAsNumber,
-      goal:
-        "conditions" in goal &&
-        goal.conditions.length === 1 &&
-        !("conditions" in goal.conditions[0])
-          ? goal.conditions[0]
-          : goal,
-    });
+    run(
+      {
+        order:
+          form.querySelector<HTMLInputElement>("input[name=order]:checked")!
+            .value === "breadth"
+            ? "breadth"
+            : "depth",
+        budget: budget.valueAsNumber,
+        goal:
+          "conditions" in goal &&
+          goal.conditions.length === 1 &&
+          !("conditions" in goal.conditions[0])
+            ? goal.conditions[0]
+            : goal,
+      },
+      pauseFirst.checked && budget.valueAsNumber > 16,
+    );
   };
+  updatePause();
   dialog.showModal();
   const { value } = inputs(rules);
   (value.disabled ? budget : value).select();
 }
 
-function describe(goal: Goal): string {
+export function describe(goal: Goal): string {
   if ("conditions" in goal)
     return (
       (goal.kind === "all" ? "All" : "Any") + " of " + goal.conditions.length
@@ -295,8 +304,17 @@ export function showResult(
   search: SearchResult,
   jump: (id: number) => void,
   run: (strategy: Strategy) => void,
+  previous: number,
+  edit: (goal: Goal) => void,
 ) {
   const { goal } = strategy;
+  document.getElementById("edit-search")!.onclick = () => {
+    budget.value = String(strategy.budget);
+    form.querySelector<HTMLInputElement>(
+      `input[name=order][value="${strategy.order}"]`,
+    )!.checked = true;
+    edit(goal);
+  };
   const { match: id, reason, batches } = search;
   result.hidden = false;
   details.hidden = !("conditions" in goal);
@@ -325,7 +343,7 @@ export function showResult(
     limited: "No match before cutoff",
   };
   result.querySelector("span")!.textContent =
-    summary[reason] + " · " + batches.length + " expanded";
+    summary[reason] + " · " + (previous + batches.length) + " expanded";
   more.hidden = reason !== "budget";
   more.onclick = () => run(strategy);
   if (id !== undefined) jump(id);

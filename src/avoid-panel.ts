@@ -209,6 +209,7 @@ export function avoidancePanel(
     const heading = el(
       "strong",
       {
+        paused: "Validation paused",
         exhausted: "No further counterexample found",
         limited: "Exploration limit reached",
         unresolved: "No separating rule found",
