@@ -8,7 +8,7 @@ const maxResults = 3;
 
 export function sameAction(
   space: Space,
-  data: Provenance | undefined,
+  data: Pick<Provenance, "byEdge"> | undefined,
   target: number,
   candidate: number,
 ) {

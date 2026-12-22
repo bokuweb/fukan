@@ -229,6 +229,9 @@ for (const predicate of [
   (a, b, c, d) => (a || b) && (c || d),
   (a, b, c, d) => (a && b) || (c && d),
   (a, b, c, d) => a || (b && (c || d)),
+  (a, b, c, d, e) => a && (b || c) && (d || e),
+  (a, b, c, d, e, f) => a && b && c && d && e && f,
+  (a, b, c, d, e, f) => a || b || c || d || e || f,
 ]) {
   test("explains every row of " + predicate, () => {
     const rows = Array.from({ length: 2 ** predicate.length }, (_, bits) => {
@@ -236,7 +239,7 @@ for (const predicate of [
         Boolean(bits & (1 << i)),
       );
       return [
-        Object.fromEntries(values.map((v, i) => ["abcd"[i], v])),
+        Object.fromEntries(values.map((v, i) => ["abcdef"[i], v])),
         Number(predicate(...values)),
       ];
     });
@@ -277,4 +280,91 @@ test("counts every edge across word boundaries with many distinct integer values
   assert.ok(matched.every(([, to]) => to));
   assert.equal(condition.passing, matched.length);
   assert.equal(condition.failing, 512);
+});
+
+test("finds a late pair even when many earlier fields change", () => {
+  const row = (noise, x, y, to) => [
+    {
+      ...Object.fromEntries(
+        Array.from({ length: 64 }, (_, i) => ["n" + i, noise]),
+      ),
+      x,
+      y,
+    },
+    to,
+  ];
+  const space = samples(
+    row(false, false, false, 0),
+    row(true, true, true, 1),
+    row(true, false, true, 0),
+    row(true, true, false, 0),
+    row(false, true, true, 1),
+  );
+  assert.equal(passingCondition(space, failed, passed)?.passing, 2);
+});
+
+test("rejects a failure identical to the selected state at a different node", () => {
+  const space = samples([{ x: false }, 0], [{ x: true }, 1], [{ x: true }, 0]);
+  assert.equal(passingCondition(space, failed, passed), undefined);
+});
+
+test("recovers a mixed guard with distractors and many more failures than passes", () => {
+  let seed = 7;
+  const rows = Array.from({ length: 1024 }, (_, i) => {
+    const noise = Object.fromEntries(
+      Array.from({ length: 36 }, (_, n) => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return ["n" + n, seed < 0x20000000];
+      }),
+    );
+    const [a, b, c, d, e] = [1, 2, 4, 8, 16].map((bit) => Boolean(i & bit));
+    return [
+      { ...noise, xa: a, xb: b, xc: c, xd: d, xe: e },
+      Number(a && (b || c) && (d || e)),
+    ];
+  });
+  [rows[1], rows[11]] = [rows[11], rows[1]];
+  const condition = passingCondition(samples(...rows), failed, passed);
+  for (const [state, to] of rows)
+    assert.equal(matches(condition, state), Boolean(to));
+});
+
+test("keeps distinct predicates with colliding truth mask hashes", () => {
+  const failures = Math.imul(-2, 16777619) ^ Math.imul(-1, 16777619);
+  const rows = Array.from({ length: 32 }, (_, i) => [
+    [{ a: Boolean(failures & (1 << i)), b: false }, 0],
+    [{ a: i !== 0, b: true }, 1],
+  ]).flat();
+  const condition = passingCondition(samples(...rows), failed, passed);
+  assert.deepEqual(condition, {
+    terms: [{ field: "b", value: "true" }],
+    passing: 32,
+    failing: 32,
+  });
+});
+
+test("wide search retains useful leaves behind dozens of tempting distractors", () => {
+  function row(i) {
+    const noise = Object.fromEntries(
+      Array.from({ length: 56 }, (_, n) => ["n" + n, i < 3 || i === 3 + n]),
+    );
+    return [
+      { ...noise, x: i % 3 !== 0, y: i % 3 !== 1, z: i % 3 !== 2 },
+      Number(i < 0),
+    ];
+  }
+  const rows = [
+    row(0),
+    row(-1),
+    ...Array.from({ length: 60 }, (_, i) => row(i + 1)),
+  ];
+  const condition = passingCondition(
+    samples(...rows),
+    failed,
+    passed,
+    undefined,
+    "wide",
+  );
+  for (const [state, to] of rows)
+    assert.equal(matches(condition, state), Boolean(to));
 });
