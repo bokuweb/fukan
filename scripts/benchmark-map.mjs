@@ -1,13 +1,15 @@
 import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const [baseline, candidate, size = "4096"] = process.argv.slice(2);
-if (!baseline || !candidate || !["4096", "16384"].includes(size))
+if (!baseline || !candidate || !["4096", "16384", "65536"].includes(size))
   throw Error(
-    "Provide the baseline and candidate Vite preview URLs and optionally 4096 or 16384.",
+    "Provide the baseline and candidate Vite preview URLs and optionally 4096, 16384 or 65536.",
   );
 const urls = [baseline, candidate];
 const target = Number(size);
-const counts = [257, 515, 1031, 2063, 4127, 8255]
+const counts = [
+  257, 515, 1031, 2063, 4127, 8255, 16447, 24639, 32831, 41023, 49215, 57407,
+]
   .filter((n) => n < target)
   .concat(target);
 const source = readFileSync("examples/frontier.qnt", "utf8")

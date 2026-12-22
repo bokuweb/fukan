@@ -13,12 +13,12 @@ test("a distant state is rendered on demand and remains selectable across pan an
   await page.locator("#steps").fill("10");
   await page.locator("#explore").click();
   await expect(page.locator("#summary")).toContainText("128 states");
-  for (const count of [257, 515, 1031, 2063, 4127, 8255, 16384]) {
+  for (const count of [257, 515, 1031, 2063, 4127, 8255, 16447]) {
     await page.locator("#extend-model").click();
     await expect(page.locator("#summary")).toContainText(count + " states");
   }
   const cards = page.locator("#map [data-node]");
-  const distant = page.locator('#map [data-node="16383"]');
+  const distant = page.locator('#map [data-node="16446"]');
   await expect(distant).toHaveCount(0);
   for (const id of [1, 2])
     await expect(
@@ -27,7 +27,7 @@ test("a distant state is rendered on demand and remains selectable across pan an
   expect(await cards.count()).toBeLessThan(200);
   expect(await page.locator("#map [data-edge]").count()).toBeLessThan(200);
   await page.locator("#find").click();
-  await page.locator("#finder input").fill("S16383");
+  await page.locator("#finder input").fill("S16446");
   await page.keyboard.press("Enter");
   await expect(distant).toBeInViewport();
   await expect(distant).toHaveAttribute("aria-current", "step");

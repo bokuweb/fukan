@@ -106,6 +106,8 @@ export function* searchSteps(
       throw Error("Use an integer for this comparison.");
   }
   validate(goal);
+  const failures = new Set<number>();
+  let indexed = 0;
   function evaluate(id: number) {
     const values =
       goal.kind === "violation" ? undefined : fields(space.nodes[id].state);
@@ -119,7 +121,7 @@ export function* searchSteps(
         };
       }
       return condition.kind === "violation"
-        ? space.check!.violations.includes(id)
+        ? failures.has(id)
         : matchesField(values?.get(condition.field), condition);
     }
     return visit(goal);
@@ -127,10 +129,16 @@ export function* searchSteps(
 
   const batches: number[][] = [];
   const { nodes } = space;
-  const frontier: number[][] = [];
+  type Queue = { ids: number[]; head: number };
+  const frontier: Queue[] = [];
+  const pending = (q: Queue | undefined) => q && q.head < q.ids.length;
   let queued = 0;
   let checked = 0;
   for (;;) {
+    if (space.check) {
+      const { violations } = space.check;
+      while (indexed < violations.length) failures.add(violations[indexed++]);
+    }
     let match: number | undefined;
     let satisfied: Outcome[] | undefined;
     for (; checked < nodes.length; checked++) {
@@ -153,13 +161,13 @@ export function* searchSteps(
 
     for (; queued < nodes.length; queued++) {
       if (canExpand(space, queued))
-        (frontier[nodes[queued].depth] ??= []).push(queued);
+        (frontier[nodes[queued].depth] ??= { ids: [], head: 0 }).ids.push(
+          queued,
+        );
     }
-    const next = (
-      order === "breadth"
-        ? frontier.find((queue) => queue?.length)
-        : frontier.findLast((queue) => queue?.length)
-    )?.shift();
+    const queue =
+      order === "breadth" ? frontier.find(pending) : frontier.findLast(pending);
+    const next = queue?.ids[queue.head++];
     if (next === undefined || !canExpand(space, next)) {
       const incomplete =
         space.initialLimited || nodes.some((node) => node.limit);
