@@ -63,6 +63,8 @@ export function explore({
     initialLimited: false,
   };
   const unevaluated = Object.freeze({ status: "unevaluated" as const });
+  const unchecked = steps.map(() => unevaluated);
+  const singleBranch = steps.map((_, index) => [index]);
   const queue: (RuntimeValue | undefined)[] = [];
   const outgoing: number[][] = [];
   const seen = new Map<string, number>();
@@ -89,7 +91,7 @@ export function explore({
     seen.set(canonicalStateKey, id);
     queue.push(record);
     space.nodes.push({ state, depth, limit: "depth" });
-    provenance.byState.push(steps.map(() => unevaluated));
+    provenance.byState.push(unchecked);
     if (!depth) space.roots.push(id);
     return id;
   }
@@ -151,12 +153,15 @@ export function explore({
               edges.set(edge, space.edges.length);
               (outgoing[from] ??= []).push(to);
               space.edges.push({ from, to, label });
-              provenance.byEdge.push([index]);
+              provenance.byEdge.push(singleBranch[index]);
               provenance.assignments?.push(
                 (branchWrites ??= writes(index, space.nodes[from].state)),
               );
             } else if (!provenance.byEdge[existing].includes(index)) {
-              provenance.byEdge[existing].push(index);
+              provenance.byEdge[existing] = [
+                ...provenance.byEdge[existing],
+                index,
+              ];
               if (provenance.assignments) provenance.assignments[existing] = [];
             }
           }
@@ -178,6 +183,8 @@ export function explore({
     );
   function expandState(id: number) {
     const node = space.nodes[id];
+    if (provenance.byState[id] === unchecked)
+      provenance.byState[id] = unchecked.slice();
     const limit = expand(steps, id);
     if (limit !== "states" && limit !== "transitions") partial.delete(id);
     if (limit) node.limit = limit;

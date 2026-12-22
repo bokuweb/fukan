@@ -13,7 +13,7 @@ async function restore(page: Page, session: unknown) {
   await writeFile(file, JSON.stringify(session));
   await page.locator("header input[type=file]").setInputFiles(file);
   await page.locator("#restore-model").click();
-  await expect(page.locator("#flow")).toBeVisible({ timeout: 45000 });
+  await expect(page.locator("#flow")).toBeVisible({ timeout: 120000 });
 }
 async function find(page: Page, id: number) {
   await page.locator("#browse-frontier").click();
@@ -57,7 +57,7 @@ test("only expand the selected state and replay the same branches after reopenin
   await expect(page.locator("#restore-model")).toBeVisible();
   await expect(page.locator("#frontier")).toBeHidden();
   await page.locator("#restore-model").click();
-  await expect(page.locator("#flow")).toBeVisible({ timeout: 45000 });
+  await expect(page.locator("#flow")).toBeVisible({ timeout: 120000 });
   assert.deepStrictEqual(await save(page), session);
 });
 
@@ -143,27 +143,27 @@ test("a capped graph can still be searched and exported", async ({ page }) => {
   await page.goto("/");
   await page.locator("#quint").click();
   const source = await readFile("examples/frontier.qnt", "utf8");
-  await page.locator("#source").fill(source.replaceAll("512", "524288"));
+  await page.locator("#source").fill(source.replaceAll("512", "1048576"));
   await page.locator("#start-small").click();
   await page.locator("#target").click();
-  await page.locator("#target-value").fill("520000");
-  await page.locator("#target-budget").fill("260000");
+  await page.locator("#target-value").fill("1044000");
+  await page.locator("#target-budget").fill("522000");
   await page.locator("#run-search").click();
-  await expect(page.locator("#summary")).toContainText("520001 states", {
-    timeout: 45000,
+  await expect(page.locator("#summary")).toContainText("1044001 states", {
+    timeout: 120000,
   });
   await page.locator("#extend-model").click();
-  await expect(page.locator("#summary")).toContainText("524288 states", {
-    timeout: 15000,
+  await expect(page.locator("#summary")).toContainText("1048576 states", {
+    timeout: 45000,
   });
   await expect(page.locator("#frontier")).toBeHidden();
   await page.locator("#find").click();
-  await page.locator("#finder input").fill("S524287");
+  await page.locator("#finder input").fill("S1048575");
   await page.keyboard.press("Enter");
-  await expect(page.locator("#limit")).toContainText("524288 states");
+  await expect(page.locator("#limit")).toContainText("1048576 states");
   const session = await save(page);
-  expect(session.space.nodes).toHaveLength(524288);
-  expect(session.space.edges).toHaveLength(524287);
+  expect(session.space.nodes).toHaveLength(1048576);
+  expect(session.space.edges).toHaveLength(1048575);
 });
 
 test("cancel leaves the saved frontier intact and the next expansion recovers", async ({
@@ -189,27 +189,27 @@ test("cancel leaves the saved frontier intact and the next expansion recovers", 
 test("breadth search reaches the last state and replays every expansion", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await page.goto("/");
   await page.locator("#quint").click();
   const source = await readFile("examples/frontier.qnt", "utf8");
-  await page.locator("#source").fill(source.replaceAll("512", "524288"));
+  await page.locator("#source").fill(source.replaceAll("512", "1048576"));
   await page.locator("#start-small").click();
   await page.locator("#target").click();
-  await page.locator("#target-value").fill("524288");
-  await page.locator("#target-budget").fill("524288");
+  await page.locator("#target-value").fill("1048576");
+  await page.locator("#target-budget").fill("1048576");
   await page.locator("#run-search").click();
   await expect(page.locator("#result-state")).toHaveText(
-    "S524287 · n = 524288",
+    "S1048575 · n = 1048576",
     {
-      timeout: 45000,
+      timeout: 120000,
     },
   );
-  await expect(page.locator("#position")).toHaveText("Step 19 / 19");
+  await expect(page.locator("#position")).toHaveText("Step 20 / 20");
   const session = await save(page);
   assert.deepStrictEqual(
     session.model.expansions,
-    Array.from({ length: 262143 }, (_, i) => [i + 1]),
+    Array.from({ length: 524287 }, (_, i) => [i + 1]),
   );
   await restore(page, session);
   assert.deepStrictEqual(await save(page), session);
@@ -259,16 +259,16 @@ test("a dense graph replays historical transition caps before growing further", 
   assert.deepStrictEqual(await save(page), continued);
 });
 
-for (const cap of [1024, 4096, 16384, 65536, 131072, 262144])
+for (const cap of [1024, 4096, 16384, 65536, 131072, 262144, 524288])
   test(`restore a branch cut short at ${cap} states and continue it`, async ({
     page,
   }) => {
     const parent = cap / 2 - 1;
-    test.setTimeout(120000);
+    test.setTimeout(240000);
     await page.goto("/");
     await page.locator("#quint").click();
     const source = await readFile("examples/frontier.qnt", "utf8");
-    await page.locator("#source").fill(source.replaceAll("512", "524288"));
+    await page.locator("#source").fill(source.replaceAll("512", "1048576"));
     await page.locator("#start-small").click();
     await page.locator("#target").click();
     await page.locator("#target-value").fill(String(cap));
@@ -276,7 +276,7 @@ for (const cap of [1024, 4096, 16384, 65536, 131072, 262144])
     await page.locator("#run-search").click();
     await expect(page.locator("#result-state")).toHaveText(
       `S${cap - 1} · n = ${cap}`,
-      { timeout: 45000 },
+      { timeout: 120000 },
     );
     const legacy = await save(page);
     expect(legacy.space.nodes.pop().state).toEqual({
@@ -307,22 +307,22 @@ for (const cap of [1024, 4096, 16384, 65536, 131072, 262144])
 test("a dense graph stops on the transition cap with reachable states remaining", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await page.goto("/");
   await page.locator("#quint").click();
   await page.locator("#source").fill(`module Dense {
  var x: int
  action init = x' = 0
- action step = { nondet n = 1.to(128).oneOf() x' = x + n }
+ action step = { nondet n = 1.to(128).oneOf() x' = x + n + 128 }
  }`);
   await page.locator("#start-small").click();
   await page.locator("#target").click();
-  await page.locator("#target-value").fill("10000");
-  await page.locator("#target-budget").fill("10000");
+  await page.locator("#target-value").fill("20000");
+  await page.locator("#target-budget").fill("20000");
   await page.locator("#run-search").click();
   await expect(page.locator("#summary")).toHaveText(
-    "8320 states · 1048576 transitions",
-    { timeout: 45000 },
+    "16640 states · 2097152 transitions",
+    { timeout: 120000 },
   );
   await expect(page.locator("#frontier")).toBeHidden();
   const session = await save(page);

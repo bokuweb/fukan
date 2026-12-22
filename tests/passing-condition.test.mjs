@@ -725,3 +725,45 @@ for (const mode of ["standard", "wide"]) {
     },
   );
 }
+
+for (const mode of ["standard", "wide"]) {
+  test(
+    mode +
+      " finds eight joint guards even after a repeated conflict fills the sample",
+    () => {
+      const passes = Array.from({ length: 24 }, (_, i) => ({
+        ...Object.fromEntries(
+          Array.from({ length: 40 }, (_, k) => ["d" + k, i % 2 === 0]),
+        ),
+        label: "id" + i,
+        ...Object.fromEntries(
+          Array.from({ length: 8 }, (_, k) => [
+            "z" + k,
+            Boolean((i + 1) & (1 << (k % 4))),
+          ]),
+        ),
+      }));
+      const rows = passes.flatMap((state) => [
+        [{ ...state, z0: !state.z0 }, 0],
+        [state, 1],
+      ]);
+      for (let i = 0; i < 256; i++) rows.push(rows[0]);
+      for (let k = 1; k < 8; k++) {
+        const name = "z" + k;
+        for (const state of passes)
+          rows.push([{ ...state, [name]: !state[name] }, 0]);
+      }
+      const condition = passingCondition(
+        samples(...rows),
+        failed,
+        passed,
+        undefined,
+        mode,
+      );
+      assert.equal(condition?.passing, 24);
+      assert.ok(termsOf(condition).length <= maxConditionTerms);
+      for (const [state, to] of rows)
+        assert.equal(matches(condition, state), Boolean(to));
+    },
+  );
+}

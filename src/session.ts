@@ -97,7 +97,8 @@ function validateSpace(value: unknown): asserts value is Space {
       "invariant results",
     );
 
-  const reached = new Set(roots);
+  const reached = new Uint8Array(nodes.length);
+  for (const root of roots) reached[root] = 1;
   for (const [id, node] of nodes.entries()) {
     requireValid(
       record(node) &&
@@ -109,7 +110,10 @@ function validateSpace(value: unknown): asserts value is Space {
           )),
       "state data",
     );
-    requireValid((node.depth === 0) === reached.has(id), "reachable states");
+    requireValid(
+      (node.depth === 0) === Boolean(reached[id]),
+      "reachable states",
+    );
   }
   for (const edge of edges) {
     requireValid(
@@ -125,9 +129,9 @@ function validateSpace(value: unknown): asserts value is Space {
       source.limit !== "depth" && depth <= source.depth + 1,
       "transition depth",
     );
-    if (depth === source.depth + 1) reached.add(edge.to);
+    if (depth === source.depth + 1) reached[edge.to] = 1;
   }
-  requireValid(reached.size === nodes.length, "reachable states");
+  requireValid(!reached.includes(0), "reachable states");
 }
 
 function validateRoute(value: unknown, space: Space): asserts value is Route {

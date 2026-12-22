@@ -1,3 +1,4 @@
+import { drawLiveGraph } from "./live-graph";
 import type { SearchProgress } from "./search-progress";
 import atlas from "../examples/atlas.qnt?raw";
 import { compareSnapshots } from "./session-diff.view";
@@ -1037,6 +1038,7 @@ function demo(mode = "") {
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?atlas": () => treeTarget(262144),
     "?atlas-xl": () => treeTarget(524288),
+    "?million": () => treeTarget(1048576),
     "?large": () => treeTarget(4096),
     "?target": () => chooseTarget("42"),
     "?auto": (session) => {
@@ -1162,6 +1164,12 @@ function demo(mode = "") {
     {
       "?frontier": tree,
       "?atlas": [atlas, "atlas.qnt", 2, "allowed"],
+      "?million": [
+        atlas.replaceAll("131072", "524288"),
+        "million.qnt",
+        2,
+        "allowed",
+      ],
       "?atlas-xl": [
         atlas.replaceAll("131072", "262144"),
         "atlas-xl.qnt",
@@ -1246,6 +1254,13 @@ function plotSearch(frame: SearchProgress) {
   const { levels, states, transitions, violations } = frame;
   const plot = liveSearch.querySelector("div")!;
   liveSearch.hidden = false;
+  drawLiveGraph(liveSearch.querySelector("svg")!, frame);
+  liveSearch.querySelector("b")!.textContent = "Path to S" + frame.graph.latest;
+  liveSearch.querySelector("em")!.textContent = frame.graph.sizes.some(
+    (count, d) => count < levels[d],
+  )
+    ? "Grouped by depth"
+    : "Individual states";
   liveSearch.querySelector("strong")!.textContent =
     states.toLocaleString() + " states";
   liveSearch.querySelector("figcaption span")!.textContent =
@@ -1612,7 +1627,7 @@ function execute(
       worker,
       timeout: window.setTimeout(
         () => complete({ error: "Quint timed out. Try fewer steps." }),
-        30000,
+        resume ? 120000 : 30000,
       ),
     };
     worker.onerror = (e) =>
@@ -1724,6 +1739,7 @@ if (["?flow", "?instances", "?nested"].includes(location.search)) {
   [
     "?atlas",
     "?atlas-xl",
+    "?million",
     "?large",
     "?snapshots",
     "?auto",

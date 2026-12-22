@@ -3,6 +3,12 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?million",
+    title: "Search a million states",
+    description: "Follow the live graph and spot two violations.",
+    diagram: `<path d="M18 36Q40 36 52 18T90 10H160M52 18L90 27H160M18 36Q40 36 52 54T90 62H160M52 54L90 45H160"/><path class="blue" d="M18 36Q40 36 52 18L90 27H160"/><g class="blue"><circle cx="18" cy="36" r="4"/><circle cx="52" cy="18" r="4"/><circle cx="90" cy="27" r="4"/><circle cx="160" cy="27" r="5"/></g><g class="red"><circle cx="124" cy="45" r="4"/><circle cx="150" cy="62" r="4"/></g>`,
+  },
+  {
     mode: "?atlas",
     title: "Explore the full graph",
     description: "Zoom into branches across 262,144 states.",
