@@ -7,12 +7,12 @@ import { fields, record, show } from "./trace.ts";
 export const maxConditionFields = 96;
 export const maxConditionValues = 8;
 
-export const maxConditionTerms = 6;
+export const maxConditionTerms = 8;
 type Mode = "standard" | "wide";
 
 export type Term = { field: string; value: string; op?: "<=" | ">=" };
 export type Group = { terms: (Term | Group)[]; join?: "OR" };
-type Condition = Group & {
+export type Condition = Group & {
   passing: number;
   failing: number;
 };
@@ -262,7 +262,10 @@ function search(
   mode: Mode,
 ) {
   const leafLimit = mode === "wide" ? 96 : 48;
-  const groupLimit = mode === "wide" ? 384 : 160;
+  const groupLimit = Math.min(
+    mode === "wide" ? 384 : 160,
+    Math.max(mode === "wide" ? 160 : 64, leaves.length * 8),
+  );
   const split = Math.ceil(passing / 32);
   const mask = new Uint32Array(split + Math.ceil(failing / 32));
   let best: Condition | undefined;
@@ -300,7 +303,26 @@ function search(
     const by = (score: typeof raw) => (a: Candidate, b: Candidate) =>
       score(a) - score(b) || a.cost - b.cost;
     const selected = new Set(items.sort(by(raw)).slice(0, limit / 2));
-    for (const item of items.sort(by(balanced))) {
+    items.sort(by(balanced));
+    if (items.length > limit) {
+      const addPasses = passing <= failing;
+      const start = addPasses ? 0 : split;
+      const end = addPasses ? split : mask.length;
+      const covered = new Uint32Array(end - start);
+      if (!addPasses && failing % 32)
+        covered[covered.length - 1] = ~0 << (failing % 32);
+      for (const item of items) {
+        let adds = false;
+        for (let i = start; i < end; i++) {
+          const bits = addPasses ? item.mask[i] : ~item.mask[i];
+          if (bits & ~covered[i - start]) adds = true;
+          covered[i - start] |= bits;
+        }
+        if (adds) selected.add(item);
+        if (selected.size >= limit * 0.75) break;
+      }
+    }
+    for (const item of items) {
       selected.add(item);
       if (selected.size >= limit) break;
     }

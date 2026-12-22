@@ -358,6 +358,7 @@ test("wide search retains useful leaves behind dozens of tempting distractors", 
     row(-1),
     ...Array.from({ length: 60 }, (_, i) => row(i + 1)),
   ];
+  assert.equal(passingCondition(samples(...rows), failed, passed), undefined);
   const condition = passingCondition(
     samples(...rows),
     failed,
@@ -368,3 +369,52 @@ test("wide search retains useful leaves behind dozens of tempting distractors", 
   for (const [state, to] of rows)
     assert.equal(matches(condition, state), Boolean(to));
 });
+
+for (const predicate of [
+  (a, b, c, d, e, f, g) => a && (b || c) && (d || e) && (f || g),
+  (a, b, c, d, e, f, g, h) => (a && b) || (c && d) || (e && f) || (g && h),
+]) {
+  test("recovers " + predicate + " among distracting inputs", () => {
+    let seed = 42;
+    const rows = Array.from({ length: 2 ** predicate.length }, (_, bits) => {
+      const noise = Object.fromEntries(
+        Array.from({ length: 36 }, (_, i) => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return ["n" + i, seed < 0x20000000];
+        }),
+      );
+      const values = Array.from({ length: predicate.length }, (_, i) =>
+        Boolean(bits & (1 << i)),
+      );
+      const state = Object.fromEntries(
+        values.map((v, i) => ["abcdefgh"[i], v]),
+      );
+      return [{ ...noise, ...state }, Number(predicate(...values))];
+    });
+    const selected = rows.findIndex(([, to]) => to);
+    [rows[1], rows[selected]] = [rows[selected], rows[1]];
+    const condition = passingCondition(samples(...rows), failed, passed);
+    assert.equal(condition?.passing, rows.filter(([, to]) => to).length);
+    for (const [state, to] of rows)
+      assert.equal(matches(condition, state), Boolean(to));
+  });
+}
+
+for (const rareOutcome of [0, 1]) {
+  test("keeps a branch for overlooked rows with outcome " + rareOutcome, () => {
+    const rows = Array.from({ length: 161 }, (_, i) => {
+      const noise = Object.fromEntries(
+        Array.from({ length: 56 }, (_, n) => ["n" + n, i < 60 || i === 64 + n]),
+      );
+      return [
+        { ...noise, rare: i >= 60 && i < 64 },
+        i < 64 ? rareOutcome : 1 - rareOutcome,
+      ];
+    });
+    const swap = 1 - rareOutcome;
+    [rows[swap], rows[160]] = [rows[160], rows[swap]];
+    const condition = passingCondition(samples(...rows), failed, passed);
+    for (const [state, to] of rows)
+      assert.equal(matches(condition, state), Boolean(to));
+  });
+}
