@@ -290,9 +290,15 @@ Open `?avoid` or choose **Find passing path** in a violation reached by a transi
 
 ![The second review changes the condition that blocked a safe release](docs/avoidance.png)
 
-**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups of up to four terms. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
+**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups of up to six terms. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
 
-The search considers up to 32 scalar fields, starting with changed inputs, and up to eight observed passing values per field. For expressions of three or four terms, it keeps up to 24 distinct single comparisons and 128 intermediate results per size, favoring fewer misclassified transitions. It can miss a useful condition, and unexplored states can contradict a suggestion.
+Open `?infer` or choose **Infer a release rule** in Examples. A release needs a signature, a review or emergency approval, and a test or waiver. Select another path to see which checks satisfy each group. The rule covers all nine passing releases and excludes all 23 failures.
+
+![Five checks grouped into a release rule with the selected inputs highlighted](docs/inference.png)
+
+**Search wider** retries with more combinations. The previous suggestion stays visible while the search runs. You can cancel or switch paths. Returning to a path in the same panel restores its completed result.
+
+Fukan considers up to 96 scalar fields, starting with changed inputs, and up to eight observed passing values per field. It tests pairs and builds longer expressions from a shortlist. To keep rare outcomes visible, it ranks candidates both by total mistakes and by error rates within each outcome. The standard search keeps up to 48 single comparisons and 160 groups per size. **Search wider** raises those limits to 96 and 384. Both searches can miss useful rules. Unexplored states can contradict a suggestion.
 
 **Inspect inputs** opens the proposed path one step before the action. Expand the middle of a long path to see each transition.
 

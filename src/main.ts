@@ -1,6 +1,7 @@
 import invoices from "../examples/failures.qnt?raw";
 import approval from "../examples/approval.qnt?raw";
 import billing from "../examples/billing.qnt?raw";
+import deploy from "../examples/deploy.qnt?raw";
 import access from "../examples/access.qnt?raw";
 import reserve from "../examples/future.qnt?raw";
 import release from "../examples/release.qnt?raw";
@@ -691,6 +692,7 @@ const exampleModels = [
   release,
   reserve,
   access,
+  deploy,
   billing,
   approval,
   invoices,
@@ -955,6 +957,10 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?infer": (session) => {
+      el("check-result").click();
+      session.showAvoidance(2);
+    },
     "?rank": (session) => {
       session.followLabel("guest");
       session.followLabel("enter");
@@ -1064,6 +1070,7 @@ function demo(mode = "") {
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
+      "?infer": [deploy, "deploy.qnt", 3, "allowed"],
       "?rank": [access, "access.qnt", 3, "permitted"],
       "?future": [reserve, "future.qnt", 5, "covered"],
       "?avoid": [release, "release.qnt", 4, "safeRelease"],
@@ -1403,6 +1410,7 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?infer",
     "?rank",
     "?future",
     "?avoid",

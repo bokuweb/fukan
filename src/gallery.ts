@@ -3,6 +3,12 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?infer",
+    title: "Infer a release rule",
+    description: "Find a five-part condition across 32 release decisions.",
+    diagram: `<path d="M22 36H148M22 12H60L86 36L60 60H22M86 12H106L130 36L106 60H86"/><g class="blue"><circle cx="22" cy="12" r="7"/><circle cx="22" cy="60" r="7"/><circle cx="22" cy="36" r="7"/><circle cx="86" cy="12" r="7"/><circle cx="86" cy="60" r="7"/></g><g class="green"><circle cx="150" cy="36" r="13"/><path d="M144 36L149 41L157 31"/></g>`,
+  },
+  {
     mode: "?rank",
     title: "Rank passing paths",
     description: "See who can stay inside after their escort leaves.",
