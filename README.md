@@ -290,13 +290,17 @@ Open `?avoid` or choose **Find passing path** in a violation reached by a transi
 
 ![The second review changes the condition that blocked a safe release](docs/avoidance.png)
 
+**Suggested condition** compares inputs before the same action. Fukan tries one equality first, then two joined by AND. It checks the first 32 changed scalar fields in name order. The suggestion must match the selected path and exclude every comparable failing transition in the map. Among equally short conditions, Fukan prefers the one that matches more passing transitions. Unexplored states can still contradict it.
+
+**Inspect inputs** opens the proposed path one step before the action. Expand the middle of a long path to see each transition.
+
 Fukan keeps as much of the path as possible and searches breadth first from each fork. It shows up to three passing routes. With source evidence, the final action must match a single known branch. Without it, matching uses action labels alone. If no match is known, a suggested fork only passes the next check.
 
 On a partial map with a runnable model, **Search deeper** expands up to 32 reachable passing states at a time. It stops at the first match or when it runs out of expandable states. The check covers the detour through the selected action. Earlier violations and later steps remain outside that claim.
 
 ### Overlay failure graphs
 
-Open `?overlay` or choose **Overlay graphs** when two or three compared failures have traceable inputs. Both carts use a fee of 6. Select the changed total to compare 22 with 25 and jump to the charge on either path. **Differences** dims shared dependencies. **Replay** follows the flow from inputs to the failed check when motion is enabled.
+Open `?overlay` or choose **Overlay graphs** when two or three compared failures have traceable inputs. Both carts use a fee of 6. Select the changed total to compare 22 with 25 and jump to the charge on either path. **Differences** dims shared dependencies and selects the first changed value. Use the previous and next buttons to visit changed values and then path-only inputs. With either button focused, use the left and right arrow keys to move through the list. **Replay** follows the flow from inputs to the failed check when motion is enabled.
 
 ![Overlaid dependency graphs with a shared fee, separate carts and different totals](docs/overlay.png)
 
