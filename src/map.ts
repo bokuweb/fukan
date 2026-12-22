@@ -578,21 +578,41 @@ export function drawMap(
   }
   let spread = false;
   function edgeAt(i: number) {
-    const e = positions.edges[i];
-    if (!spread) return e;
+    if (!spread) return positions.edge(i);
     const { from, to } = space.edges[i];
     const a = nodes()[from],
       b = nodes()[to];
-    if (from === to)
+    if (from === to) {
+      const e = positions.edge(i);
       return {
         x: e.x + a.x - positions.nodes[from].x,
         y: e.y + a.y - positions.nodes[from].y,
         points: [],
       };
+    }
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, points: [a, b] };
   }
-  let bounds: { left: number; right: number; top: number; bottom: number }[] =
-    [];
+  let bounds = new Float64Array();
+  function measureEdges() {
+    bounds = new Float64Array(space.edges.length * 4);
+    for (let i = 0; i < space.edges.length; i++) {
+      const { x, y, points } = positions.edge(i);
+      let left = x,
+        right = x,
+        top = y,
+        bottom = y;
+      for (const point of points) {
+        left = Math.min(left, point.x);
+        right = Math.max(right, point.x);
+        top = Math.min(top, point.y);
+        bottom = Math.max(bottom, point.y);
+      }
+      bounds[i * 4] = left;
+      bounds[i * 4 + 1] = top;
+      bounds[i * 4 + 2] = right;
+      bounds[i * 4 + 3] = bottom;
+    }
+  }
   let moving: number | undefined;
   let highlighted: number | undefined;
   let located: ReadonlySet<number> = new Set();
@@ -669,7 +689,7 @@ export function drawMap(
     if (compact && !gpu && !lines.hasAttribute("d")) {
       lines.setAttribute(
         "d",
-        positions.edges
+        space.edges
           .map((_, i) => {
             const e = edgeAt(i);
             return e.points.length
@@ -720,7 +740,7 @@ export function drawMap(
       }
     }
     function syncEdge(i: number) {
-      const b = bounds[i];
+      const offset = i * 4;
       const link = links.get(i);
       const { from, to } = space.edges[i];
       if (
@@ -729,10 +749,10 @@ export function drawMap(
         focused === link?.tag ||
         (compact
           ? currentEdges.has(i)
-          : b.left <= right &&
-            b.top <= bottom &&
-            b.right >= left &&
-            b.bottom >= top &&
+          : bounds[offset] <= right &&
+            bounds[offset + 1] <= bottom &&
+            bounds[offset + 2] >= left &&
+            bounds[offset + 3] >= top &&
             (!dense ||
               from === current ||
               currentEdges.has(i) ||
@@ -761,7 +781,8 @@ export function drawMap(
         if (id !== undefined) syncEdge(id);
     } else {
       positions.nodes.forEach((_, i) => syncNode(i));
-      bounds.forEach((_, i) => syncEdge(i));
+      if (!bounds.length) measureEdges();
+      space.edges.forEach((_, i) => syncEdge(i));
     }
   }
   function placeLink({ path, tag }: ReturnType<typeof makeLink>, i: number) {
@@ -832,16 +853,7 @@ export function drawMap(
         sample.offsetHeight,
         accelerated,
       );
-      bounds = positions.edges.map((edge) => {
-        const xs = [edge.x, ...edge.points.map((p) => p.x)],
-          ys = [edge.y, ...edge.points.map((p) => p.y)];
-        return {
-          left: Math.min(...xs),
-          right: Math.max(...xs),
-          top: Math.min(...ys),
-          bottom: Math.max(...ys),
-        };
-      });
+      bounds = new Float64Array();
       gpu?.dispose();
       gpu = undefined;
       lines.removeAttribute("d");
@@ -899,9 +911,10 @@ export function drawMap(
       width: graph.graph().width!,
       height: graph.graph().height!,
       nodes: space.nodes.map((_, i) => graph.node(String(i))),
-      edges: space.edges.map(({ from, to }, i) =>
-        graph.edge(String(from), String(to), String(i)),
-      ),
+      edge(i: number) {
+        const { from, to } = space.edges[i];
+        return graph.edge(String(from), String(to), String(i));
+      },
     };
   }
   if (!large) {

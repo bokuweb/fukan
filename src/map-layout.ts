@@ -50,23 +50,53 @@ export function layers(
   const stride = vertical ? height + 84 : width + 158;
   const span = leaves * breadth;
   const length = levels.length * stride;
+  const position = (slots: number[]) =>
+    space.nodes.map(({ depth }, i) => {
+      const advance = stride * (depth + 0.5);
+      const cross = slots[i] * breadth;
+      return vertical
+        ? { x: cross, y: advance, width, height }
+        : { x: advance, y: cross, width, height };
+    });
+  const nodes = position(slots);
+  const branches = original && position(original);
+  return {
+    levels,
+    branches,
+    nodes,
+    edge: routes(
+      space.edges,
+      nodes,
+      vertical,
+      stride,
+      breadth,
+      (vertical ? height : width) / 2,
+    ),
+    width: vertical ? span : length,
+    height: vertical ? length : span,
+  };
+}
+
+type Point = { x: number; y: number };
+function routes(
+  edges: Space["edges"],
+  nodes: Point[],
+  vertical: boolean,
+  stride: number,
+  breadth: number,
+  half: number,
+) {
   const point = (advance: number, cross: number) =>
     vertical ? { x: cross, y: advance } : { x: advance, y: cross };
-  const centers = space.nodes.map(({ depth }, i) => ({
-    advance: stride * (depth + 0.5),
-    cross: slots[i] * breadth,
-  }));
-  const nodes = centers.map(({ advance, cross }) => ({
-    ...point(advance, cross),
-    width,
-    height,
-  }));
-  const groups = centers.map(() => 0);
-  const indices = space.edges.map(({ from }) => groups[from]++);
-  const half = (vertical ? height : width) / 2;
-  const edges = space.edges.map(({ from, to }, i) => {
-    const a = centers[from],
-      b = centers[to];
+  const groups = new Uint32Array(nodes.length);
+  const indices = new Uint32Array(edges.length);
+  edges.forEach(({ from }, i) => (indices[i] = groups[from]++));
+  const center = ({ x, y }: Point) =>
+    vertical ? { advance: y, cross: x } : { advance: x, cross: y };
+  return (i: number) => {
+    const { from, to } = edges[i];
+    const a = center(nodes[from]),
+      b = center(nodes[to]);
     const delta = (indices[i] - (groups[from] - 1) / 2) * (vertical ? 108 : 34);
     if (from === to)
       return { ...point(a.advance, a.cross + breadth / 2 + 18), points: [] };
@@ -103,19 +133,5 @@ export function layers(
         point(b.advance - half, b.cross),
       ],
     };
-  });
-  const branches =
-    original &&
-    nodes.map((node, i) => ({
-      ...node,
-      ...point(centers[i].advance, original[i] * breadth),
-    }));
-  return {
-    levels,
-    branches,
-    nodes,
-    edges,
-    width: vertical ? span : length,
-    height: vertical ? length : span,
   };
 }

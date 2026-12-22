@@ -116,3 +116,37 @@ test("a scheduled pause survives snapshot restore and Finish here keeps the part
   await page.locator("#edit-search").click();
   await expect(page.locator("#target-value")).toHaveValue("42");
 });
+
+test("live layers grow on mobile and cancelling preserves the original graph", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/?atlas");
+  const original = "7 states · 6 transitions";
+  await expect(page.locator("#summary")).toHaveText(original);
+  await page.locator("#run-search").click();
+  const plot = page.locator("#live-search");
+  await expect(plot).toBeVisible();
+  const first = await plot.locator("strong").innerText();
+  await expect(plot.locator("strong")).not.toHaveText(first);
+  await expect(plot.getByRole("img")).toHaveAccessibleName(/States by depth/);
+  const frame = await plot.evaluate((el) => ({
+    states: el.querySelector("strong")!.innerText,
+    layers: Array.from(el.querySelectorAll("i"), (bar) => bar.title),
+  }));
+  const count = (text: string) => Number(text.replace(/\D/g, ""));
+  expect(
+    frame.layers.reduce((sum, layer) => sum + count(layer.split("·")[1]), 0),
+  ).toBe(count(frame.states));
+  const cancel = page.locator("#recheck").getByText("Cancel");
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await cancel.click();
+  await expect(plot).toBeHidden();
+  await expect(page.locator("#summary")).toHaveText(original);
+  await page.locator("#target").click();
+  await page.locator("#pause-first").check();
+  await page.locator("#run-search").click();
+  await expect(page.locator("#checkpoint")).toContainText("16 expanded");
+  await expect(page.locator("#summary")).toContainText("39 states");
+});
