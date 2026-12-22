@@ -613,3 +613,53 @@ test("skips conflicting values and counts repeated passes in a single field", ()
       state.x !== 0 && state.x !== "blocked",
     );
 });
+
+for (const kind of ["labels", "ranges"]) {
+  test(
+    "recovers " + kind + " that depend on a second field beyond eight values",
+    () => {
+      const rows = Array.from({ length: 24 }, (_, i) => {
+        const x = kind === "labels" ? "id" + i : i;
+        const enabled = (kind === "labels" ? i : Math.floor(i / 3)) % 2 === 0;
+        return [
+          [{ x, enabled: !enabled }, 0],
+          [{ x, enabled }, 1],
+        ];
+      }).flat();
+      const condition = passingCondition(samples(...rows), failed, passed);
+      assert.equal(condition?.passing, 24);
+      for (const [state, to] of rows)
+        assert.equal(matches(condition, state), Boolean(to));
+    },
+  );
+}
+
+test("omits ambiguous pairs while keeping repeated passing pairs and the selected branch", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => {
+    const x = "id" + i;
+    const enabled = i % 2 === 0;
+    return [
+      [{ x, enabled: !enabled }, 0],
+      [{ x, enabled }, 1],
+    ];
+  }).flat();
+  rows.push([rows[3][0], 0], rows[1]);
+  const condition = passingCondition(samples(...rows), failed, passed);
+  assert.equal(condition?.passing, 12);
+  for (const [state, to] of rows)
+    assert.equal(matches(condition, state), Boolean(to) && state.x !== "id1");
+});
+
+test("a rounded JSON integer cannot become a guard accepting an exact ITF failure", () => {
+  const rows = Array.from({ length: 24 }, (_, i) => {
+    const x = i === 0 ? 9007199254740992 : "id" + i;
+    const enabled = i % 2 === 0;
+    return [
+      [{ x, enabled: !enabled }, 0],
+      [{ x, enabled }, 1],
+    ];
+  }).flat();
+  rows.push([{ x: { "#bigint": "9007199254740992" }, enabled: true }, 0]);
+  const condition = passingCondition(samples(...rows), failed, passed);
+  assert.equal(condition, undefined);
+});
