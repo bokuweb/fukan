@@ -129,7 +129,7 @@ Open **Examples → Expand one branch** or append `?frontier` to the local URL. 
 
 For your own model, choose **Run Quint** and load the model files. **Start small** explores one step. **Explore** searches breadth first up to **Max steps**. Both start with at most 128 states and 256 transitions. Look for a plus sign on states you can expand. **Find a state** filters by frontier or known invariant violations and follows a shortest discovered path to your selection.
 
-Manual expansion can grow the map to 16,384 states, 32,768 transitions or depth 100. Each request allows 8,192 evaluations and up to 128 attempts per alternative at each state. **Partial** means some branches may remain unexplored. A state at a cutoff may still have successors. Exploration does not prove invariants.
+Manual expansion can grow the map to 65,536 states, 131,072 transitions or depth 100. Each request allows 8,192 evaluations and up to 128 attempts per alternative at each state. **Partial** means some branches may remain unexplored. A state at a cutoff may still have successors. Exploration does not prove invariants.
 
 ## Search by condition
 
@@ -141,7 +141,7 @@ Use **Target** on a live map to choose a field and value. Integers support all s
 
 Search checks all known states first, including other branches and initial states. It then expands one state at a time. **Breadth first** picks the shallowest eligible state. **Depth first** picks the deepest. Ties go to the lowest state ID. The numbers illustrate the order on a fresh binary tree.
 
-Set a budget of 1 to 16,384 expansions. **Continue** spends another budget on the remaining frontier. **Cancel** discards the current request. A budget stop or cutoff leaves some states unchecked. Save with source to replay the completed expansions in order.
+Set a budget of 1 to 65,536 expansions. **Continue** spends another budget on the remaining frontier. **Cancel** discards the current request. A budget stop or cutoff leaves some states unchecked. Save with source to replay the completed expansions in order.
 
 ### Pause and resume
 
@@ -153,15 +153,17 @@ During a longer run, **Pause** keeps the next completed group of 16 expansions. 
 
 To resume after a reload, choose **Save with source** or select **Include Quint source** before saving a named snapshot. Open the file or restore the snapshot and choose **Resume**. Fukan replays the saved expansion order before continuing. Source-free copies keep the explored map and validation history only.
 
-Open **Examples → Search 4,096 states** or `?large` and choose **Search** to reach S4095 at depth 12. The tree is still partial at that point. Older source sessions that stopped mid-expansion at the previous limits (1,024 or 4,096 states and 2,048 or 8,192 transitions) replay the capped batch at its original limit. Later expansions use the larger limits.
+Open **Examples → Search 4,096 states** or `?large` and choose **Search** to reach S4095 at depth 12. The tree is still partial at that point. Older source sessions that stopped mid-expansion at the previous limits (1,024, 4,096 or 16,384 states with twice as many transitions) replay the capped batch at its original limit. Later expansions use the larger limits.
 
-Open **Examples → Explore the full graph** or `?atlas`, then choose **Search → Full graph → Violation**. Select S8190 or S16382 to inspect the path to that violation. This example discovers 16,384 states and stops with branches still unexplored.
+Open **Examples → Explore the full graph** or `?atlas`, then choose **Search → Full graph → Violation**. Select S32766 or S65534 to inspect the path to that violation. This example discovers 65,536 states and stops with branches still unexplored.
 
 **Full graph** appears on maps and snapshot comparisons with more than 24 states or 48 transitions. It groups discovered states by depth and status. Larger dots represent more states and thicker curves represent more transitions. Select a dot to browse its members, filter by status or search by state ID or value. In a comparison, selecting a result centers the overlay without changing the active session.
 
-![Two violations among 16,384 discovered states](docs/full-graph.png)
+Select a group and press **+** to split it into smaller groups. Faded dots show states one transition away. The totals and search now cover this view. Press **−** to return to the previous selection and filters, or **Reset zoom** to return to the initial state in the full graph.
 
-Large maps draw cards near the viewport and switch to a compact SVG at low zoom. Select a block or a search result to read its state at normal scale. To compare two production previews, run `node scripts/benchmark-map.mjs <baseline-url> <candidate-url>`. It measures the last expansion from 2,063 to 4,096 states and checks that S4095 can be selected. Append `16384` to measure the last expansion from 8,255 to 16,384 when both versions support it.
+![Second zoom level with adjacent states at depths 14 and 16](docs/full-graph.png)
+
+Large maps draw cards near the viewport and switch to a compact SVG at low zoom. Select a block or a search result to read its state at normal scale. To compare two production previews, run `node scripts/benchmark-map.mjs <baseline-url> <candidate-url>`. It measures the last expansion from 2,063 to 4,096 states and checks that S4095 can be selected. Append `16384` to measure the last expansion from 8,255 to 16,384 when both versions support it. Use `65536` for the step from 57,407 to 65,536.
 
 ### Combine conditions
 
@@ -338,7 +340,9 @@ Open `?infer` or choose **Infer a release rule** in Examples. A release needs a 
 
 **Search wider** retries with more combinations. When there are more than 96 fields, it prioritizes fields that distinguish failing states from the selected pass before applying the cutoff. It also checks for mandatory comparisons before pruning short rules. The previous suggestion stays visible while the search runs. You can cancel or switch paths. Returning to a path in the same panel restores its completed result.
 
-Fukan considers up to 96 scalar fields, starting with changed inputs. When a field has more than eight distinct passing values, Fukan also builds a single-field rule from all observed integer ranges and labels that exclude observed failures, up to 96 terms. The mixed-field search samples up to eight passing values per field. For integer fields, it groups passing values into ranges separated by observed failures. It prioritizes the endpoints of ranges with the most passing examples when filling remaining slots. It tests pairs and builds longer expressions from a shortlist. The shortlist balances total mistakes against error rates for passes and failures. When candidates compete for space, Fukan reserves room for comparisons that cover previously missed passes or exclude previously missed failures, whichever outcome is rarer. The number of distinct comparison results sets the group budget. Standard search keeps up to 48 single comparisons and 64–160 groups per size. **Search wider** raises those limits to 96 and 160–384. Beyond twelve terms, each step adds one comparison or a pair and retains up to 48 groups in standard mode or 96 in wide mode. Search stops when two successive sizes fail to reduce classification errors or improve passing coverage of a separating rule, with a ceiling of 96 terms. When individual failures each force a specific check, Fukan can combine those checks directly if they cover every pass and exclude every failure. Both searches can miss useful rules. Unexplored states can contradict a suggestion.
+Fukan considers up to 96 scalar fields, starting with changed inputs. When a field has more than eight distinct passing values, Fukan also builds a single-field rule from all observed integer ranges and labels that exclude observed failures, up to 96 terms. The general search samples up to eight passing values per field. If some passes remain uncovered, Fukan also tries up to 12 field pairs (32 with **Search wider**). It splits on a field with 2–48 passing values, then finds ranges or labels for a second field with more than eight values within the original passing set. This can recover rules where the same label succeeds or fails depending on a flag. Use ITF `#bigint` for exact integers outside the JavaScript safe range. Fukan skips unsafe JSON integers during inference.
+
+For integer fields, it groups passing values into ranges separated by observed failures. It prioritizes the endpoints of ranges with the most passing examples when filling remaining slots. It tests pairs and builds longer expressions from a shortlist. The shortlist balances total mistakes against error rates for passes and failures. When candidates compete for space, Fukan reserves room for comparisons that cover previously missed passes or exclude previously missed failures, whichever outcome is rarer. The number of distinct comparison results sets the group budget. Standard search keeps up to 48 single comparisons and 64–160 groups per size. **Search wider** raises those limits to 96 and 160–384. Beyond twelve terms, each step adds one comparison or a pair and retains up to 48 groups in standard mode or 96 in wide mode. Search stops when two successive sizes fail to reduce classification errors or improve passing coverage of a separating rule, with a ceiling of 96 terms. When individual failures each force a specific check, Fukan can combine those checks directly if they cover every pass and exclude every failure. Both searches can miss useful rules. Unexplored states can contradict a suggestion.
 
 **Inspect inputs** opens the proposed path one step before the action. Expand the middle of a long path to see each transition.
 
@@ -382,7 +386,7 @@ Close the report and choose **Validation history** in the inspector. Each comple
 
 - **Review condition** reopens the recorded verdict alongside a suggestion computed on the current map.
 - **Open counterexample** follows the recorded failure directly.
-- **Save session** includes the latest 512 rounds in the `.fukan.json` file. Open it to review them without Quint source. **Save with source** also lets you continue exploration after reopening.
+- **Save session** includes the latest 2,048 rounds in the `.fukan.json` file. Open it to review them without Quint source. **Save with source** also lets you continue exploration after reopening.
 
 ### Refine a rule against several counterexamples
 
