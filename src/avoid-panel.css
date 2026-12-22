@@ -119,7 +119,7 @@
     }
   }
 }
-#counterexample .avoid-condition {
+#counterexample :is(.avoid-condition, .condition-validation) {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -354,7 +354,7 @@
   color: var(--muted);
   font: 600 13px monospace;
 }
-#counterexample .avoid-condition {
+#counterexample :is(.avoid-condition, .condition-validation) {
   > .inference-tools {
     display: flex;
     flex: 0 1 auto;
@@ -398,5 +398,51 @@
 @keyframes inference-busy {
   to {
     transform: rotate(360deg);
+  }
+}
+
+#counterexample .condition-validation {
+  --tone: var(--accent);
+  &[data-status="risk"] {
+    --tone: var(--failure);
+  }
+  border-color: color-mix(in srgb, var(--tone) 34%, var(--surface));
+  border-inline-start: 4px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 5%, var(--surface));
+  strong {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--tone);
+    font-size: 14px;
+    svg {
+      flex: none;
+    }
+  }
+  .validation-path {
+    font-weight: 600;
+    color: var(--tone);
+  }
+  details {
+    font-size: 12px;
+    summary {
+      cursor: pointer;
+      color: var(--muted);
+    }
+    code {
+      display: block;
+      margin-top: 6px;
+      font-weight: 600;
+    }
+  }
+  .validation-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 16px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    span:last-child {
+      color: var(--tone);
+    }
   }
 }

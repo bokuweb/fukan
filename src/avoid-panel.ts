@@ -23,6 +23,7 @@ import type { Guard, Provenance } from "./provenance";
 import type { Route } from "./routes";
 import type { Space } from "./space";
 import { fields, show } from "./trace";
+import { canValidate, validateCondition, type Validation } from "./validation";
 import "./avoid-panel.css";
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -44,7 +45,7 @@ function leaves(test?: Guard): Guard[] {
 }
 function expressionView(
   group: Group,
-  inputs: Map<string, unknown>,
+  inputs?: Map<string, unknown>,
   nested = false,
 ) {
   const row = el("div", "", nested ? "avoid-group" : "avoid-expression");
@@ -62,7 +63,10 @@ function expressionView(
       "code",
       field + " " + (op === ">=" ? "≥" : op === "<=" ? "≤" : "=") + " " + value,
     );
-    if (group.join || nested || group.terms.some((t) => "terms" in t)) {
+    if (
+      inputs &&
+      (group.join || nested || group.terms.some((t) => "terms" in t))
+    ) {
       const matches = termMatches(term, inputs.get(field));
       label.dataset.matches = String(matches);
       label.ariaLabel =
@@ -87,24 +91,23 @@ export function avoidancePanel(
   failed: Route,
   data: Provenance | undefined,
   apply: (route: Route, step?: number) => void,
-  expand?: (candidate?: Route) => void,
+  expand?: (candidate?: Route, validation?: Validation) => void,
   selected?: Route,
+  validation?: Validation,
 ) {
   const result = findAvoidance(space, failed, data, selected);
   const panel = el("div", "", "avoid-panel");
   const target = space.edges[failed.edges.at(-1)!];
   const same = result.matches.length > 0;
   const routes = same ? result.matches : result.alternatives;
-  const active = selected
-    ? Math.max(
-        0,
-        routes.findIndex(
-          (r) =>
-            r.edges.length === selected.edges.length &&
-            r.edges.every((edge, i) => edge === selected.edges[i]),
-        ),
+  const selectedIndex = selected
+    ? routes.findIndex(
+        (r) =>
+          r.edges.length === selected.edges.length &&
+          r.edges.every((edge, i) => edge === selected.edges[i]),
       )
-    : 0;
+    : -1;
+  const validateMore = expand && canValidate(space) ? expand : undefined;
   const futures = routes.map((route) =>
     futureSafety(space, space.edges[route.edges.at(-1)!].to),
   );
@@ -220,10 +223,102 @@ export function avoidancePanel(
     worker = undefined;
   }
 
-  function inferenceCard(route: Route) {
+  function validationCard(route: Route, original: Validation) {
+    const { matched, missed, rejected, violations, witness } =
+      validateCondition(space, failed, data, original);
+    const card = el("div", "", "condition-validation");
+    card.role = "region";
+    card.ariaLabel = "Validation of the original condition";
+    const info = el("div");
+    const verdict = el(
+      "strong",
+      violations
+        ? "Original condition refuted"
+        : matched
+          ? "No counterexample found"
+          : "No new matches",
+    );
+    verdict.role = "status";
+    verdict.prepend(
+      icon(violations ? ShieldAlert : matched ? Search : CircleDashed),
+    );
+    if (violations) card.dataset.status = "risk";
+    info.append(
+      verdict,
+      el("small", "Original condition before " + target.label),
+      expressionView(original.condition),
+      el(
+        "small",
+        violations
+          ? "A newly explored failure satisfied the original condition."
+          : matched
+            ? "Only new transitions were tested. Other transitions may still fail."
+            : "No new transition for this action satisfied the condition.",
+      ),
+    );
+    const counts = el("div", "", "validation-counts");
+    counts.append(
+      el("span", "Passes · " + matched + " matched · " + missed + " excluded"),
+      el(
+        "span",
+        "Failures · " + violations + " matched · " + rejected + " excluded",
+      ),
+    );
+    info.append(counts);
+    card.append(info);
+    const tools = el("div", "", "inference-tools");
+    if (witness) {
+      const labels = witness.edges.map((id) => space.edges[id].label);
+      const path =
+        labels.length > 5 ? [labels[0], "…", ...labels.slice(-3)] : labels;
+      info.append(el("code", path.join(" → "), "validation-path"));
+      const before = (r: Route) =>
+        fields(space.nodes[space.edges[r.edges.at(-1)!].from].state);
+      const a = before(route),
+        b = before(witness);
+      const changes = [...new Set([...a.keys(), ...b.keys()])].filter(
+        (key) => show(a.get(key)) !== show(b.get(key)),
+      );
+      if (changes.length) {
+        const diff = el("details");
+        diff.open = changes.length <= 3;
+        diff.append(
+          el(
+            "summary",
+            "Inputs · passing path → counterexample (" + changes.length + ")",
+          ),
+        );
+        for (const key of changes)
+          diff.append(
+            el(
+              "code",
+              key + "  " + show(a.get(key)) + " → " + show(b.get(key)),
+            ),
+          );
+        info.append(diff);
+      }
+      const open = el("button", "Open counterexample");
+      open.onclick = () => apply(witness);
+      tools.append(open);
+    }
+    if (validateMore) {
+      const more = el("button", "Continue validation");
+      more.onclick = () => validateMore(route, original);
+      tools.append(more);
+    }
+    if (tools.childElementCount) card.append(tools);
+    return card;
+  }
+
+  function inferenceCard(route: Route, validating: boolean) {
     const card = el("div", "", "avoid-condition");
     const info = el("div");
-    const heading = el("strong", "Suggested condition before " + target.label);
+    const heading = el(
+      "strong",
+      (validating
+        ? "Expanded map · Suggestion before "
+        : "Suggested condition before ") + target.label,
+    );
     const content = el("div", "", "inference-result");
     const status = el("small", "", "inference-status");
     status.role = "status";
@@ -232,7 +327,11 @@ export function avoidancePanel(
     inspect.onclick = () => apply(route, route.edges.length - 1);
     const action = el("button");
     const tools = el("div", "", "inference-tools");
-    tools.append(action, inspect);
+    const validate = el("button", "Validate beyond map");
+    validate.prepend(icon(Search));
+    validate.title = "Check this condition on newly explored transitions";
+    validate.hidden = true;
+    tools.append(action, inspect, validate);
     info.append(heading, content, status);
     card.append(info, tools);
 
@@ -240,6 +339,11 @@ export function avoidancePanel(
       const result = cache.get(route);
       const condition = result?.condition;
       content.replaceChildren();
+      if (condition && validateMore && !validating) {
+        validate.hidden = false;
+        validate.onclick = () =>
+          validateMore(route, { condition, edgeStart: space.edges.length });
+      }
       if (condition) {
         const from = space.edges[route.edges.at(-1)!].from;
         const { passing, failing } = condition;
@@ -384,7 +488,10 @@ export function avoidancePanel(
     }
     detail.append(trail(failed, false), trail(route, true));
     if (same) {
-      detail.append(inferenceCard(route));
+      const original =
+        index === Math.max(0, selectedIndex) ? validation : undefined;
+      if (original) detail.append(validationCard(selected ?? route, original));
+      detail.append(inferenceCard(route, !!original));
       const { visited, limited, witness, frontier } = futures[index];
       const future = el("div", "", "avoid-future");
       future.dataset.status = witness ? "risk" : limited ? "partial" : "clear";
@@ -571,6 +678,6 @@ export function avoidancePanel(
     );
     detail.append(footer);
   }
-  if (routes.length) preview(active);
+  if (routes.length) preview(Math.max(0, selectedIndex));
   return { panel, dispose };
 }
