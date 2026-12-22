@@ -37,6 +37,7 @@ type Request =
       maxSteps: number;
       explore?: boolean;
       expansions?: number[][];
+      legacyLimitBatch?: number;
       strategy?: Strategy;
       avoid?: Route;
       future?: Route;
@@ -221,7 +222,8 @@ function run(request: Request) {
         checkStart: def ? range(def).start : undefined,
       },
     });
-    for (const ids of request.expansions ?? []) expandFrontier(ids);
+    for (const [i, ids] of (request.expansions ?? []).entries())
+      expandFrontier(ids, i === request.legacyLimitBatch);
     resume = async (action) => {
       if ("strategy" in action) {
         const { strategy } = action;

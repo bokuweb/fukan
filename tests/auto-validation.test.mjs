@@ -58,3 +58,12 @@ test("distinguishes missing matches, incomplete exploration and clean evidence",
   assert.equal((await run(1, () => 1, true)).summary.reason, "limited");
   assert.equal((await run(1, () => 1)).summary.reason, "exhausted");
 });
+
+test("a full automatic run fits in the saved history even beyond round 50", async () => {
+  const { maxValidations } = await import("../src/validation.ts");
+  const { rounds, summary } = await run(4092, () => 1);
+  assert.equal(summary.reason, "exhausted");
+  assert.equal(rounds.length, 128);
+  assert.ok(rounds.length <= maxValidations);
+  assert.equal(rounds.at(-1).eligible.length, 4092);
+});

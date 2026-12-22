@@ -1,0 +1,179 @@
+#autosave-dialog #session-diff:has(.state-overlay) {
+  width: min(720px, 94vw);
+  .pair {
+    margin: 14px 0;
+  }
+}
+#session-diff .state-overlay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+  .added {
+    --tone: var(--positive);
+  }
+  .removed {
+    --tone: var(--failure);
+  }
+  .shared {
+    --tone: var(--muted);
+  }
+  .overlay-head strong {
+    font-size: 14px;
+  }
+  button[aria-pressed="true"] {
+    background: var(--tint);
+    color: var(--accent);
+    border-color: var(--active-line);
+  }
+  .graph-key {
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .graph-key span,
+  .graph-edges button {
+    font-size: 11px;
+    font-weight: 550;
+    color: var(--tone, var(--text));
+    border: 0;
+    background: color-mix(
+      in srgb,
+      var(--tone, var(--muted)) 8%,
+      var(--surface)
+    );
+    border-radius: 6px;
+    padding: 6px 8px;
+  }
+  .graph-canvas {
+    display: block;
+    overflow: auto;
+    max-height: 352px;
+    background:
+      radial-gradient(var(--line) 0.8px, transparent 1px) 0 0/14px 14px,
+      var(--canvas);
+    border-radius: 10px;
+    border: 1px solid var(--line);
+  }
+  .graph-plot {
+    position: relative;
+    display: block;
+    margin: auto;
+    svg {
+      position: absolute;
+      inset: 0;
+    }
+    path {
+      fill: none;
+      stroke: var(--tone);
+      stroke-width: 1.7;
+    }
+    path.removed {
+      stroke-dasharray: 5 3;
+    }
+    path.lit {
+      stroke: var(--accent);
+      stroke-width: 3;
+      opacity: 1;
+    }
+    path.shared:not(.lit) {
+      opacity: 0.6;
+    }
+    button {
+      position: absolute;
+      width: 112px;
+      height: 46px;
+      display: grid;
+      align-content: center;
+      gap: 3px;
+      text-align: left;
+      justify-content: stretch;
+      color: var(--text);
+      border: 1px solid color-mix(in srgb, var(--tone) 60%, var(--line));
+      border-radius: 9px;
+      background: var(--surface);
+      box-shadow: 0 2px 4px #0000000a;
+      span {
+        font-size: 10px;
+        color: var(--tone);
+        font-weight: 650;
+      }
+      strong,
+      span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      &:hover {
+        background: var(--control);
+      }
+      &.removed {
+        border-style: dashed;
+      }
+      &.added,
+      &.removed {
+        background: color-mix(in srgb, var(--tone) 7%, var(--surface));
+      }
+      &[aria-pressed="true"] {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+    }
+  }
+  .graph-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    button {
+      font-size: 18px;
+    }
+    select {
+      min-width: 0;
+      font-size: 12px;
+    }
+  }
+  .graph-info {
+    display: block;
+    max-height: 94px;
+    overflow: auto;
+    color: var(--text);
+    font:
+      12px/1.6 ui-monospace,
+      monospace;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--control);
+  }
+  .graph-edges {
+    justify-content: flex-start;
+    gap: 5px;
+    button {
+      max-width: 100%;
+      white-space: normal;
+      text-align: left;
+    }
+    button:hover {
+      text-decoration: underline;
+    }
+  }
+  .graph-edges:empty {
+    display: none;
+  }
+}
+#session-diff .graph-host {
+  display: block;
+}
+#session-diff .state-overlay input[type="search"] {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  #autosave-dialog #session-diff .state-overlay .graph-plot button {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+}

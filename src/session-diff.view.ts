@@ -1,3 +1,4 @@
+import { overlayView } from "./state-overlay.view";
 import { sessionDiff } from "./session-diff";
 import type { Session } from "./session";
 
@@ -17,6 +18,7 @@ export function compareSnapshots(
       <button type="button">Swap</button>
       <label>After<select aria-label="After"></select><small></small></label>
     </div>
+    <div class="graph-host"></div>
     <article aria-live="polite"></article>`;
   dialog.append(panel);
   const [before, after] = panel.querySelectorAll("select");
@@ -34,8 +36,7 @@ export function compareSnapshots(
               (i + 1) +
               " " +
               label +
-              " · " +
-              new Date(time).toLocaleString(),
+              (time ? " · " + new Date(time).toLocaleString() : ""),
             String(i),
           ),
       ),
@@ -54,6 +55,8 @@ export function compareSnapshots(
     left.textContent = describe(a);
     right.textContent = describe(b);
     result.replaceChildren();
+    const host = panel.querySelector(".graph-host")!;
+    host.replaceChildren();
     if (before.value === after.value) {
       result.textContent = "Choose two different snapshots.";
       return;
@@ -61,6 +64,7 @@ export function compareSnapshots(
     let diff;
     try {
       diff = sessionDiff(a, b);
+      host.append(overlayView(a.space, b.space));
     } catch {
       result.textContent =
         "Cannot read the selected values. Choose another snapshot.";

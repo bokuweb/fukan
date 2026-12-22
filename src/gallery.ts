@@ -3,6 +3,18 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?snapshots",
+    title: "Overlay saved maps",
+    description: "Compare two checkouts and follow changed branches.",
+    diagram: `<path d="M21 36H78L147 36"/><path class="green" d="M78 36Q100 10 147 10"/><path class="red" stroke-dasharray="4 4" d="M78 36Q100 62 147 62"/><circle cx="21" cy="36" r="7"/><circle class="blue" cx="78" cy="36" r="10"/><circle class="green" cx="147" cy="10" r="7"/><circle cx="147" cy="36" r="7"/><circle class="red" cx="147" cy="62" r="7"/>`,
+  },
+  {
+    mode: "?large",
+    title: "Search 4,096 states",
+    description: "Follow a binary tree to the edge of the expanded map.",
+    diagram: `<path d="M90 8V20H51V38H30V57M51 38H73V57M90 20H129V38H108V57M129 38H150V57"/><path class="blue" d="M90 8V20H51V38H30V57"/><circle class="blue" cx="90" cy="8" r="6"/><circle class="green" cx="30" cy="57" r="9"/><circle cx="73" cy="57" r="6"/><circle cx="108" cy="57" r="6"/><circle cx="150" cy="57" r="6"/>`,
+  },
+  {
     mode: "?auto",
     title: "Auto validate a release",
     description: "Follow twelve checks through a revoked key and a late hold.",

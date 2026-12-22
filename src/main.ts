@@ -1,3 +1,5 @@
+import { compareSnapshots } from "./session-diff.view";
+import sampleCheckout from "../examples/checkout.fukan.json?raw";
 import type { Checkpoint } from "./session";
 import releaseWindow from "../examples/release-window.qnt?raw";
 import type { AutoSummary, RoundProgress } from "./auto-validation";
@@ -990,9 +992,34 @@ el("cancel").onclick = () => {
 const form = dialog.querySelector("form")!;
 el("sample").onclick = () => demo();
 function demo(mode = "") {
+  if (mode === "?snapshots") {
+    const before = parseSession(JSON.parse(sampleCheckout));
+    const after = structuredClone(before);
+    after.space.nodes[4].state = {
+      command: "review",
+      observation: { paid: true, shipped: false, status: "In review" },
+    };
+    after.space.edges[3].label = "review";
+    after.space.edges[4].label = "retry";
+    const parent =
+      document.querySelector<HTMLDialogElement>("#autosave-dialog")!;
+    parent.showModal();
+    const comparison = compareSnapshots(parent, [
+      { label: "Review required", session: after, time: 0 },
+      { label: "Direct refund", session: before, time: 0 },
+    ]);
+    comparison.addEventListener("close", () => parent.close());
+    return;
+  }
   if (["?flow", "?instances", "?nested"].includes(mode))
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
+    "?large": () => {
+      chooseTarget("4096");
+      const budget = el("target-budget") as HTMLInputElement;
+      budget.value = "2048";
+      budget.dispatchEvent(new Event("input"));
+    },
     "?target": () => chooseTarget("42"),
     "?auto": (session) => {
       el("check-result").click();
@@ -1116,6 +1143,7 @@ function demo(mode = "") {
   const scenarios: Record<string, readonly [string, string, number, string?]> =
     {
       "?frontier": tree,
+      "?large": [frontier.replaceAll("512", "4096"), "large-tree.qnt", 2],
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
@@ -1551,6 +1579,7 @@ function execute(
               entry: file,
               maxSteps,
               explore: discover,
+              legacyLimitBatch: resume?.model.legacyLimitBatch,
               expansions: [...(resume?.model.expansions ?? []), ...manual],
               ...(request && "avoid" in request ? request : {}),
               strategy:
@@ -1621,6 +1650,8 @@ if (["?flow", "?instances", "?nested"].includes(location.search)) {
   structure.click();
 } else if (
   [
+    "?large",
+    "?snapshots",
     "?auto",
     "?rounds",
     "?audit",
