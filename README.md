@@ -199,9 +199,13 @@ Open the **tried** meter on **Map** to see the remaining transitions or choose *
 
 ## Resume an exploration
 
-The drive icon in the toolbar opens **Browser autosave**. Choose **Restore exploration** to reopen the latest local copy. By default Fukan saves the explored states, selected path, step, pin, view and validation history in this browser. **Include Quint source** also saves the model files for future exploration. This setting applies to subsequent explorations. Switching back to **Exploration only** removes the source from the browser copy.
+The drive icon in the toolbar opens **Browser sessions**. Choose **Restore exploration** to reopen the latest local copy. By default Fukan saves the explored states, selected path, step, pin, view and validation history in this browser. **Include Quint source** also saves the model files for future exploration. This setting applies to subsequent explorations. Switching back to **Exploration only** removes the source from the browser copy.
 
-One copy is shared across tabs on the same origin. Choose **Off** to stop future saves and **Forget copy** to remove the existing copy. If storage is unavailable or full, the drive icon shows a warning and manual downloads still work.
+The recovery copy is shared across tabs on the same origin. Choose **Off** to stop automatic saves and **Forget copy** to remove the recovery copy. If storage is unavailable or full, the drive icon shows a warning and manual downloads still work.
+
+To keep several explorations, enter a name and choose **Save snapshot**. Each snapshot keeps its own copy of the current path, map and validation rounds. Use **Restore**, **Rename** or **Delete** on an individual entry. Changing the autosave setting leaves existing snapshots intact, including any saved source. Delete those snapshots separately to remove their source. With autosave off, explicit snapshots omit source.
+
+![Browser sessions on a narrow screen with a named release snapshot](docs/saved-sessions.png)
 
 Choose **Save session** to download a `.fukan.json` file. Use **Open file** or drop the file onto Fukan to resume. Try the [saved checkout](examples/checkout.fukan.json) and switch to **Compare** to see the pinned shipment alongside the refund.
 
@@ -294,7 +298,7 @@ Open `?avoid` or choose **Find passing path** in a violation reached by a transi
 
 ![The second review changes the condition that blocked a safe release](docs/avoidance.png)
 
-**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups of up to twelve terms. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
+**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in nested AND and OR groups that grow with the evidence. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms. It breaks ties by minimizing the combined number of inequalities and nested groups.
 
 Open `?infer` or choose **Infer a release rule** in Examples. A release needs a signature, a review or emergency approval, and a test or waiver. Select another path to see which checks satisfy each group. The rule covers all nine passing releases and excludes all 23 failures.
 
@@ -302,7 +306,7 @@ Open `?infer` or choose **Infer a release rule** in Examples. A release needs a 
 
 **Search wider** retries with more combinations. The previous suggestion stays visible while the search runs. You can cancel or switch paths. Returning to a path in the same panel restores its completed result.
 
-Fukan considers up to 96 scalar fields, starting with changed inputs, and up to eight observed passing values per field. It tests pairs and builds longer expressions from a shortlist. The shortlist balances total mistakes against error rates for passes and failures. When candidates compete for space, Fukan reserves room for comparisons that cover previously missed passes or exclude previously missed failures, whichever outcome is rarer. The number of distinct comparison results sets the group budget. Standard search keeps up to 48 single comparisons and 64–160 groups per size. **Search wider** raises those limits to 96 and 160–384. Both searches can miss useful rules. Unexplored states can contradict a suggestion.
+Fukan considers up to 96 scalar fields, starting with changed inputs, and up to eight observed passing values per field. It tests pairs and builds longer expressions from a shortlist. The shortlist balances total mistakes against error rates for passes and failures. When candidates compete for space, Fukan reserves room for comparisons that cover previously missed passes or exclude previously missed failures, whichever outcome is rarer. The number of distinct comparison results sets the group budget. Standard search keeps up to 48 single comparisons and 64–160 groups per size. **Search wider** raises those limits to 96 and 160–384. Beyond twelve terms, each step adds one comparison or a pair and retains up to 48 groups in standard mode or 96 in wide mode. Search stops when two successive sizes fail to reduce classification errors or improve passing coverage of a separating rule, with a ceiling of 96 terms. When individual failures each force a specific check, Fukan can combine those checks directly if they cover every pass and exclude every failure. Both searches can miss useful rules. Unexplored states can contradict a suggestion.
 
 **Inspect inputs** opens the proposed path one step before the action. Expand the middle of a long path to see each transition.
 
@@ -327,6 +331,16 @@ On a runnable partial map, validation freezes the expression and expands up to 3
 When a failure satisfies the original condition, Fukan uses it to refine the suggestion. It keeps the original comparisons in consideration and prioritizes fields that differ between the selected pass and the counterexamples. This happens before the 96-field cutoff. If that search finds no rule, the worker retries the usual ordering. **New** marks comparisons absent from the original rule.
 
 **Continue validation** keeps the original expression and accumulates evidence across batches. **Validate refined rule** starts a separate check when there are still states to expand. Only transitions discovered after refinement count toward that check. Cancel discards the pending batch.
+
+### Automatically validate and refine
+
+Open `?auto` or choose **Auto validate a release** in Examples. Choose **Auto validate**. The first 12 checks miss 11 releases with a revoked key. Adding `revoked = false` still lets seven releases through during a hold. Adding `hold = false` excludes all 14 failures in the final round and accepts six passes. Choose **Review rounds** to compare the rules or inspect a counterexample.
+
+![Three automatic rounds expanding 91 states and refining the release rule](docs/auto-validation.png)
+
+Each round expands up to 32 passing states, shallowest first. A clean round keeps the same rule and accumulates evidence until no eligible states remain. A counterexample triggers refinement against all known outcomes. The revised rule needs fresh evidence. If the last round refutes the rule, any new suggestion is still untested.
+
+The report distinguishes a clean finish from missing matches, exploration limits and a search that cannot separate the inputs. The result applies only to the explored transitions. Cancel or a 30-second timeout discards the entire run and preserves the previous map and history.
 
 ### Review earlier validations
 
