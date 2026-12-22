@@ -1612,7 +1612,7 @@ function execute(
       worker,
       timeout: window.setTimeout(
         () => complete({ error: "Quint timed out. Try fewer steps." }),
-        30000,
+        resume ? 120000 : 30000,
       ),
     };
     worker.onerror = (e) =>

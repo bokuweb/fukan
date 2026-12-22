@@ -111,12 +111,12 @@ test("malformed checkpoints cannot launch a saved search or validation", () => {
   boundary.model.checkpoint = {
     kind: "search",
     expanded: 1,
-    strategy: { ...strategy, budget: 524287 },
+    strategy: { ...strategy, budget: 1048575 },
   };
   assert.deepEqual(parseSession(boundary), boundary);
   for (const patch of [
     { expanded: -1 },
-    { strategy: { ...strategy, budget: 524288 } },
+    { strategy: { ...strategy, budget: 1048576 } },
     { strategy: { ...strategy, goal: { kind: "all", conditions: [] } } },
     { strategy: { ...strategy, goal: { ...strategy.goal, conditions: null } } },
     {
@@ -135,16 +135,16 @@ test("malformed checkpoints cannot launch a saved search or validation", () => {
 
 test("large imports require exactly the depth-zero states as roots", () => {
   const data = structuredClone(session);
-  for (let id = 2; id < 524288; id++) {
+  for (let id = 2; id < 1048576; id++) {
     data.space.roots.push(id);
     data.space.nodes.push({ state: { n: id }, depth: 0 });
   }
-  assert.equal(parseSession(data).space.nodes.length, 524288);
+  assert.equal(parseSession(data).space.nodes.length, 1048576);
   data.space.roots.pop();
   assert.throws(() => parseSession(data), /reachable states/);
-  data.space.roots.push(524287, 1);
+  data.space.roots.push(1048575, 1);
   assert.throws(() => parseSession(data), /reachable states/);
   data.space.roots.pop();
-  data.space.nodes.push({ state: { n: 524288 }, depth: 0 });
+  data.space.nodes.push({ state: { n: 1048576 }, depth: 0 });
   assert.throws(() => parseSession(data), /state space/);
 });

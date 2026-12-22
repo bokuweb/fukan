@@ -4,10 +4,12 @@ const [baseline, candidate, size = "4096"] = process.argv.slice(2);
 if (
   !baseline ||
   !candidate ||
-  !["4096", "16384", "65536", "131072", "262144", "524288"].includes(size)
+  !["4096", "16384", "65536", "131072", "262144", "524288", "1048576"].includes(
+    size,
+  )
 )
   throw Error(
-    "Provide the baseline and candidate Vite preview URLs and optionally 4096, 16384, 65536, 131072, 262144 or 524288.",
+    "Provide the baseline and candidate Vite preview URLs and optionally 4096, 16384, 65536, 131072, 262144, 524288 or 1048576.",
   );
 const urls = [baseline, candidate];
 const target = Number(size);
@@ -17,7 +19,7 @@ const counts = [
   1031,
   2063,
   4127,
-  ...Array.from({ length: 63 }, (_, i) => 8255 + 8192 * i),
+  ...Array.from({ length: 127 }, (_, i) => 8255 + 8192 * i),
 ]
   .filter((n) => n < target)
   .concat(target);
