@@ -62,6 +62,7 @@ export function explore({
     roots: [],
     initialLimited: false,
   };
+  const unevaluated = Object.freeze({ status: "unevaluated" as const });
   const queue: RuntimeValue[] = [];
   const outgoing: number[][] = [];
   const seen = new Map<string, number>();
@@ -89,7 +90,7 @@ export function explore({
     queue.push(record);
     outgoing.push([]);
     space.nodes.push({ state, depth, limit: "depth" });
-    provenance.byState.push(steps.map(() => ({ status: "unevaluated" })));
+    provenance.byState.push(steps.map(() => unevaluated));
     if (!depth) space.roots.push(id);
     return id;
   }
