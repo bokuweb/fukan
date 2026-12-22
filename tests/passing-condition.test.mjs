@@ -526,3 +526,37 @@ test("covers all sixteen alternatives even with a short safe suggestion", () => 
   for (const [input, to] of rows)
     assert.equal(matches(condition, input), Boolean(to));
 });
+
+for (const count of [48, 120]) {
+  test(`wide search finds three required flags behind ${count} numeric distractors`, () => {
+    const indices = [
+      0,
+      -1,
+      -2,
+      ...Array.from({ length: count * 2 + 3 }, (_, i) => i + 1),
+    ];
+    const rows = indices.map((i) => {
+      const noise = Object.fromEntries(
+        Array.from({ length: count }, (_, n) => [
+          "n" + n,
+          i === -2 || i === 3 + count + n ? 1 : i < 3 || i === 3 + n ? 2 : 0,
+        ]),
+      );
+      return [
+        { ...noise, x: i % 3 !== 0, y: i % 3 !== 1, z: i % 3 !== 2 },
+        Number(i < 0),
+      ];
+    });
+    const condition = passingCondition(
+      samples(...rows),
+      failed,
+      passed,
+      undefined,
+      "wide",
+    );
+    assert.equal(condition?.passing, 2);
+    assert.equal(condition.terms.length, 3);
+    for (const [state, to] of rows)
+      assert.equal(matches(condition, state), Boolean(to));
+  });
+}
