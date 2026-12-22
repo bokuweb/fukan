@@ -12,7 +12,10 @@ export function searchProgress(space: Space) {
   let ranks = new Uint32Array(0);
   let parents = new Uint32Array(0);
   let links = new Set<number>();
-  let failures = new Set<number>();
+  let failures = new Map<number, number>();
+  function addFailure(key: number, count = 1) {
+    failures.set(key, (failures.get(key) ?? 0) + count);
+  }
   function slot(id: number) {
     const depth = space.nodes[id].depth;
     return depth * rows + Math.floor(ranks[id] / widths[depth]);
@@ -30,7 +33,9 @@ export function searchProgress(space: Space) {
     for (const edge of links)
       merged.add(move(Math.floor(edge / slots)) * slots + move(edge % slots));
     links = merged;
-    failures = new Set(Array.from(failures, move));
+    const prior = failures;
+    failures = new Map();
+    for (const [key, count] of prior) addFailure(move(key), count);
   }
 
   return (expanded: number, depthsChanged: boolean) => {
@@ -76,7 +81,7 @@ export function searchProgress(space: Space) {
     const violations = space.check?.violations;
     if (violations)
       while (checked < violations.length)
-        failures.add(slot(violations[checked++]));
+        addFailure(slot(violations[checked++]));
     const latest = space.edges.at(-1)?.to ?? indexed - 1;
     const path: number[] = [];
     for (let id = latest; id >= 0; id = parents[id]) {
@@ -92,7 +97,9 @@ export function searchProgress(space: Space) {
       graph: {
         sizes: levels.map((count, depth) => Math.ceil(count / widths[depth])),
         links: Uint32Array.from(links),
-        failures: [...failures],
+        widths: widths.slice(),
+        failures: [...failures.keys()],
+        failureCounts: [...failures.values()],
         latest,
         path: path.reverse(),
       },

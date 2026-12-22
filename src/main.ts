@@ -1,4 +1,4 @@
-import { drawLiveGraph } from "./live-graph";
+import { drawLiveGraph, resetLiveGraph } from "./live-graph";
 import type { SearchProgress } from "./search-progress";
 import atlas from "../examples/atlas.qnt?raw";
 import { compareSnapshots } from "./session-diff.view";
@@ -1399,6 +1399,7 @@ function revisit(request?: Continuation) {
           : "Running " + snapshot.entry + " and comparing the recorded path.";
   dismiss.textContent = "Cancel";
   pauseButton.remove();
+  if (strategy) resetLiveGraph(liveSearch.querySelector("svg")!);
   liveSearch.hidden = true;
   meter.hidden = !(strategy || automatic);
   if (!meter.hidden) {
