@@ -140,10 +140,11 @@ test("unattempted states remain expandable after the evaluation budget runs out"
 });
 
 test("a capped graph can still be searched and exported", async ({ page }) => {
+  test.setTimeout(180000);
   await page.goto("/");
   await page.locator("#quint").click();
   const source = await readFile("examples/frontier.qnt", "utf8");
-  await page.locator("#source").fill(source.replaceAll("512", "131072"));
+  await page.locator("#source").fill(source.replaceAll("512", "262144"));
   await page.locator("#steps").fill("10");
   await page.locator("#explore").click();
   await expect(page.locator("#summary")).toContainText("128 states");
@@ -153,20 +154,20 @@ test("a capped graph can still be searched and exported", async ({ page }) => {
     1031,
     2063,
     4127,
-    ...Array.from({ length: 15 }, (_, i) => 8255 + 8192 * i),
-    131072,
+    ...Array.from({ length: 31 }, (_, i) => 8255 + 8192 * i),
+    262144,
   ]) {
     await page.locator("#extend-model").click();
     await expect(page.locator("#summary")).toContainText(count + " states");
   }
   await expect(page.locator("#frontier")).toBeHidden();
   await page.locator("#find").click();
-  await page.locator("#finder input").fill("S131071");
+  await page.locator("#finder input").fill("S262143");
   await page.keyboard.press("Enter");
-  await expect(page.locator("#limit")).toContainText("131072 states");
+  await expect(page.locator("#limit")).toContainText("262144 states");
   const session = await save(page);
-  expect(session.space.nodes).toHaveLength(131072);
-  expect(session.space.edges).toHaveLength(131071);
+  expect(session.space.nodes).toHaveLength(262144);
+  expect(session.space.edges).toHaveLength(262143);
 });
 
 test("cancel leaves the saved frontier intact and the next expansion recovers", async ({
@@ -195,22 +196,22 @@ test("breadth search reaches the last state and replays every expansion", async 
   await page.goto("/");
   await page.locator("#quint").click();
   const source = await readFile("examples/frontier.qnt", "utf8");
-  await page.locator("#source").fill(source.replaceAll("512", "131072"));
+  await page.locator("#source").fill(source.replaceAll("512", "262144"));
   await page.locator("#start-small").click();
   await page.locator("#target").click();
-  await page.locator("#target-value").fill("131072");
-  await page.locator("#target-budget").fill("131072");
+  await page.locator("#target-value").fill("262144");
+  await page.locator("#target-budget").fill("262144");
   await page.locator("#run-search").click();
   await expect(page.locator("#result-state")).toHaveText(
-    "S131071 · n = 131072",
+    "S262143 · n = 262144",
     {
       timeout: 20000,
     },
   );
-  await expect(page.locator("#position")).toHaveText("Step 17 / 17");
+  await expect(page.locator("#position")).toHaveText("Step 18 / 18");
   const session = await save(page);
   expect(session.model.expansions).toEqual(
-    Array.from({ length: 65535 }, (_, i) => [i + 1]),
+    Array.from({ length: 131071 }, (_, i) => [i + 1]),
   );
   await restore(page, session);
   expect(await save(page)).toEqual(session);
@@ -260,7 +261,7 @@ test("a dense graph replays historical transition caps before growing further", 
   expect(await save(page)).toEqual(continued);
 });
 
-for (const cap of [1024, 4096, 16384, 65536])
+for (const cap of [1024, 4096, 16384, 65536, 131072])
   test(`restore a branch cut short at ${cap} states and continue it`, async ({
     page,
   }) => {
@@ -268,7 +269,7 @@ for (const cap of [1024, 4096, 16384, 65536])
     await page.goto("/");
     await page.locator("#quint").click();
     const source = await readFile("examples/frontier.qnt", "utf8");
-    await page.locator("#source").fill(source.replaceAll("512", "131072"));
+    await page.locator("#source").fill(source.replaceAll("512", "262144"));
     await page.locator("#start-small").click();
     await page.locator("#target").click();
     await page.locator("#target-value").fill(String(cap));
@@ -285,7 +286,7 @@ for (const cap of [1024, 4096, 16384, 65536])
     expect(legacy.space.edges.pop()).toMatchObject({ from: parent, to: cap });
     legacy.space.nodes[parent].limit = "states";
     if (cap >= 16384) {
-      const earlier = cap / 4;
+      const earlier = cap === 131072 ? 65536 : cap / 4;
       const previous = earlier / 2 - 1;
       const batch = legacy.model.expansions.findIndex(
         ([id]: number[]) => id === previous,
@@ -316,11 +317,11 @@ test("a dense graph stops on the transition cap with reachable states remaining"
  }`);
   await page.locator("#start-small").click();
   await page.locator("#target").click();
-  await page.locator("#target-value").fill("3000");
-  await page.locator("#target-budget").fill("3000");
+  await page.locator("#target-value").fill("5000");
+  await page.locator("#target-budget").fill("5000");
   await page.locator("#run-search").click();
   await expect(page.locator("#summary")).toHaveText(
-    "2176 states · 262144 transitions",
+    "4224 states · 524288 transitions",
     { timeout: 20000 },
   );
   await expect(page.locator("#frontier")).toBeHidden();

@@ -1020,9 +1020,9 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?atlas": () => {
-      chooseTarget("131072");
+      chooseTarget("262144");
       const budget = el("target-budget") as HTMLInputElement;
-      budget.value = "65536";
+      budget.value = "131072";
       budget.dispatchEvent(new Event("input"));
     },
     "?large": () => {
@@ -1511,9 +1511,10 @@ function execute(
                 ...model,
                 initialSteps: model.initialSteps ?? model.maxSteps,
                 expansions: [...(model.expansions ?? []), ...batches],
-                maxSteps: Math.max(
+                maxSteps: expanded.reduce(
+                  (steps, id) =>
+                    Math.max(steps, result.space.nodes[id].depth + 1),
                   model.maxSteps,
-                  ...expanded.map((id) => result.space.nodes[id].depth + 1),
                 ),
               }
             : model;

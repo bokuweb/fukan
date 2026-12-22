@@ -10,7 +10,7 @@ test("fit draws the whole tree, opens a red marker and survives loss of the WebG
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/?atlas");
   await page.locator("#run-search").click();
-  await expect(page.locator("#result-state")).toContainText("S131071", {
+  await expect(page.locator("#result-state")).toContainText("S262143", {
     timeout: 25000,
   });
   const fit = page.getByRole("button", { name: "Fit to view" });
@@ -46,7 +46,7 @@ test("fit draws the whole tree, opens a red marker and survives loss of the WebG
   await page.locator("#undo").click();
   await expect(page.locator('#map [aria-current="step"]')).toHaveAttribute(
     "data-node",
-    "131071",
+    "262143",
   );
   await fit.click();
   await page.setViewportSize({ width: 375, height: 812 });
@@ -62,7 +62,7 @@ test("fit draws the whole tree, opens a red marker and survives loss of the WebG
     /^M/,
   );
   await page.locator(".compact-key button").first().click();
-  await expect(page.locator('#map [data-node="131071"]')).toBeInViewport();
+  await expect(page.locator('#map [data-node="262143"]')).toBeInViewport();
   expect(errors).toEqual([]);
 });
 

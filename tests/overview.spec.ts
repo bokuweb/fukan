@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("browse all 131,072 states, isolate violations and jump to a member without changing the map", async ({
+test("browse all 262,144 states, isolate violations and jump to a member without changing the map", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -8,7 +8,7 @@ test("browse all 131,072 states, isolate violations and jump to a member without
   await page.goto("/?atlas");
   await page.locator("#run-search").click();
   await expect(page.locator("#result-state")).toHaveText(
-    "S131071 · n = 131072",
+    "S262143 · n = 262144",
     {
       timeout: 20000,
     },
@@ -16,15 +16,15 @@ test("browse all 131,072 states, isolate violations and jump to a member without
   const launch = page.locator("#map .graph-launch");
   await launch.click();
   const panel = page.locator("#full-graph");
-  await expect(panel).toContainText("131,072 states · 131,071 transitions");
-  await expect(panel.locator(".full-results")).toContainText("S131071");
+  await expect(panel).toContainText("262,144 states · 262,143 transitions");
+  await expect(panel.locator(".full-results")).toContainText("S262143");
   expect(await panel.locator(".full-plot button").count()).toBeLessThanOrEqual(
     63,
   );
   await panel.locator(".full-legend .violation").click();
   await expect(panel.locator(".full-results span")).toHaveText([
-    "S32766",
     "S65534",
+    "S131070",
   ]);
   expect(
     await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
@@ -39,7 +39,7 @@ test("browse all 131,072 states, isolate violations and jump to a member without
     "true",
   );
   await panel.locator(".full-results button").first().click();
-  await expect(page.locator('#map [data-node="32766"]')).toHaveAttribute(
+  await expect(page.locator('#map [data-node="65534"]')).toHaveAttribute(
     "aria-current",
     "step",
   );
@@ -73,12 +73,12 @@ test("browse all 131,072 states, isolate violations and jump to a member without
   await expect(panel.locator("input")).toHaveValue(anchor);
   await zoom.click();
   await panel.getByLabel("Reset zoom").click();
-  await expect(panel.locator(".full-results")).toContainText("S32766");
-  await panel.locator("input").fill("S131071");
+  await expect(panel.locator(".full-results")).toContainText("S65534");
+  await panel.locator("input").fill("S262143");
   await panel.locator("input").press("Enter");
-  await expect(page.locator('#map [data-node="131071"]')).toHaveAttribute(
+  await expect(page.locator('#map [data-node="262143"]')).toHaveAttribute(
     "aria-current",
     "step",
   );
-  await expect(page.locator("#summary")).toContainText("131072 states");
+  await expect(page.locator("#summary")).toContainText("262144 states");
 });
