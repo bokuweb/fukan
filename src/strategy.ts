@@ -26,7 +26,9 @@ export type Strategy = {
 };
 
 export type Continuation =
-  { expand: number[] } | { strategy: Strategy } | { avoid: Route };
+  | { expand: number[] }
+  | { strategy: Strategy }
+  | { avoid: Route; future?: Route };
 
 export type SearchResult = {
   batches: number[][];

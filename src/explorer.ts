@@ -79,7 +79,7 @@ export function mount(
   saved?: Session,
   provenance?: Provenance,
   carry?: Continuity,
-  expandAvoidance?: (route: Route) => void,
+  expandAvoidance?: (route: Route, future?: Route) => void,
 ) {
   let route: Route = saved?.route ?? { root: space.roots[0], edges: [] };
   let cursor = saved?.cursor ?? 0;
@@ -274,7 +274,7 @@ export function mount(
   const why = byId("explain");
   why.hidden = true;
   let incidents: number[] = [];
-  const showViolation = (avoidAt?: number) => {
+  const showViolation = (avoidAt?: number, future?: Route) => {
     if (!incidents.length) return;
     explainViolation(
       space,
@@ -288,6 +288,7 @@ export function mount(
       replace,
       expandAvoidance,
       avoidAt,
+      future,
     );
   };
   const explain = () => showViolation();
@@ -578,7 +579,7 @@ export function mount(
   }
   return {
     jump: jumpToState,
-    showAvoidance: (step: number) => showViolation(step),
+    showAvoidance: showViolation,
     current: () => ids[cursor],
     continuity: (): Continuity => ({ camera: map.camera(), past, future }),
     select,

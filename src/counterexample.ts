@@ -105,8 +105,9 @@ export function explainViolation(
   take: (index: number, edge: number) => void,
   pinned: Route | undefined,
   replace: (route: Route) => void,
-  expandAvoidance?: (route: Route) => void,
+  expandAvoidance?: (route: Route, future?: Route) => void,
   avoidAt?: number,
+  future?: Route,
 ) {
   const dialog = document.querySelector<HTMLDialogElement>("#counterexample")!;
   const check = space.check!;
@@ -278,11 +279,12 @@ export function explainViolation(
               if (step !== undefined) seek(step);
             },
             expandAvoidance
-              ? () => {
+              ? (candidate) => {
                   dialog.close();
-                  expandAvoidance(failed);
+                  expandAvoidance(failed, candidate);
                 }
               : undefined,
+            at === avoidAt ? future : undefined,
           ),
         );
       };
