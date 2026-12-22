@@ -119,3 +119,40 @@
     }
   }
 }
+#counterexample .avoid-condition {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  border-radius: 10px;
+  > div {
+    flex: 1 1 280px;
+    min-width: 0;
+    display: grid;
+    gap: 7px;
+    overflow-wrap: anywhere;
+  }
+  small {
+    line-height: 1.5;
+  }
+  button {
+    color: var(--accent);
+    background: var(--surface);
+  }
+  .avoid-expression {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    code {
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+    }
+  }
+}

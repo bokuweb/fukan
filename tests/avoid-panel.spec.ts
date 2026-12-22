@@ -80,14 +80,20 @@ test("cancel, retry to the expansion limit and resume a long detour", async ({
   await preview(page);
   const deeper = page.getByRole("button", { name: "Search deeper" });
   await deeper.click();
-  await expect(page.locator(".avoid-summary")).toContainText(
+  await expect(page.locator(".avoid-summary:visible")).toContainText(
     "No confirmed passing path",
   );
   await page.keyboard.press("Escape");
   expect(await expansions(page)).toHaveLength(32);
   await preview(page);
   await deeper.click();
-  await expect(page.locator(".avoid-summary")).toContainText("Keep publish");
+  await expect(page.locator(".avoid-summary:visible")).toContainText(
+    "Keep publish",
+  );
+  await page.getByRole("button", { name: "33 more steps" }).click();
+  await expect(
+    page.locator(".avoid-trail.success code").filter({ hasText: "review" }),
+  ).toHaveCount(34);
   await page.keyboard.press("Escape");
   expect(await expansions(page)).toHaveLength(34);
 });
@@ -113,4 +119,42 @@ test("preview a different decision without changing the failed path", async ({
   await expect(page.locator(".history-line code").first()).toHaveText(
     "invoice.total = 24",
   );
+});
+
+test("a suggestion must separate the failing inputs together and open the state before publish", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.locator("#quint").click();
+  await page.locator("#source").fill(`module Pair {
+var a: bool
+var b: bool
+var live: bool
+val safe = not(live) or (a and b)
+action init = all { a' = false, b' = false, live' = false }
+action sign = all { not(live), not(a), a' = true, b' = b, live' = live }
+action verify = all { not(live), not(b), b' = true, a' = a, live' = live }
+action publish = all { not(live), a' = a, b' = b, live' = true }
+action step = any { sign, verify, publish }
+}`);
+  await page.locator("#invariant").fill("safe");
+  await page.locator("#steps").fill("3");
+  await page.locator("#explore").click();
+  await page.locator("#check-result").click();
+  await preview(page);
+  const rule = page.locator(".avoid-condition");
+  await expect(rule.locator("code")).toHaveText(["a = true", "b = true"]);
+  await expect(rule).toContainText("0 of 3 failures");
+  expect(
+    await page
+      .locator("#counterexample")
+      .evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await rule.getByRole("button", { name: "Inspect inputs" }).click();
+  await expect(page.locator("#position")).toHaveText("Step 2 / 3");
+  await page.locator("#undo").click();
+  await expect(page.locator("#position")).toHaveText("Step 1 / 1");
+  await expect(page.locator("#explain")).toBeVisible();
 });

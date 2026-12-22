@@ -1,5 +1,6 @@
 import { ArrowRight, Check, GitFork, Search, createElement } from "lucide";
 import { findAvoidance } from "./avoidance";
+import { maxConditionFields, passingCondition } from "./passing-condition";
 import type { Guard, Provenance } from "./provenance";
 import type { Route } from "./routes";
 import type { Space } from "./space";
@@ -27,7 +28,7 @@ export function avoidancePanel(
   space: Space,
   failed: Route,
   data: Provenance | undefined,
-  apply: (route: Route) => void,
+  apply: (route: Route, step?: number) => void,
   expand?: () => void,
 ) {
   const result = findAvoidance(space, failed, data);
@@ -114,14 +115,26 @@ export function avoidancePanel(
     const passed = space.edges[last];
     const head = el("h3", "Branch at step " + fork + " · S" + split);
     detail.replaceChildren(head);
-    function trail(path: Route, ok: boolean) {
+    function trail(path: Route, ok: boolean, expanded = false) {
       const line = el(
         "div",
         "",
         ok ? "avoid-trail success" : "avoid-trail failure",
       );
       line.append(el("strong", ok ? "Pass" : "Fail"), el("code", "S" + split));
-      for (const id of path.edges.slice(fork)) {
+      const steps = path.edges.slice(fork);
+      let more: HTMLButtonElement | undefined;
+      if (!expanded && steps.length > 6) {
+        more = el("button", steps.length - 2 + " more steps");
+        more.onclick = () => {
+          line.replaceChildren(...trail(path, ok, true).childNodes);
+        };
+      }
+      for (const [index, id] of steps.entries()) {
+        if (more && index > 0 && index < steps.length - 1) {
+          if (index === 1) line.append(more);
+          continue;
+        }
         const edge = space.edges[id];
         const step = el("span");
         step.append(
@@ -134,6 +147,47 @@ export function avoidancePanel(
       return line;
     }
     detail.append(trail(failed, false), trail(route, true));
+    if (same) {
+      const condition = passingCondition(space, failed, route, data);
+      const card = el("div", "", "avoid-condition");
+      const info = el("div");
+      info.append(el("strong", "Suggested condition before " + target.label));
+      if (condition) {
+        const expression = el("div", "", "avoid-expression");
+        condition.terms.forEach(({ field, value }, index) => {
+          if (index) expression.append(el("small", "AND"));
+          expression.append(el("code", field + " = " + value));
+        });
+        const { passing, failing } = condition;
+        info.append(
+          expression,
+          el(
+            "small",
+            "Matched " +
+              passing +
+              (passing === 1 ? " pass" : " passes") +
+              " and 0 of " +
+              failing +
+              (failing === 1 ? " failure" : " failures") +
+              " in the explored map.",
+          ),
+        );
+      } else {
+        info.append(
+          el(
+            "small",
+            "No distinguishing condition found among the first " +
+              maxConditionFields +
+              " changed scalar inputs, alone or in pairs.",
+          ),
+        );
+      }
+      const inspect = el("button", "Inspect inputs");
+      inspect.title = "Open this path one step before " + target.label;
+      inspect.onclick = () => apply(route, route.edges.length - 1);
+      card.append(info, inspect);
+      detail.append(card);
+    }
     const original = leaves(data?.byCheck?.[target.to]);
     const passing = leaves(data?.byCheck?.[passed.to]);
     const changes = el("div", "", "avoid-tests");

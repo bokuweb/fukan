@@ -272,9 +272,10 @@ export function explainViolation(
             space,
             failed,
             data,
-            (selected) => {
+            (selected, step) => {
               dialog.close();
               replace(selected);
+              if (step !== undefined) seek(step);
             },
             expandAvoidance
               ? () => {

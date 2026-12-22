@@ -5,6 +5,19 @@ import type { Space } from "./space";
 
 const maxResults = 3;
 
+export function sameAction(
+  space: Space,
+  data: Provenance | undefined,
+  target: number,
+  candidate: number,
+) {
+  if (space.edges[target].label !== space.edges[candidate].label) return false;
+  if (!data) return true;
+  const a = data.byEdge[target];
+  const b = data.byEdge[candidate];
+  return a?.length === 1 && b?.length === 1 && a[0] === b[0];
+}
+
 export function findAvoidance(space: Space, route: Route, data?: Provenance) {
   const matches: Route[] = [];
   const alternatives: Route[] = [];
@@ -15,17 +28,6 @@ export function findAvoidance(space: Space, route: Route, data?: Provenance) {
   const target = space.edges[last];
   if (!target || failed.has(target.from) || !failed.has(target.to))
     return { matches, alternatives, frontier, limited };
-
-  const branches = data?.byEdge[last];
-  function sameBranch(i: number) {
-    if (!data) return true;
-    const candidate = data.byEdge[i];
-    return (
-      branches?.length === 1 &&
-      candidate?.length === 1 &&
-      branches[0] === candidate[0]
-    );
-  }
 
   const outgoing = space.nodes.map(() => new Array<number>());
   space.edges.forEach(({ from, to }, i) => {
@@ -53,7 +55,7 @@ export function findAvoidance(space: Space, route: Route, data?: Provenance) {
       if (space.nodes[id].limit) limited = true;
       if (canExpand(space, id)) frontier.push(id);
       for (const i of outgoing[id]) {
-        const { to, label } = space.edges[i];
+        const { to } = space.edges[i];
         if (!parent.has(to)) {
           parent.set(to, i);
           queue.push(to);
@@ -61,8 +63,7 @@ export function findAvoidance(space: Space, route: Route, data?: Provenance) {
         if (
           matches.length >= maxResults ||
           i === route.edges[keep] ||
-          label !== target.label ||
-          !sameBranch(i)
+          !sameAction(space, data, last, i)
         )
           continue;
         const suffix = [i];
