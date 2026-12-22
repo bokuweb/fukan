@@ -270,3 +270,34 @@
 .vg-overlay .vg-key[data-kind] {
   color: var(--muted);
 }
+
+.vg-diff-nav {
+  display: none;
+  .vg-dim & {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .vg-current {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    width: 132px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .vg-variable {
+    font-weight: 650;
+    color: var(--status);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #counterexample & button {
+    padding: 6px;
+    flex: none;
+  }
+}

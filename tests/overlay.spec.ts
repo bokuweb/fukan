@@ -50,3 +50,28 @@ test("a three-way overlay preserves selection and fits a narrow dialog", async (
   await page.getByRole("button", { name: "Back to comparison" }).click();
   await expect(page.getByRole("button", { name: "Remove C" })).toBeVisible();
 });
+
+test("navigate from the changed total to a path-specific input and back", async ({
+  page,
+}) => {
+  await page.goto("/?overlay");
+  await page.locator(".vg-differences").click();
+  const selected = page.locator(".vg-node[aria-pressed=true]");
+  await expect(selected.locator("code")).toHaveText("total");
+  await expect(page.locator(".vg-jump")).toHaveCount(2);
+  await page.getByRole("button", { name: "Next difference" }).click();
+  await expect(selected).toHaveAttribute("data-status", "exclusive");
+  await expect(page.locator(".vg-jump")).toHaveCount(1);
+  await page.getByRole("button", { name: "Previous difference" }).click();
+  await expect(selected.locator("code")).toHaveText("total");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".vg-position")).toHaveText("5 / 5");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".vg-position")).toHaveText("1 / 5");
+  await page.locator(".vg-replay").click();
+  await expect(page.locator(".vg-differences")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(selected.locator("code")).toHaveText("safeInvoice");
+});

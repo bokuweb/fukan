@@ -1,5 +1,12 @@
 import { Graph, layout, type Point } from "@dagrejs/dagre";
-import { ArrowUpRight, Maximize, RotateCcw, createElement } from "lucide";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Maximize,
+  RotateCcw,
+  createElement,
+} from "lucide";
 import { valueOrigin } from "./origins";
 import type { Guard, Provenance } from "./provenance";
 import { path, type Route } from "./routes";
@@ -179,14 +186,55 @@ function renderGraph(
   fit.title = "Fit graph";
   fit.ariaPressed = "false";
   fit.append(createElement(Maximize, { width: 14, height: 14 }));
+  let selected = failure;
+  const changes = [
+    ...nodes.filter((n) => n.status === "changed"),
+    ...nodes.filter((n) => n.status === "exclusive"),
+  ];
+  const differences = el("button", "vg-differences", "Differences");
+  const position = el("span", "vg-position");
+  const variable = el("code", "vg-variable");
+  function setDifferences(enabled: boolean) {
+    differences.ariaPressed = String(enabled);
+    root.classList.toggle("vg-dim", enabled);
+  }
   if (overlay) {
-    const differences = el("button", "vg-differences", "Differences");
-    differences.ariaPressed = "false";
-    differences.title = "Dim shared values and links";
+    setDifferences(false);
+    differences.title = "Step through changed and path-only values";
     differences.onclick = () => {
-      differences.ariaPressed = String(root.classList.toggle("vg-dim"));
+      const enabled = differences.ariaPressed === "false";
+      setDifferences(enabled);
+      select(enabled ? (changes[0] ?? failure) : failure);
+      center();
     };
-    bar.append(differences);
+    const nav = el("div", "vg-diff-nav");
+    nav.role = "group";
+    nav.ariaLabel = "Graph differences";
+    const current = el("span", "vg-current");
+    current.ariaLive = "polite";
+    current.append(position, variable);
+    function move(direction: 1 | -1) {
+      const index = changes.indexOf(selected);
+      const start = index < 0 && direction < 0 ? 0 : index;
+      select(changes[(start + direction + changes.length) % changes.length]);
+      center();
+    }
+    const previous = el("button", "");
+    previous.title = previous.ariaLabel = "Previous difference";
+    previous.append(createElement(ChevronLeft, { width: 16, height: 16 }));
+    previous.onclick = () => move(-1);
+    const next = el("button", "");
+    next.title = next.ariaLabel = "Next difference";
+    next.append(createElement(ChevronRight, { width: 16, height: 16 }));
+    next.onclick = () => move(1);
+    nav.onkeydown = (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      move(event.key === "ArrowLeft" ? -1 : 1);
+    };
+    if (changes.length) nav.append(previous, current, next);
+    else nav.textContent = "No differing values";
+    bar.append(differences, nav);
     const summary = el("div", "vg-summary");
     for (const status of ["shared", "changed", "exclusive"] as const) {
       const count = nodes.filter((n) => n.status === status).length;
@@ -336,6 +384,14 @@ function renderGraph(
     return button;
   });
   function select(group: Group) {
+    selected = group;
+    if (differences.ariaPressed === "true") {
+      const index = changes.indexOf(group);
+      position.textContent =
+        index < 0 ? "Shared" : index + 1 + " / " + changes.length;
+      variable.dataset.status = group.status;
+      variable.textContent = variable.title = group.members[0].node.name;
+    }
     const related = new Set([group]);
     const active = new Set<(typeof links)[number]>();
     for (const { tag } of group.members) {
@@ -402,9 +458,9 @@ function renderGraph(
   select(failure);
   function center() {
     const scale = Number(canvas.style.zoom) || 1;
-    viewport.scrollLeft =
-      graph.node(id(failure)).x * scale - viewport.clientWidth / 2;
-    viewport.scrollTop = viewport.scrollHeight;
+    const { x, y } = graph.node(id(selected));
+    viewport.scrollLeft = x * scale - viewport.clientWidth / 2;
+    viewport.scrollTop = y * scale - viewport.clientHeight / 2;
   }
   function scaleGraph() {
     canvas.style.zoom =
@@ -429,6 +485,7 @@ function renderGraph(
     canvas.classList.add("vg-playing");
   }
   replay.onclick = () => {
+    setDifferences(false);
     select(failure);
     center();
     play();
