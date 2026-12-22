@@ -1,3 +1,4 @@
+import { graphButton, showOverview } from "./overview.view";
 import { stateOverlay, type OverlayNode, type Presence } from "./state-overlay";
 import type { Space } from "./space";
 import { show, title } from "./trace";
@@ -42,6 +43,24 @@ export function overlayView(before: Space, after: Space) {
     }
   };
   const [filter, prev, next] = view.querySelectorAll("button");
+  if (nodes.length > 24 || edges.length > 48) {
+    filter.before(
+      graphButton(() =>
+        showOverview(
+          { nodes, edges },
+          focus,
+          (id) => {
+            if (only && !changed.has(id)) {
+              only = false;
+              filter.ariaPressed = "false";
+            }
+            select(id);
+          },
+          (id) => ids(nodes[id]),
+        ),
+      ),
+    );
+  }
   const labels = nodes.map((n, i) => {
     const label = title(n.state, i);
     const first = Object.entries(n.state)[0];
