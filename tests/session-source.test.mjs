@@ -90,3 +90,28 @@ test("only extension can open the frontier while keeping the selected path and n
   });
   assert.equal(session.space.nodes[1].limit, "depth");
 });
+
+test("malformed checkpoints cannot launch a saved search or validation", () => {
+  const strategy = {
+    order: "breadth",
+    budget: 16,
+    goal: { kind: "field", field: "n", op: "=", value: "25" },
+  };
+  for (const patch of [
+    { expanded: -1 },
+    { strategy: { ...strategy, budget: 1025 } },
+    { strategy: { ...strategy, goal: { kind: "all", conditions: [] } } },
+    { strategy: { ...strategy, goal: { ...strategy.goal, conditions: null } } },
+    {
+      strategy: {
+        ...strategy,
+        goal: { ...strategy.goal, op: "<", value: "bad" },
+      },
+    },
+    { kind: "validation", edgeStart: 1 },
+  ]) {
+    const copy = structuredClone(session);
+    copy.model.checkpoint = { kind: "search", expanded: 1, strategy, ...patch };
+    assert.throws(() => parseSession(copy), /paused/);
+  }
+});

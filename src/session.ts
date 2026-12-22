@@ -1,9 +1,24 @@
+import type { Strategy } from "./strategy";
+import type { Condition } from "./passing-condition";
 import { maxStates, maxTransitions } from "./frontier.ts";
 import { conditionMatches, maxConditionTerms } from "./passing-condition.ts";
-import { maxValidations, type ValidationEntry } from "./validation.ts";
+import {
+  validationRoundSize,
+  maxValidations,
+  type ValidationEntry,
+} from "./validation.ts";
 import { fields } from "./trace.ts";
 import type { Route } from "./routes";
 import type { Space } from "./space";
+
+export type Checkpoint =
+  | { kind: "search"; strategy: Strategy; expanded: number }
+  | {
+      kind: "validation";
+      completed: number;
+      condition: Condition;
+      edgeStart: number;
+    };
 
 export type Session = {
   format: "fukan/1";
@@ -18,6 +33,7 @@ export type Session = {
   view: "guide" | "space" | "trace" | "values" | "compare";
   watched?: string;
   model?: {
+    checkpoint?: Checkpoint;
     files: { path: string; source: string }[];
     entry: string;
     maxSteps: number;
@@ -233,6 +249,63 @@ function validateHistory(
   }
 }
 
+function validateCheckpoint(
+  value: unknown,
+  space: Space,
+  history?: ValidationEntry[],
+) {
+  if (value === undefined) return;
+  requireValid(record(value), "the checkpoint");
+  if (value.kind === "validation") {
+    const start = value.edgeStart;
+    const last = history?.at(-1);
+    requireValid(
+      history &&
+        index(value.completed, history.length + 1) &&
+        value.completed > 0 &&
+        value.completed * validationRoundSize <= space.nodes.length &&
+        last &&
+        last.edgeEnd === space.edges.length &&
+        (start === last.edgeStart || start === last.edgeEnd) &&
+        validCondition(value.condition, start),
+      "the paused validation",
+    );
+    return;
+  }
+  const { strategy, expanded } = value;
+  function goal(item: unknown, depth = 0): boolean {
+    if (!record(item) || depth > 64) return false;
+    if (item.kind === "all" || item.kind === "any")
+      return (
+        Array.isArray(item.conditions) &&
+        item.conditions.length > 0 &&
+        item.conditions.every((c) => goal(c, depth + 1))
+      );
+    if ("conditions" in item) return false;
+    if (item.kind === "violation") return !!space.check;
+    return (
+      item.kind === "field" &&
+      typeof item.field === "string" &&
+      typeof item.value === "string" &&
+      (item.op === "=" ||
+        item.op === "!=" ||
+        (/^-?\d+$/.test(item.value) &&
+          ["<", ">", "<=", ">="].some((op) => op === item.op)))
+    );
+  }
+  requireValid(
+    value.kind === "search" &&
+      record(strategy) &&
+      index(expanded, space.nodes.length + 1) &&
+      expanded > 0 &&
+      index(strategy.budget, maxStates - expanded + 1) &&
+      strategy.budget > 0 &&
+      (strategy.order === "breadth" || strategy.order === "depth") &&
+      goal(strategy.goal),
+    "the paused search",
+  );
+}
+
 function validateModel(
   value: unknown,
   size: number,
@@ -293,6 +366,7 @@ export function parseSession(data: unknown): Session {
   validateSpace(space);
   validateHistory(validations, space);
   validateModel(model, space.nodes.length);
+  validateCheckpoint(model?.checkpoint, space, validations);
   validateRoute(route, space);
   if (pinned !== undefined) validateRoute(pinned, space);
   requireValid(index(cursor, route.edges.length + 1), "the selected step");

@@ -15,7 +15,15 @@ import { parseProject, resolveProject } from "./project";
 import { bindingPath } from "./instances";
 import type { Runtime } from "./provenance";
 import { explore } from "./explore";
-import { search, type Strategy, type Continuation } from "./strategy";
+import { searchSteps, type Strategy, type Continuation } from "./strategy";
+
+let answer: ((pause: boolean) => void) | undefined;
+function report(progress: unknown) {
+  return new Promise<boolean>((resolve) => {
+    answer = resolve;
+    self.postMessage({ progress });
+  });
+}
 
 let resume: ((action: Continuation) => unknown) | undefined;
 
@@ -214,23 +222,47 @@ function run(request: Request) {
       },
     });
     for (const ids of request.expansions ?? []) expandFrontier(ids);
-    resume = (action) => {
+    resume = async (action) => {
       if ("strategy" in action) {
-        const result = search(space, action.strategy, expandFrontier);
-        return { ...snapshot(), search: result };
+        const { strategy } = action;
+        const steps = searchSteps(space, strategy, expandFrontier);
+        for (;;) {
+          const next = steps.next();
+          if (next.done) return { ...snapshot(), search: next.value };
+          const batches = next.value;
+          if (
+            await report({
+              expanded: batches.length,
+              states: space.nodes.length,
+            })
+          ) {
+            return {
+              ...snapshot(),
+              batches,
+              checkpoint: {
+                kind: "search",
+                strategy: {
+                  ...strategy,
+                  budget: strategy.budget - batches.length,
+                },
+                expanded: batches.length,
+              },
+            };
+          }
+        }
       }
       if ("avoid" in action) {
         const batches: number[][] = [];
         const { provenance: sourceData } = snapshot();
         if (action.validation?.automation === "run" && action.future) {
-          const result = autoValidate(
+          const result = await autoValidate(
             space,
             action.avoid,
             action.future,
             sourceData,
             action.validation,
             expandFrontier,
-            (progress) => self.postMessage({ progress }),
+            report,
           );
           return { ...snapshot(), ...result };
         }
@@ -290,9 +322,17 @@ function run(request: Request) {
   };
 }
 
-self.onmessage = ({ data }: MessageEvent<Request>) => {
+self.onmessage = async ({
+  data,
+}: MessageEvent<Request | { pause: boolean }>) => {
+  if ("pause" in data) {
+    const resolve = answer;
+    answer = undefined;
+    resolve?.(data.pause);
+    return;
+  }
   try {
-    self.postMessage(run(data));
+    self.postMessage(await run(data));
   } catch (error) {
     resume = undefined;
     self.postMessage({

@@ -7,11 +7,13 @@ import { shortest, type Route } from "./routes.ts";
 import type { Space } from "./space";
 import { fields } from "./trace.ts";
 
+export const validationRoundSize = 32;
 export const maxValidations = 50;
 export type Validation = {
   condition: Condition;
   edgeStart: number;
   automation?: "run" | AutoSummary;
+  previous?: AutoSummary["steps"];
 };
 
 export type ValidationEntry = Validation & {

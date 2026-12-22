@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { autoValidate } from "../src/auto-validation.ts";
 
-function run(count, outcome, initialLimited = false) {
+async function run(count, outcome, initialLimited = false) {
   const nodes = Array.from({ length: count + 3 }, (_, id) => ({
     state: { ok: id !== 0 },
     depth: 0,
@@ -17,7 +17,7 @@ function run(count, outcome, initialLimited = false) {
     edges: [edge(0, 2), edge(1, 1)],
   };
   const updates = [];
-  const result = autoValidate(
+  const result = await autoValidate(
     space,
     { root: 0, edges: [0] },
     { root: 1, edges: [1] },
@@ -35,13 +35,16 @@ function run(count, outcome, initialLimited = false) {
       const target = outcome(id - 2);
       if (target) space.edges.push(edge(id, target));
     },
-    (step) => updates.push(step),
+    async (step) => {
+      updates.push(step);
+      return false;
+    },
   );
   assert.deepEqual(result.summary.steps, updates);
   return result;
 }
-test("one clean batch cannot hide a later contradictory observation", () => {
-  const { summary, rounds } = run(65, (i) => (i === 33 ? 2 : 1));
+test("one clean batch cannot hide a later contradictory observation", async () => {
+  const { summary, rounds } = await run(65, (i) => (i === 33 ? 2 : 1));
   assert.equal(summary.reason, "unresolved");
   assert.deepEqual(
     summary.steps.map((step) => step.violations),
@@ -50,8 +53,8 @@ test("one clean batch cannot hide a later contradictory observation", () => {
   assert.equal(rounds[1].eligible.length, 64);
   assert.equal(rounds[1].witness.root, 35);
 });
-test("distinguishes missing matches, incomplete exploration and clean evidence", () => {
-  assert.equal(run(1, () => undefined).summary.reason, "no-matches");
-  assert.equal(run(1, () => 1, true).summary.reason, "limited");
-  assert.equal(run(1, () => 1).summary.reason, "exhausted");
+test("distinguishes missing matches, incomplete exploration and clean evidence", async () => {
+  assert.equal((await run(1, () => undefined)).summary.reason, "no-matches");
+  assert.equal((await run(1, () => 1, true)).summary.reason, "limited");
+  assert.equal((await run(1, () => 1)).summary.reason, "exhausted");
 });
