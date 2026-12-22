@@ -1,0 +1,87 @@
+header #autosave {
+  position: relative;
+  flex: none;
+  width: 30px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  svg {
+    display: block;
+  }
+  &:hover {
+    background: var(--control);
+  }
+  &[data-state="saved"]::after,
+  &[data-state="error"]::after {
+    content: "";
+    position: absolute;
+    right: 3px;
+    top: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--positive);
+    border: 1px solid var(--surface);
+  }
+  &[data-state="error"]::after {
+    background: var(--failure);
+  }
+}
+@media (max-width: 440px) {
+  header strong {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  header img {
+    display: none;
+  }
+}
+#autosave-dialog {
+  width: min(430px, 94vw);
+  background: var(--surface);
+  form {
+    display: grid;
+    gap: 14px;
+  }
+  h2 {
+    font-size: 16px;
+  }
+  label,
+  div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  select {
+    max-width: 100%;
+  }
+  small {
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  p {
+    border: 1px solid var(--line);
+    background: var(--control);
+    border-radius: 10px;
+    padding: 12px;
+    overflow-wrap: anywhere;
+    color: var(--text);
+  }
+  button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  #forget-local {
+    color: var(--failure);
+    border: 0;
+    background: transparent;
+  }
+}
