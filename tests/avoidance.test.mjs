@@ -95,3 +95,31 @@ test("only reachable passing states contribute expansion candidates and incomple
   space.nodes[0].limit = "states";
   assert.deepEqual(findAvoidance(space, route(0)).frontier, [0]);
 });
+
+test("ranks every passing target before the cap and retains a demoted selection", () => {
+  const space = graph([
+    [0, 2, "pay"],
+    [0, 1, "pay"],
+    [0, 3, "pay"],
+    [0, 4, "pay"],
+    [0, 5, "pay"],
+    [3, 6, "later"],
+    [6, 2, "fail"],
+  ]);
+  space.nodes[4].limit = "choices";
+  const selected = findAvoidance(space, route(0)).matches[0];
+  assert.deepEqual(selected, route(1));
+
+  space.edges.push({ from: 1, to: 2, label: "fail" });
+  const ranked = [route(4), route(3), route(2)];
+  assert.deepEqual(findAvoidance(space, route(0)).matches, ranked);
+  assert.deepEqual(
+    findAvoidance(space, route(0), undefined, selected).matches,
+    [...ranked, route(1)],
+  );
+  space.check.violations.push(1);
+  assert.deepEqual(
+    findAvoidance(space, route(0), undefined, selected).matches,
+    ranked,
+  );
+});

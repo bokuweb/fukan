@@ -8,9 +8,11 @@ import {
   CircleDashed,
   createElement,
 } from "lucide";
-import { findAvoidance, sameAction } from "./avoidance";
+import { findAvoidance } from "./avoidance";
 import { futureSafety } from "./future";
 import {
+  type Group,
+  maxConditionTerms,
   maxConditionFields,
   maxConditionValues,
   passingCondition,
@@ -39,6 +41,46 @@ function leaves(test?: Guard): Guard[] {
   if (!test) return [];
   return test.children?.flatMap(leaves) ?? [test];
 }
+function expressionView(
+  group: Group,
+  inputs: Map<string, unknown>,
+  nested = false,
+) {
+  const row = el("div", "", nested ? "avoid-group" : "avoid-expression");
+  row.role = "group";
+  row.ariaLabel = group.join ? "Any of" : "All of";
+  if (nested) row.append(el("span", "(", "group-boundary"));
+  group.terms.forEach((term, index) => {
+    if (index) row.append(el("small", group.join ?? "AND"));
+    if ("terms" in term) {
+      row.append(expressionView(term, inputs, true));
+      return;
+    }
+    const { field, op, value } = term;
+    const label = el(
+      "code",
+      field + " " + (op === ">=" ? "≥" : op === "<=" ? "≤" : "=") + " " + value,
+    );
+    if (group.join || nested || group.terms.some((t) => "terms" in t)) {
+      const matches = termMatches(term, inputs.get(field));
+      label.dataset.matches = String(matches);
+      label.ariaLabel =
+        label.textContent + (matches ? ", matched" : ", not matched");
+      if (matches) label.prepend(icon(Check));
+    }
+    row.append(label);
+  });
+  if (nested) row.append(el("span", ")", "group-boundary"));
+  return row;
+}
+
+function forkStep(failed: Route, route: Route) {
+  let step = 0;
+  while (step < failed.edges.length && failed.edges[step] === route.edges[step])
+    step++;
+  return step;
+}
+
 export function avoidancePanel(
   space: Space,
   failed: Route,
@@ -47,28 +89,21 @@ export function avoidancePanel(
   expand?: (candidate?: Route) => void,
   selected?: Route,
 ) {
-  const result = findAvoidance(space, failed, data);
+  const result = findAvoidance(space, failed, data, selected);
   const panel = el("div", "", "avoid-panel");
   const target = space.edges[failed.edges.at(-1)!];
   const same = result.matches.length > 0;
   const routes = same ? result.matches : result.alternatives;
-  let active = 0;
-  if (
-    selected &&
-    same &&
-    sameAction(space, data, failed.edges.at(-1)!, selected.edges.at(-1)!)
-  ) {
-    active = routes.findIndex(
-      (r) =>
-        r.edges.length === selected.edges.length &&
-        r.edges.every((edge, i) => edge === selected.edges[i]),
-    );
-    if (active === -1) {
-      routes.unshift(selected);
-      routes.length = Math.min(routes.length, 3);
-      active = 0;
-    }
-  }
+  const active = selected
+    ? Math.max(
+        0,
+        routes.findIndex(
+          (r) =>
+            r.edges.length === selected.edges.length &&
+            r.edges.every((edge, i) => edge === selected.edges[i]),
+        ),
+      )
+    : 0;
   const futures = routes.map((route) =>
     futureSafety(space, space.edges[route.edges.at(-1)!].to),
   );
@@ -82,26 +117,55 @@ export function avoidancePanel(
   label.prepend(icon(same ? Check : GitFork));
   if (same) label.className = "passed";
   title.append(label);
+  const buttons: HTMLButtonElement[] = [];
   if (routes.length > 1) {
-    const select = el("select");
-    select.ariaLabel = "Passing path";
+    title.append(
+      el("small", same ? "Ranked by future safety" : "Alternative branches"),
+    );
+    const list = el("div", "", "avoid-ranks");
+    list.role = "group";
+    list.ariaLabel = same ? "Ranked paths" : "Alternative branches";
+    const branchNames = routes.map(
+      (route) => space.edges[route.edges[forkStep(failed, route)]].label,
+    );
     routes.forEach((route, i) => {
       const edge = space.edges[route.edges.at(-1)!];
-      const status = futures[i].witness
-        ? "Later failure"
-        : futures[i].limited
-          ? "Partial"
-          : "No violation";
-      select.add(
-        new Option(
-          "Path " + (i + 1) + " · S" + edge.to + " · " + status,
-          String(i),
-        ),
+      const branch = branchNames[i];
+      const repeated =
+        branchNames.indexOf(branch) !== branchNames.lastIndexOf(branch);
+      const { witness, limited } = futures[i];
+      const button = el("button");
+      button.dataset.status = witness ? "risk" : limited ? "partial" : "clear";
+      const name = el(
+        "strong",
+        repeated ? branch + " · S" + edge.from + "→S" + edge.to : branch,
       );
+      button.title = branch + " · S" + edge.from + " → S" + edge.to;
+      const rank = el("span", i === 3 ? "…" : String(i + 1), "rank-index");
+      if (i === 3)
+        rank.title = "Previously selected path outside the top three";
+      const status = el(
+        "span",
+        witness
+          ? "Violation in " +
+              witness.length +
+              (witness.length === 1 ? " step" : " steps")
+          : limited
+            ? "Incomplete"
+            : "No violation",
+        "rank-status",
+      );
+      status.prepend(
+        icon(witness ? ShieldAlert : limited ? CircleDashed : ShieldCheck),
+      );
+      button.append(rank, name);
+      if (!repeated) button.append(el("small", "S" + edge.to));
+      button.append(status);
+      button.onclick = () => preview(i);
+      buttons.push(button);
+      list.append(button);
     });
-    select.selectedIndex = active;
-    select.onchange = () => preview(select.selectedIndex);
-    title.append(select);
+    title.append(list);
   }
   const detail = el("div", "", "avoid-preview");
   detail.ariaLive = "polite";
@@ -147,12 +211,8 @@ export function avoidancePanel(
   }
   function preview(index: number) {
     const route = routes[index];
-    let fork = 0;
-    while (
-      fork < failed.edges.length &&
-      failed.edges[fork] === route.edges[fork]
-    )
-      fork++;
+    buttons.forEach((button, i) => (button.ariaPressed = String(index === i)));
+    const fork = forkStep(failed, route);
     const split = space.edges[failed.edges[fork]].from;
     const last = route.edges.at(-1)!;
     const passed = space.edges[last];
@@ -196,28 +256,10 @@ export function avoidancePanel(
       const info = el("div");
       info.append(el("strong", "Suggested condition before " + target.label));
       if (condition) {
-        const expression = el("div", "", "avoid-expression");
-        const inputs = fields(space.nodes[passed.from].state);
-        condition.terms.forEach((term, index) => {
-          const { field, value, op } = term;
-          if (index) expression.append(el("small", condition.join ?? "AND"));
-          const label = el(
-            "code",
-            field +
-              " " +
-              (op === ">=" ? "≥" : op === "<=" ? "≤" : "=") +
-              " " +
-              value,
-          );
-          if (condition.join === "OR") {
-            const matches = termMatches(term, inputs.get(field));
-            label.dataset.matches = String(matches);
-            label.ariaLabel =
-              label.textContent + (matches ? ", matched" : ", not matched");
-            if (matches) label.prepend(icon(Check));
-          }
-          expression.append(label);
-        });
+        const expression = expressionView(
+          condition,
+          fields(space.nodes[passed.from].state),
+        );
         const { passing, failing } = condition;
         info.append(
           expression,
@@ -236,7 +278,9 @@ export function avoidancePanel(
         info.append(
           el(
             "small",
-            "No distinguishing condition found. Checked up to " +
+            "No distinguishing condition found with up to " +
+              maxConditionTerms +
+              " terms, " +
               maxConditionFields +
               " inputs and " +
               maxConditionValues +

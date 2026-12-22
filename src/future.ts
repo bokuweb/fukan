@@ -1,6 +1,42 @@
 import { canExpand } from "./frontier.ts";
 import type { Space } from "./space";
 
+type Safety =
+  { status: "clear" | "partial" } | { status: "risk"; distance: number };
+
+export function safetyIndex(space: Space): Safety[] {
+  const incoming = space.nodes.map(() => new Array<number>());
+  for (const { from, to } of space.edges) incoming[to].push(from);
+  const index = space.nodes.map<Safety>(() => ({ status: "clear" }));
+
+  function propagate(queue: number[]) {
+    for (const id of queue) {
+      const safety = index[id];
+      for (const from of incoming[id]) {
+        if (index[from].status !== "clear") continue;
+        index[from] =
+          safety.status === "risk"
+            ? { status: "risk", distance: safety.distance + 1 }
+            : { status: "partial" };
+        queue.push(from);
+      }
+    }
+  }
+
+  const failures = [...(space.check?.violations ?? [])];
+  for (const id of failures) index[id] = { status: "risk", distance: 0 };
+  propagate(failures);
+
+  const limits: number[] = [];
+  space.nodes.forEach(({ limit }, id) => {
+    if (!limit || index[id].status === "risk") return;
+    index[id] = { status: "partial" };
+    limits.push(id);
+  });
+  propagate(limits);
+  return index;
+}
+
 export function futureSafety(
   space: Space,
   start: number,
