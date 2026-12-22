@@ -103,3 +103,35 @@ test("the larger atlas reports violations while searching and reaches depth 19",
   await expect(page.locator("#position")).toHaveText("Step 19 / 19");
   await expect(page.locator("#live-search")).toBeHidden();
 });
+
+test("a million-state search keeps live violations when paused and reaches depth 20", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("button", { name: /Search a million states/ }).click();
+  await page.locator("#run-search").click();
+  const live = page.locator("#live-search");
+  await expect(live.locator(".failed")).toHaveAttribute("d", /M.*M/, {
+    timeout: 45000,
+  });
+  await page.locator("#recheck .primary").click();
+  await expect(page.locator("#checkpoint")).toContainText("Search paused", {
+    timeout: 30000,
+  });
+  await expect(live).toBeHidden();
+  await page.locator("#resume-checkpoint").click();
+  await expect(live.locator(".failed")).toHaveAttribute("d", /M.*M/);
+  await expect(page.locator("#result-state")).toHaveText(
+    "S1048575 · n = 1048576",
+    { timeout: 120000 },
+  );
+  await expect(page.locator("#position")).toHaveText("Step 20 / 20");
+  await page.locator("#map .graph-launch").click();
+  await page.locator("#full-graph .full-legend .violation").click();
+  await expect(page.locator("#full-graph .full-results span")).toHaveText([
+    "S65534",
+    "S131070",
+  ]);
+});

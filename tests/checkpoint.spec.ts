@@ -128,9 +128,18 @@ test("live layers grow on mobile and cancelling preserves the original graph", a
   await page.locator("#run-search").click();
   const plot = page.locator("#live-search");
   await expect(plot).toBeVisible();
+  const graph = plot.locator("svg");
+  await expect(graph).toHaveAccessibleName(/Live graph of/);
+  const edges = graph.locator(".edges");
+  const initialEdges = await edges.getAttribute("d");
+  expect(initialEdges).toContain("C");
   const first = await plot.locator("strong").innerText();
   await expect(plot.locator("strong")).not.toHaveText(first);
-  await expect(plot.getByRole("img")).toHaveAccessibleName(/States by depth/);
+  await expect(
+    plot.getByRole("img", { name: /States by depth/ }),
+  ).toHaveAccessibleName(/States by depth/);
+  await expect(edges).not.toHaveAttribute("d", initialEdges!);
+  await expect(graph.locator(".route")).toHaveAttribute("d", /C/);
   const frame = await plot.evaluate((el) => ({
     states: el.querySelector("strong")!.innerText,
     layers: Array.from(el.querySelectorAll("i"), (bar) => bar.title),
@@ -149,4 +158,28 @@ test("live layers grow on mobile and cancelling preserves the original graph", a
   await page.locator("#run-search").click();
   await expect(page.locator("#checkpoint")).toContainText("16 expanded");
   await expect(page.locator("#summary")).toContainText("39 states");
+});
+
+test("live search separates incoming and returning edges on a cycle", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("#quint").click();
+  await page.locator("#source").fill(`module Cycle {
+    var n: int
+    action init = n' = 1
+    action left = n' = 2 * n
+    action right = n' = 2 * n + 1
+    action reset = n' = 1
+    action step = any { left, right, reset }
+  }`);
+  await page.locator("#start-small").click();
+  await page.locator("#target").click();
+  await page.locator("#target-value").fill("1000000");
+  await page.locator("#target-budget").fill("500000");
+  await page.locator("#run-search").click();
+  await expect(page.locator(".live-graph .edges")).toHaveAttribute("d", /C/);
+  await expect(page.locator(".live-graph .returns")).toHaveAttribute("d", /Q/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#summary")).toHaveText("3 states · 3 transitions");
 });
