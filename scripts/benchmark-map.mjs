@@ -2,7 +2,7 @@ import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const source = readFileSync("examples/frontier.qnt", "utf8").replaceAll(
   "512",
-  "1024",
+  "4096",
 );
 const urls = process.argv.slice(2);
 if (urls.length !== 2)
@@ -30,7 +30,7 @@ try {
         const q = (s) => document.querySelector(s),
           frame = () => new Promise((r) => requestAnimationFrame(r));
         let ms;
-        for (const n of [257, 515, 1024]) {
+        for (const n of [257, 515, 1031, 2063, 4096]) {
           await frame();
           const start = performance.now();
           q("#extend-model").click();
@@ -53,10 +53,10 @@ try {
         };
       });
       await page.locator("#find").click();
-      await page.locator("#finder input").fill("S1023");
+      await page.locator("#finder input").fill("S4095");
       await page.keyboard.press("Enter");
       await page.waitForSelector(
-        '#map [data-node="1023"][aria-current="step"]',
+        '#map [data-node="4095"][aria-current="step"]',
         { timeout: 3000 },
       );
       console.log(url, JSON.stringify(data));

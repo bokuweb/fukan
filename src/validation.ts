@@ -1,6 +1,6 @@
 import type { AutoSummary } from "./auto-validation";
 import { sameAction } from "./avoidance.ts";
-import { canExpand } from "./frontier.ts";
+import { canExpand, maxStates } from "./frontier.ts";
 import { conditionMatches, type Condition } from "./passing-condition.ts";
 import type { Provenance } from "./provenance";
 import { shortest, type Route } from "./routes.ts";
@@ -8,7 +8,7 @@ import type { Space } from "./space";
 import { fields } from "./trace.ts";
 
 export const validationRoundSize = 32;
-export const maxValidations = 50;
+export const maxValidations = Math.ceil(maxStates / validationRoundSize);
 export type Validation = {
   condition: Condition;
   edgeStart: number;

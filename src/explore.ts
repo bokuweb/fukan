@@ -11,7 +11,7 @@ import type { SourceMap } from "@informalsystems/quint/dist/src/parsing/quintPar
 import { evidence, type Assignment } from "./provenance";
 import type { Space } from "./space";
 import { action, show } from "./trace";
-import { canExpand, maxStates, maxTransitions } from "./frontier";
+import { canExpand, legacyLimits, maxStates, maxTransitions } from "./frontier";
 
 const maxChoices = 128;
 const maxEvaluations = 8192;
@@ -63,6 +63,7 @@ export function explore({
     initialLimited: false,
   };
   const queue: RuntimeValue[] = [];
+  const outgoing: number[][] = [];
   const seen = new Map<string, number>();
   let remaining = maxEvaluations;
   let stateLimit = 128;
@@ -82,10 +83,11 @@ export function explore({
     const canonicalStateKey = show(state);
     const existing = seen.get(canonicalStateKey);
     if (existing !== undefined) return existing;
-    if (queue.length === stateLimit) return;
+    if (queue.length >= stateLimit) return;
     const id = queue.length;
     seen.set(canonicalStateKey, id);
     queue.push(record);
+    outgoing.push([]);
     space.nodes.push({ state, depth, limit: "depth" });
     provenance.byState.push(steps.map(() => ({ status: "unevaluated" })));
     if (!depth) space.roots.push(id);
@@ -147,6 +149,7 @@ export function explore({
             const existing = edges.get(edge);
             if (existing === undefined) {
               edges.set(edge, space.edges.length);
+              outgoing[from].push(to);
               space.edges.push({ from, to, label });
               provenance.byEdge.push([index]);
               provenance.assignments?.push(
@@ -205,29 +208,28 @@ export function explore({
   }
   checkNewStates(0);
 
-  function expandFrontier(ids: number[]) {
+  function expandFrontier(ids: number[], legacy = false) {
     if (
       !ids.length ||
       new Set(ids).size !== ids.length ||
       ids.some((id) => !Number.isInteger(id) || !canExpand(space, id))
     )
       throw Error("Choose unexpanded states within the exploration limits.");
-    stateLimit = maxStates;
-    transitionLimit = maxTransitions;
+    stateLimit = legacy ? legacyLimits.states : maxStates;
+    transitionLimit = legacy ? legacyLimits.transitions : maxTransitions;
     remaining = maxEvaluations;
     const start = queue.length;
     for (const id of ids) {
       if (!remaining) break;
       expandState(id);
     }
-    const outgoing = space.nodes.map((): number[] => []);
-    for (const { from, to } of space.edges) outgoing[from].push(to);
-    const reached = new Set(space.roots);
-    for (const from of reached) {
+    const pending = ids.slice();
+    for (const from of pending) {
+      const depth = space.nodes[from].depth + 1;
       for (const to of outgoing[from]) {
-        if (reached.has(to)) continue;
-        reached.add(to);
-        space.nodes[to].depth = space.nodes[from].depth + 1;
+        if (space.nodes[to].depth <= depth) continue;
+        space.nodes[to].depth = depth;
+        pending.push(to);
       }
     }
     checkNewStates(start);

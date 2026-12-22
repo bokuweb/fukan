@@ -87,7 +87,7 @@ export function* searchSteps(
   expand: (ids: number[]) => void,
 ): Generator<number[][], SearchResult> {
   if (!Number.isInteger(budget) || budget < 1 || budget > maxStates)
-    throw Error("Choose a budget between 1 and 1024 states.");
+    throw Error(`Choose a budget between 1 and ${maxStates} states.`);
   function validate(condition: Goal) {
     if ("conditions" in condition) {
       if (!condition.conditions.length)

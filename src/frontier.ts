@@ -1,7 +1,8 @@
 import type { Space } from "./space";
 
-export const maxStates = 1024;
-export const maxTransitions = 2048;
+export const legacyLimits = { states: 1024, transitions: 2048 };
+export const maxStates = 4096;
+export const maxTransitions = 8192;
 
 export function canExpand(space: Space, id: number) {
   const node = space.nodes[id];

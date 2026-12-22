@@ -45,6 +45,12 @@ test("source snapshots round-trip and invalid entry points or depths are rejecte
     (m) => (m.files[0].source = null),
     (m) => (m.maxSteps = 0),
     (m) => (m.maxSteps = 101),
+    (m) =>
+      Object.assign(m, {
+        initialSteps: 1,
+        expansions: [[1]],
+        legacyLimitBatch: 1,
+      }),
     (m) => Object.assign(m, { initialSteps: 1, expansions: [[1, 1]] }),
     (m) => Object.assign(m, { initialSteps: 1, expansions: [[2]] }),
     (m) => Object.assign(m, { initialSteps: 0, expansions: [[1]] }),
@@ -97,9 +103,16 @@ test("malformed checkpoints cannot launch a saved search or validation", () => {
     budget: 16,
     goal: { kind: "field", field: "n", op: "=", value: "25" },
   };
+  const boundary = structuredClone(session);
+  boundary.model.checkpoint = {
+    kind: "search",
+    expanded: 1,
+    strategy: { ...strategy, budget: 4095 },
+  };
+  assert.deepEqual(parseSession(boundary), boundary);
   for (const patch of [
     { expanded: -1 },
-    { strategy: { ...strategy, budget: 1025 } },
+    { strategy: { ...strategy, budget: 4096 } },
     { strategy: { ...strategy, goal: { kind: "all", conditions: [] } } },
     { strategy: { ...strategy, goal: { ...strategy.goal, conditions: null } } },
     {

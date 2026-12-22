@@ -1551,6 +1551,7 @@ function execute(
               entry: file,
               maxSteps,
               explore: discover,
+              legacyLimitBatch: resume?.model.legacyLimitBatch,
               expansions: [...(resume?.model.expansions ?? []), ...manual],
               ...(request && "avoid" in request ? request : {}),
               strategy:

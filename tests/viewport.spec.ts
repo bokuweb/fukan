@@ -9,16 +9,16 @@ test("a distant state is rendered on demand and remains selectable across pan an
   await page.goto("/");
   await page.locator("#quint").click();
   const source = await readFile("examples/frontier.qnt", "utf8");
-  await page.locator("#source").fill(source.replaceAll("512", "1024"));
+  await page.locator("#source").fill(source.replaceAll("512", "4096"));
   await page.locator("#steps").fill("10");
   await page.locator("#explore").click();
   await expect(page.locator("#summary")).toContainText("128 states");
-  for (const count of [257, 515, 1024]) {
+  for (const count of [257, 515, 1031, 2063, 4096]) {
     await page.locator("#extend-model").click();
     await expect(page.locator("#summary")).toContainText(count + " states");
   }
   const cards = page.locator("#map [data-node]");
-  const distant = page.locator('#map [data-node="1023"]');
+  const distant = page.locator('#map [data-node="4095"]');
   await expect(distant).toHaveCount(0);
   for (const id of [1, 2])
     await expect(
@@ -27,7 +27,7 @@ test("a distant state is rendered on demand and remains selectable across pan an
   expect(await cards.count()).toBeLessThan(200);
   expect(await page.locator("#map [data-edge]").count()).toBeLessThan(200);
   await page.locator("#find").click();
-  await page.locator("#finder input").fill("S1023");
+  await page.locator("#finder input").fill("S4095");
   await page.keyboard.press("Enter");
   await expect(distant).toBeInViewport();
   await expect(distant).toHaveAttribute("aria-current", "step");

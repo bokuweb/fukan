@@ -1,6 +1,6 @@
 import type { Strategy } from "./strategy";
 import type { Condition } from "./passing-condition";
-import { maxStates, maxTransitions } from "./frontier.ts";
+import { legacyLimits, maxStates, maxTransitions } from "./frontier.ts";
 import { conditionMatches, maxConditionTerms } from "./passing-condition.ts";
 import {
   validationRoundSize,
@@ -39,6 +39,7 @@ export type Session = {
     maxSteps: number;
     initialSteps?: number;
     expansions?: number[][];
+    legacyLimitBatch?: number;
   };
 };
 
@@ -324,6 +325,9 @@ function validateModel(
       ) &&
       new Set(files.map((file) => file.path)).size === files.length &&
       files.some((file) => file.path === entry) &&
+      (value.legacyLimitBatch === undefined ||
+        (Array.isArray(expansions) &&
+          index(value.legacyLimitBatch, expansions.length))) &&
       index(maxSteps, 101) &&
       maxSteps > 0 &&
       ((initialSteps === undefined && expansions === undefined) ||
@@ -351,7 +355,7 @@ export function parseSession(data: unknown): Session {
     taken,
     view,
     watched,
-    model,
+    model: savedModel,
   } = data;
   requireValid(
     typeof name === "string" &&
@@ -365,7 +369,23 @@ export function parseSession(data: unknown): Session {
   );
   validateSpace(space);
   validateHistory(validations, space);
-  validateModel(model, space.nodes.length);
+  validateModel(savedModel, space.nodes.length);
+  let model = savedModel;
+  if (
+    model?.expansions &&
+    model.legacyLimitBatch === undefined &&
+    space.nodes.length <= legacyLimits.states &&
+    space.edges.length <= legacyLimits.transitions &&
+    model.expansions.at(-1)?.some((id) => {
+      const { limit } = space.nodes[id];
+      return (
+        (limit === "states" && space.nodes.length === legacyLimits.states) ||
+        (limit === "transitions" &&
+          space.edges.length === legacyLimits.transitions)
+      );
+    })
+  )
+    model = { ...model, legacyLimitBatch: model.expansions.length - 1 };
   validateCheckpoint(model?.checkpoint, space, validations);
   validateRoute(route, space);
   if (pinned !== undefined) validateRoute(pinned, space);
