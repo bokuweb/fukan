@@ -63,7 +63,7 @@ export function explore({
     initialLimited: false,
   };
   const unevaluated = Object.freeze({ status: "unevaluated" as const });
-  const queue: RuntimeValue[] = [];
+  const queue: (RuntimeValue | undefined)[] = [];
   const outgoing: number[][] = [];
   const seen = new Map<string, number>();
   let remaining = maxEvaluations;
@@ -88,7 +88,6 @@ export function explore({
     const id = queue.length;
     seen.set(canonicalStateKey, id);
     queue.push(record);
-    outgoing.push([]);
     space.nodes.push({ state, depth, limit: "depth" });
     provenance.byState.push(steps.map(() => unevaluated));
     if (!depth) space.roots.push(id);
@@ -97,7 +96,7 @@ export function explore({
 
   function expand(branches: QuintEx[], from?: number) {
     const depth = from === undefined ? 0 : space.nodes[from].depth + 1;
-    const source = from === undefined ? rv.mkRecord([]) : queue[from];
+    const source = from === undefined ? rv.mkRecord([]) : queue[from]!;
     const edges =
       (from === undefined ? undefined : partial.get(from)) ??
       new Map<string, number>();
@@ -150,7 +149,7 @@ export function explore({
             const existing = edges.get(edge);
             if (existing === undefined) {
               edges.set(edge, space.edges.length);
-              outgoing[from].push(to);
+              (outgoing[from] ??= []).push(to);
               space.edges.push({ from, to, label });
               provenance.byEdge.push([index]);
               provenance.assignments?.push(
@@ -194,7 +193,7 @@ export function explore({
   function checkNewStates(start: number) {
     if (!invariant || !space.check) return;
     for (let id = start; id < queue.length; id++) {
-      const record = queue[id];
+      const record = queue[id]!;
       evaluator.trace.reset();
       evaluator.ctx.varStorage.fromRecord(record);
       const result = evaluator.evaluate(invariant.expr);
@@ -223,11 +222,12 @@ export function explore({
     for (const id of ids) {
       if (!remaining) break;
       expandState(id);
+      if (!partial.has(id)) queue[id] = undefined;
     }
     const pending = ids.slice();
     for (const from of pending) {
       const depth = space.nodes[from].depth + 1;
-      for (const to of outgoing[from]) {
+      for (const to of outgoing[from] ?? []) {
         if (space.nodes[to].depth <= depth) continue;
         space.nodes[to].depth = depth;
         pending.push(to);
