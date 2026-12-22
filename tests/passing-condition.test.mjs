@@ -691,3 +691,37 @@ for (const flags of [2, 3, 4, 5]) {
       assert.equal(matches(condition, state), Boolean(to));
   });
 }
+
+for (const mode of ["standard", "wide"]) {
+  test(
+    mode + " prioritizes guards separating conflicts on the same label",
+    () => {
+      const rows = Array.from({ length: 24 }, (_, i) => {
+        const noise = Object.fromEntries(
+          Array.from({ length: 40 }, (_, k) => ["d" + k, i % 2 === 0]),
+        );
+        const state = {
+          ...noise,
+          label: "id" + i,
+          x: i % 3 === 0,
+          y: i % 5 === 0,
+        };
+        return [
+          [{ ...state, x: !state.x }, 0],
+          [state, 1],
+          [{ ...state, y: !state.y }, 0],
+        ];
+      }).flat();
+      const condition = passingCondition(
+        samples(...rows),
+        failed,
+        passed,
+        undefined,
+        mode,
+      );
+      assert.equal(condition?.passing, 24);
+      for (const [state, to] of rows)
+        assert.equal(matches(condition, state), Boolean(to));
+    },
+  );
+}
