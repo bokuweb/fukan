@@ -1020,9 +1020,9 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?atlas": () => {
-      chooseTarget("16384");
+      chooseTarget("65536");
       const budget = el("target-budget") as HTMLInputElement;
-      budget.value = "8192";
+      budget.value = "32768";
       budget.dispatchEvent(new Event("input"));
     },
     "?large": () => {

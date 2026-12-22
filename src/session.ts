@@ -387,9 +387,9 @@ export function parseSession(data: unknown): Session {
   validateHistory(validations, space);
   validateModel(savedModel, space.nodes.length);
   let model: Session["model"] = savedModel;
-  if (savedModel?.expansions && !savedModel.batchCaps) {
+  if (savedModel?.expansions) {
     const { legacyLimitBatch, ...source } = savedModel;
-    const batchCaps: BatchCaps = {};
+    const batchCaps: BatchCaps = { ...savedModel.batchCaps };
     if (legacyLimitBatch !== undefined) batchCaps[legacyLimitBatch] = 1024;
     const last = savedModel.expansions.length - 1;
     for (const cap of legacyCaps) {
@@ -448,6 +448,8 @@ export function resumeSession(
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
   const expanding = new Set(batch);
+  const previousFailures = new Set(old.check?.violations);
+  const failures = new Set(space.check?.violations);
   const compatible =
     same(old.vars, space.vars) &&
     same(old.roots, space.roots) &&
@@ -461,8 +463,7 @@ export function resumeSession(
         (next.depth === depth || (batch && next.depth < depth)) &&
         same(next.state, state) &&
         (expanding.has(id) || next.limit === limit) &&
-        old.check?.violations.includes(id) ===
-          space.check?.violations.includes(id)
+        previousFailures.has(id) === failures.has(id)
       );
     }) &&
     old.edges.every(({ from, to, label }, id) => {

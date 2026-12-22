@@ -10,22 +10,45 @@ export type OverviewGraph = {
 export type Cluster = { ids: number[]; tone: Tone; column: number };
 type Link = { from: number; to: number; count: number; tone: Tone };
 
-export function overview(graph: OverviewGraph, columns: number, rows: number) {
-  const { nodes, edges } = graph;
+export function overview(
+  graph: OverviewGraph,
+  columns: number,
+  rows: number,
+  focus?: ReadonlySet<number>,
+) {
+  const { nodes } = graph;
+  const visible = focus && new Set(focus);
+  const edges =
+    focus && visible
+      ? graph.edges.filter(({ from, to }) => {
+          if (!focus.has(from) && !focus.has(to)) return false;
+          visible.add(from);
+          visible.add(to);
+          return true;
+        })
+      : graph.edges;
   const failed = new Set(graph.check?.violations);
-  const depth = nodes.reduce((max, n) => Math.max(max, n.depth), 0);
-  const span = Math.ceil((depth + 1) / columns);
+  let start = Infinity,
+    depth = 0;
+  nodes.forEach((n, id) => {
+    if (visible && !visible.has(id)) return;
+    start = Math.min(start, n.depth);
+    depth = Math.max(depth, n.depth);
+  });
+  const span = Math.ceil((depth - start + 1) / columns);
   const bands = Array.from(
-    { length: Math.floor(depth / span) + 1 },
-    () => new Map<Tone, number[]>(),
+    { length: Math.floor((depth - start) / span) + 1 },
+    () => new Map<string, { tone: Tone; ids: number[] }>(),
   );
   nodes.forEach((n, id) => {
-    const band = bands[Math.floor(n.depth / span)];
+    if (visible && !visible.has(id)) return;
+    const band = bands[Math.floor((n.depth - start) / span)];
     const tone =
       n.presence ??
       (failed.has(id) ? "violation" : n.limit ? "pending" : "expanded");
-    if (!band.has(tone)) band.set(tone, []);
-    band.get(tone)!.push(id);
+    const key = focus && !focus.has(id) ? "neighbor-" + tone : tone;
+    if (!band.has(key)) band.set(key, { tone, ids: [] });
+    band.get(key)!.ids.push(id);
   });
   const clusters: Cluster[] = [];
   const owner: number[] = [];
@@ -36,7 +59,8 @@ export function overview(graph: OverviewGraph, columns: number, rows: number) {
     while (sizes.reduce((a, b) => a + b, 0) < rows) {
       let best = -1;
       let score = 1;
-      groups.forEach(([, ids], i) => {
+      groups.forEach(([, { ids }], i) => {
+        if (focus && !focus.has(ids[0])) return;
         if (ids.length / sizes[i] > score) {
           best = i;
           score = ids.length / sizes[i];
@@ -45,7 +69,7 @@ export function overview(graph: OverviewGraph, columns: number, rows: number) {
       if (best < 0) break;
       sizes[best]++;
     }
-    groups.forEach(([tone, items], i) => {
+    groups.forEach(([, { tone, ids: items }], i) => {
       for (let k = 0; k < sizes[i]; k++) {
         const ids = items.slice(
           Math.floor((k * items.length) / sizes[i]),
@@ -79,5 +103,15 @@ export function overview(graph: OverviewGraph, columns: number, rows: number) {
   const links = [...pairs.values()].flatMap((group) =>
     group.map((link, i) => ({ ...link, lane: i - (group.length - 1) / 2 })),
   );
-  return { clusters, layers, owner, links, span, depth };
+  return {
+    clusters,
+    layers,
+    owner,
+    links,
+    span,
+    start,
+    depth,
+    visible,
+    transitions: edges.length,
+  };
 }

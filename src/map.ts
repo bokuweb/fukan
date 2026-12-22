@@ -81,6 +81,7 @@ export function drawMap(
   scene.className = "map-scene";
   const compactScale = 0.32;
   const large = space.nodes.length > 60 || space.edges.length > 100;
+  const dense = large && space.edges.length > 8 * space.nodes.length;
   scene.classList.toggle("layered", large);
   const exits = space.nodes.map((): number[] => []);
   const parents: number[] = [];
@@ -552,6 +553,7 @@ export function drawMap(
     });
     bounds.forEach((b, i) => {
       const link = links.get(i);
+      const { from, to } = space.edges[i];
       if (
         i === moving ||
         i === highlighted ||
@@ -561,7 +563,11 @@ export function drawMap(
           : b.left <= right &&
             b.top <= bottom &&
             b.right >= left &&
-            b.bottom >= top)
+            b.bottom >= top &&
+            (!dense ||
+              from === current ||
+              currentEdges.has(i) ||
+              (buttons.has(from) && buttons.has(to))))
       ) {
         if (!link) {
           const item = mountLink(i);

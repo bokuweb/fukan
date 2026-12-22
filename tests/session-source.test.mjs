@@ -111,12 +111,12 @@ test("malformed checkpoints cannot launch a saved search or validation", () => {
   boundary.model.checkpoint = {
     kind: "search",
     expanded: 1,
-    strategy: { ...strategy, budget: 16383 },
+    strategy: { ...strategy, budget: 65535 },
   };
   assert.deepEqual(parseSession(boundary), boundary);
   for (const patch of [
     { expanded: -1 },
-    { strategy: { ...strategy, budget: 16384 } },
+    { strategy: { ...strategy, budget: 65536 } },
     { strategy: { ...strategy, goal: { kind: "all", conditions: [] } } },
     { strategy: { ...strategy, goal: { ...strategy.goal, conditions: null } } },
     {

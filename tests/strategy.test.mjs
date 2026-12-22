@@ -166,3 +166,18 @@ test("a shortcut reorders the pending frontier by depth and then state id", () =
   );
   assert.deepEqual(result, { reason: "exhausted", batches: [[0], [1], [2]] });
 });
+
+test("a violation found during expansion satisfies the goal immediately", () => {
+  const nodes = [{ state: {}, depth: 0, limit: "depth" }];
+  const check = { violations: [] };
+  const result = search(
+    { nodes, edges: [], check },
+    { order: "breadth", budget: 1, goal: { kind: "violation" } },
+    () => {
+      delete nodes[0].limit;
+      nodes.push({ state: {}, depth: 1 });
+      check.violations.push(1);
+    },
+  );
+  assert.deepEqual(result, { reason: "match", batches: [[0]], match: 1 });
+});

@@ -20,8 +20,8 @@ export type Condition = Group & {
 type Scalar = string | bigint | undefined;
 
 function scalar(value: unknown): Scalar {
-  if (typeof value === "number" && Number.isSafeInteger(value))
-    return BigInt(value);
+  if (typeof value === "number" && Number.isInteger(value))
+    return Number.isSafeInteger(value) ? BigInt(value) : undefined;
   if (
     record(value) &&
     typeof value["#bigint"] === "string" &&
@@ -72,12 +72,18 @@ function integers(values: Scalar[]) {
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-function fieldCandidates(field: string, passes: Scalar[], failures: Scalar[]) {
+function fieldCandidates(
+  field: string,
+  passes: Scalar[],
+  failures: Scalar[],
+  grouped = false,
+) {
   const counts = new Map<string | bigint, number>();
   for (const v of passes)
     if (v !== undefined) counts.set(v, (counts.get(v) ?? 0) + 1);
   const values = [...counts.keys()];
-  if (values.length <= maxConditionValues) return { values };
+  const distinct = values.length;
+  if (!grouped && distinct <= maxConditionValues) return { values, distinct };
 
   const bad = integers(failures);
   const ints = integers(values);
@@ -97,7 +103,8 @@ function fieldCandidates(field: string, passes: Scalar[], failures: Scalar[]) {
   const ranked = [...ranges.values()].sort((a, b) => b.count - a.count);
   const selected = passes[0];
   function cover(): Condition | undefined {
-    if (selected === undefined || failures.includes(selected)) return;
+    if (!grouped && (selected === undefined || failures.includes(selected)))
+      return;
     if (ranked.length > maxConditionTerms) return;
     const terms: (Term | Group)[] = [];
     let passing = 0;
@@ -124,6 +131,7 @@ function fieldCandidates(field: string, passes: Scalar[], failures: Scalar[]) {
       terms.push({ field, value });
       passing += counts.get(value)!;
     }
+    if (!terms.length) return;
     const group: Group =
       terms.length > 1
         ? { terms, join: "OR" }
@@ -133,6 +141,7 @@ function fieldCandidates(field: string, passes: Scalar[], failures: Scalar[]) {
     return { ...group, passing, failing: failures.length };
   }
   const condition = cover();
+  if (grouped) return { values, condition, distinct };
 
   let keep = new Set([values[0]]);
   if (ints.length) {
@@ -158,7 +167,7 @@ function fieldCandidates(field: string, passes: Scalar[], failures: Scalar[]) {
         if (bounds.size > maxConditionValues) continue;
         keep = bounds;
         if (keep.size === maxConditionValues)
-          return { values: [...keep], condition };
+          return { values: [...keep], condition, distinct };
       }
     }
   }
@@ -166,7 +175,52 @@ function fieldCandidates(field: string, passes: Scalar[], failures: Scalar[]) {
     keep.add(v);
     if (keep.size === maxConditionValues) break;
   }
-  return { values: [...keep], condition };
+  return { values: [...keep], condition, distinct };
+}
+
+function splitCover(
+  names: string[],
+  passing: Scalar[][],
+  failing: Scalar[][],
+  key: number,
+  target: number,
+): Condition | undefined {
+  const groups = new Map<string | bigint, { good: Scalar[]; bad: Scalar[] }>();
+  for (const row of passing) {
+    const value = row[key];
+    if (value === undefined) continue;
+    if (!groups.has(value)) groups.set(value, { good: [], bad: [] });
+    groups.get(value)!.good.push(row[target]);
+  }
+  for (const row of failing) {
+    const value = row[key];
+    if (value !== undefined) groups.get(value)?.bad.push(row[target]);
+  }
+  const terms: (Term | Group)[] = [];
+  let size = 0,
+    count = 0;
+  for (const [value, { good, bad }] of groups) {
+    const guard = { field: names[key], value: String(value) };
+    if (!bad.length) {
+      terms.push(guard);
+      count += good.length;
+    } else {
+      if (value === passing[0][key] && bad.includes(passing[0][target])) return;
+      const { condition } = fieldCandidates(names[target], good, bad, true);
+      if (!condition) {
+        if (value === passing[0][key]) return;
+        continue;
+      }
+      const part = condition.join
+        ? [{ terms: condition.terms, join: condition.join }]
+        : condition.terms;
+      terms.push({ terms: [guard, ...part] });
+      size += termsOf(condition).length;
+      count += condition.passing;
+    }
+    if (++size > maxConditionTerms) return;
+  }
+  return { terms, join: "OR", passing: count, failing: failing.length };
 }
 
 export function passingCondition(
@@ -280,6 +334,8 @@ export function passingCondition(
   const words = split + Math.ceil(failing.length / 32);
   const leaves = new Map<number, Candidate>();
   let direct: Condition | undefined;
+  const splits: { index: number; distinct: number }[] = [],
+    targets: number[] = [];
   names.forEach((field, index) => {
     const passes = passing.map((row) => row[index]);
     const failures = failing.map((row) => row[index]);
@@ -303,7 +359,14 @@ export function passingCondition(
     }
     for (const term of seeds)
       if (term.field === field) add(term, termPredicate(term));
-    const { values, condition } = fieldCandidates(field, passes, failures);
+    const { values, condition, distinct } = fieldCandidates(
+      field,
+      passes,
+      failures,
+    );
+    if (distinct > 1 && distinct <= maxConditionTerms / 2)
+      splits.push({ index, distinct });
+    if (distinct > maxConditionValues) targets.push(index);
     if (condition && (!direct || betterCondition(condition, direct)))
       direct = condition;
     for (const v of values) {
@@ -335,6 +398,21 @@ export function passingCondition(
     mode,
     seeds,
   );
+  if (
+    result?.passing !== passing.length &&
+    direct?.passing !== passing.length
+  ) {
+    let budget = mode === "wide" ? 32 : 12;
+    splits.sort((a, b) => a.distinct - b.distinct);
+    outer: for (const { index: key } of splits)
+      for (const target of targets) {
+        if (key === target) continue;
+        const candidate = splitCover(names, passing, failing, key, target);
+        if (candidate && (!direct || betterCondition(candidate, direct)))
+          direct = candidate;
+        if (--budget === 0 || direct?.passing === passing.length) break outer;
+      }
+  }
   if (!result) return direct;
   if (direct && direct.passing > result.passing) return direct;
   const used = new Set(termsOf(result));

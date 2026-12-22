@@ -71,8 +71,47 @@
     font-size: 18px;
     padding: 0;
   }
+  .full-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0 10px;
+  }
+  .full-zoom {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--control);
+    padding: 2px;
+    margin-left: auto;
+    small {
+      min-width: 52px;
+      text-align: center;
+      color: var(--text);
+      font-weight: 550;
+    }
+    button {
+      display: grid;
+      place-content: center;
+      width: 32px;
+      min-height: 30px;
+      padding: 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      &:hover:enabled {
+        background: var(--surface);
+        color: var(--accent);
+      }
+      &:disabled {
+        opacity: 0.4;
+      }
+    }
+  }
   .full-legend {
-    margin: 16px 0 10px;
     flex-wrap: wrap;
     gap: 6px;
   }
@@ -156,6 +195,9 @@
       background: var(--tone);
       box-shadow: 0 0 0 1.5px var(--surface);
       transition: transform 0.14s;
+    }
+    .neighbor:not(:hover, [aria-pressed="true"])::after {
+      opacity: 0.45;
     }
     button:hover::after {
       transform: scale(1.2);
