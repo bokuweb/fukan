@@ -418,3 +418,44 @@ for (const rareOutcome of [0, 1]) {
       assert.equal(matches(condition, state), Boolean(to));
   });
 }
+
+test("uses a counterexample to extend nine required flags beyond the field window", () => {
+  const flags = Array.from({ length: 9 }, (_, i) => "flag" + i);
+  const state = Object.fromEntries(flags.map((field) => [field, true]));
+  for (let i = 0; i < 110; i++) state["noise" + i] = false;
+  state.revoked = false;
+  const rows = flags.map((field) => [{ ...state, [field]: false }, 0]);
+  rows.splice(1, 0, [state, 1]);
+  const original = passingCondition(samples(...rows), failed, passed);
+  assert.equal(original?.terms.length, 9);
+  rows.push([{ ...state, revoked: true }, 0]);
+  const space = samples(...rows);
+  assert.equal(passingCondition(space, failed, passed), undefined);
+  const refined = passingCondition(
+    space,
+    failed,
+    passed,
+    undefined,
+    "standard",
+    original,
+  );
+  assert.equal(refined?.terms.length, 10);
+  for (const [input, to] of rows)
+    assert.equal(matches(refined, input), Boolean(to));
+  assert.equal(matches(original, rows.at(-1)[0]), true);
+});
+
+test("recovers eight required flags and either of two alternatives", () => {
+  const flags = Array.from({ length: 8 }, (_, i) => "flag" + i);
+  const state = Object.fromEntries(flags.map((field) => [field, true]));
+  const first = { ...state, a: true, b: false };
+  const rows = [
+    [{ ...state, a: false, b: false }, 0],
+    [first, 1],
+    [{ ...state, a: false, b: true }, 1],
+    ...flags.map((field) => [{ ...first, [field]: false }, 0]),
+  ];
+  const condition = passingCondition(samples(...rows), failed, passed);
+  for (const [input, to] of rows)
+    assert.equal(matches(condition, input), Boolean(to));
+});

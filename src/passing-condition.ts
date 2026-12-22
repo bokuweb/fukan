@@ -7,7 +7,7 @@ import { fields, record, show } from "./trace.ts";
 export const maxConditionFields = 96;
 export const maxConditionValues = 8;
 
-export const maxConditionTerms = 8;
+export const maxConditionTerms = 10;
 type Mode = "standard" | "wide";
 
 export type Term = { field: string; value: string; op?: "<=" | ">=" };
@@ -43,9 +43,26 @@ function predicate(v: string | bigint, op?: Term["op"]) {
   return (x: Scalar) => x === v;
 }
 
-export function termMatches(term: Term, input: unknown) {
+function termPredicate(term: Term) {
   const value = /^-?\d+$/.test(term.value) ? BigInt(term.value) : term.value;
-  return predicate(value, term.op)(scalar(input));
+  return predicate(value, term.op);
+}
+
+export function termMatches(term: Term, input: unknown) {
+  return termPredicate(term)(scalar(input));
+}
+
+export function conditionMatches(
+  expr: Term | Group,
+  inputs: ReadonlyMap<string, unknown>,
+): boolean {
+  if ("field" in expr) return termMatches(expr, inputs.get(expr.field));
+  const matches = (part: Term | Group) => conditionMatches(part, inputs);
+  return expr.join ? expr.terms.some(matches) : expr.terms.every(matches);
+}
+
+export function termsOf(expr: Term | Group): Term[] {
+  return "field" in expr ? [expr] : expr.terms.flatMap(termsOf);
 }
 
 function integers(values: Scalar[]) {
@@ -96,6 +113,7 @@ export function passingCondition(
   passed: Route,
   data?: Pick<Provenance, "byEdge">,
   mode: Mode = "standard",
+  feedback?: Condition,
 ): Condition | undefined {
   const i = failed.edges.at(-1);
   const j = passed.edges.at(-1);
@@ -126,11 +144,28 @@ export function passingCondition(
     const previous = scalar(before.get(field));
     if (value !== undefined && previous !== undefined)
       (value === previous ? unchanged : changed).push(field);
-    if (changed.length === maxConditionFields) break;
+    if (!feedback && changed.length === maxConditionFields) break;
   }
   if (!changed.length) return;
 
-  const names = [...changed, ...unchanged].slice(0, maxConditionFields);
+  const prior = new Set(feedback ? termsOf(feedback) : []);
+  const names = [...changed, ...unchanged];
+  if (feedback) {
+    const priority = new Map<string, number>();
+    for (const { field } of prior) priority.set(field, space.edges.length + 1);
+    const seen = new Set<number>();
+    space.edges.forEach(({ from, to }, index) => {
+      if (!violations.has(to) || seen.has(from) || !comparable(index)) return;
+      seen.add(from);
+      const values = fields(space.nodes[from].state);
+      if (!conditionMatches(feedback, values)) return;
+      for (const field of names)
+        if (scalar(values.get(field)) !== scalar(proposed.get(field)))
+          priority.set(field, (priority.get(field) ?? 0) + 1);
+    });
+    names.sort((a, b) => (priority.get(b) ?? 0) - (priority.get(a) ?? 0));
+  }
+  names.splice(maxConditionFields);
   const rows = new Map<number, Scalar[]>();
   const passing: Scalar[][] = [];
   const failing: Scalar[][] = [];
@@ -172,6 +207,8 @@ export function passingCondition(
       if ((leaves.get(key)?.cost ?? Infinity) > cost)
         leaves.set(key, { expr: term, mask, cost, good, bad });
     }
+    for (const term of prior)
+      if (term.field === field) add(term, termPredicate(term));
     for (const v of thresholds(passes, failures)) {
       const term = { field, value: String(v) };
       add(term, predicate(v));
@@ -183,14 +220,15 @@ export function passingCondition(
   });
 
   const candidates = [...leaves.values()];
-  const result = search(candidates, passing.length, failing.length, mode);
+  const result = search(
+    candidates,
+    passing.length,
+    failing.length,
+    mode,
+    prior,
+  );
   if (!result) return;
-  const used = new Set<Term>();
-  function collect(expr: Term | Group) {
-    if ("terms" in expr) expr.terms.forEach(collect);
-    else used.add(expr);
-  }
-  collect(result);
+  const used = new Set(termsOf(result));
   if (used.size <= 2) return result;
   const reduced = search(
     candidates.filter(({ expr }) => !("terms" in expr) && used.has(expr)),
@@ -260,6 +298,7 @@ function search(
   passing: number,
   failing: number,
   mode: Mode,
+  prior?: Set<Term>,
 ) {
   const leafLimit = mode === "wide" ? 96 : 48;
   const groupLimit = Math.min(
@@ -328,9 +367,15 @@ function search(
     }
     return [...selected];
   }
-  const shortlist = rank([...leaves], leafLimit);
-  const seeds = new Set(shortlist);
-  const levels: Candidate[][] = [[], shortlist];
+  const seeds = new Set<Candidate>();
+  if (prior?.size)
+    for (const leaf of leaves)
+      if ("field" in leaf.expr && prior.has(leaf.expr)) seeds.add(leaf);
+  for (const leaf of rank([...leaves], leafLimit)) {
+    seeds.add(leaf);
+    if (seeds.size >= leafLimit) break;
+  }
+  const levels: Candidate[][] = [[], [...seeds]];
   for (let size = 2; size <= maxConditionTerms; size++) {
     const next = new Map<number, Candidate>();
     let rawLimit = -Infinity,
