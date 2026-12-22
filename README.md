@@ -290,13 +290,27 @@ Open `?avoid` or choose **Find passing path** in a violation reached by a transi
 
 ![The second review changes the condition that blocked a safe release](docs/avoidance.png)
 
-**Suggested condition** compares inputs before the same action. Fukan tries one equality first, then two joined by AND. It checks the first 32 changed scalar fields in name order. The suggestion must match the selected path and exclude every comparable failing transition in the map. Among equally short conditions, Fukan prefers the one that matches more passing transitions. Unexplored states can still contradict it.
+**Suggested condition** compares inputs before the same action. Fukan tests equality and integer bounds (≤ and ≥), alone or in pairs joined by AND or OR. A suggestion must match the selected path and exclude every comparable failing transition. Fukan favors conditions that cover more passing transitions, then fewer terms and fewer inequalities.
+
+The search considers up to 32 scalar fields, starting with changed inputs, and up to eight observed passing values per field. It can miss a useful condition, and unexplored states can contradict a suggestion.
 
 **Inspect inputs** opens the proposed path one step before the action. Expand the middle of a long path to see each transition.
 
 Fukan keeps as much of the path as possible and searches breadth first from each fork. It shows up to three passing routes. With source evidence, the final action must match a single known branch. Without it, matching uses action labels alone. If no match is known, a suggested fork only passes the next check.
 
 On a partial map with a runnable model, **Search deeper** expands up to 32 reachable passing states at a time. It stops at the first match or when it runs out of expandable states. The check covers the detour through the selected action. Earlier violations and later steps remain outside that claim.
+
+### Check what happens next
+
+Open `?future` or select **Check what happens next** in Examples. A balance of 1 or 8 passes `confirm`. Both match the suggested condition `balance ≥ 8 OR balance ≤ 2`. The check mark shows which term matches the selected path.
+
+![The renewal fee changes the balance from 1 to 3 and breaks the invariant](docs/future.png)
+
+Path 1 reaches another violation after `renew` and `addFee`. **Open later failure** follows the shortest known route from the proposed state to a violation. **Undo** restores the original path. Choose Path 2 to see a balance that still passes after the fee.
+
+Fukan checks all known states reachable from the selected action, including cycles. **Future checks incomplete** means at least one reachable state still has a limit. With a runnable model, **Explore future** expands up to 32 states from that path in breadth-first order. It stops on a violation or when no more states can expand. Cancel discards the current batch. Saved sessions keep completed expansions.
+
+**No reachable violation found** covers the selected invariant and the modeled transitions reachable from that state. It makes no claim about other starting states or the implementation.
 
 ### Overlay failure graphs
 

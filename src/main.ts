@@ -1,6 +1,7 @@
 import invoices from "../examples/failures.qnt?raw";
 import approval from "../examples/approval.qnt?raw";
 import billing from "../examples/billing.qnt?raw";
+import reserve from "../examples/future.qnt?raw";
 import release from "../examples/release.qnt?raw";
 import type { Strategy, SearchResult, Continuation } from "./strategy";
 import { openTarget, resetTarget, showResult } from "./target";
@@ -627,7 +628,7 @@ function openSpace(
     saved,
     provenance,
     carry,
-    model ? (avoid) => revisit({ avoid }) : undefined,
+    model ? (avoid, future) => revisit({ avoid, future }) : undefined,
   );
   const paused = carry ? [...stops] : [];
   explorer.begin();
@@ -687,6 +688,7 @@ const exampleModels = [
   guards,
   frontier,
   release,
+  reserve,
   billing,
   approval,
   invoices,
@@ -951,6 +953,11 @@ function demo(mode = "") {
     return projectDemo(mode);
   const demos: Record<string, (session: ReturnType<typeof mount>) => void> = {
     "?target": () => chooseTarget("42"),
+    "?future": (session) => {
+      session.followLabel("standard");
+      session.followLabel("confirm");
+      session.showAvoidance(2);
+    },
     "?avoid": (session) => {
       session.followLabel("review");
       session.followLabel("publish");
@@ -1050,6 +1057,7 @@ function demo(mode = "") {
       "?target": tree,
       "?guide": [dispatch, "dispatch.qnt", 8],
       "?guards": [guards, "guards.qnt", 5],
+      "?future": [reserve, "future.qnt", 5, "covered"],
       "?avoid": [release, "release.qnt", 4, "safeRelease"],
       "?overlay": [invoices, "failures.qnt", 3, "safeInvoice"],
       "?failures": [invoices, "failures.qnt", 3, "safeInvoice"],
@@ -1136,15 +1144,17 @@ function revisit(request?: Continuation) {
   const saved = currentSession();
   const strategy =
     request && "strategy" in request ? request.strategy : undefined;
-  const avoid = request && "avoid" in request ? request.avoid : undefined;
-  el("recheck-title").textContent = avoid
-    ? "Finding a passing path…"
+  const detour = request && "avoid" in request ? request : undefined;
+  el("recheck-title").textContent = detour
+    ? detour.future
+      ? "Checking later transitions…"
+      : "Finding a passing path…"
     : strategy
       ? "Searching for a match…"
       : request
         ? "Expanding frontier…"
         : "Checking saved states…";
-  message.textContent = avoid
+  message.textContent = detour
     ? "Expanding up to 32 passing states. Cancel to keep the previous map."
     : strategy
       ? "Expanding up to " +
@@ -1164,7 +1174,8 @@ function revisit(request?: Continuation) {
       invariant: saved.space.check?.name ?? "",
       resume: { saved, request, model: snapshot },
       onExplore: (session, search) => {
-        if (avoid) session.showAvoidance(avoid.edges.length);
+        if (detour)
+          session.showAvoidance(detour.avoid.edges.length, detour.future);
         else if (strategy && search)
           showResult(strategy, search, session.jump, searchTarget);
         else if (!request) {
@@ -1316,7 +1327,7 @@ function execute(
               maxSteps,
               explore: discover,
               expansions: [...(resume?.model.expansions ?? []), ...manual],
-              avoid: request && "avoid" in request ? request.avoid : undefined,
+              ...(request && "avoid" in request ? request : {}),
               strategy:
                 request && "strategy" in request ? request.strategy : undefined,
               invariant: discover ? exploration.invariant : undefined,
@@ -1384,6 +1395,7 @@ else if (location.search === "?project") {
   structure.click();
 } else if (
   [
+    "?future",
     "?avoid",
     "?overlay",
     "?failures",

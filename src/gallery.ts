@@ -3,6 +3,12 @@ import "./gallery.css";
 
 const examples = [
   {
+    mode: "?future",
+    title: "Check what happens next",
+    description: "Compare two passing balances after a renewal fee.",
+    diagram: `<path d="M22 36H44Q56 36 56 24T68 12H152M44 36Q56 36 56 48T68 60H152"/><g class="blue"><circle cx="22" cy="36" r="9"/><circle cx="85" cy="12" r="8"/><circle cx="85" cy="60" r="8"/></g><g class="red"><rect x="140" y="2" width="24" height="20" rx="6"/><path d="M152 7V13M152 16V17"/></g><g class="green"><circle cx="152" cy="60" r="10"/><path d="M147 60L151 64L157 56"/></g>`,
+  },
+  {
     mode: "?avoid",
     title: "Find a passing path",
     description: "Add a second review to publish without a violation.",

@@ -1,6 +1,21 @@
-import { ArrowRight, Check, GitFork, Search, createElement } from "lucide";
-import { findAvoidance } from "./avoidance";
-import { maxConditionFields, passingCondition } from "./passing-condition";
+import {
+  ArrowRight,
+  Check,
+  GitFork,
+  Search,
+  ShieldCheck,
+  ShieldAlert,
+  CircleDashed,
+  createElement,
+} from "lucide";
+import { findAvoidance, sameAction } from "./avoidance";
+import { futureSafety } from "./future";
+import {
+  maxConditionFields,
+  maxConditionValues,
+  passingCondition,
+  termMatches,
+} from "./passing-condition";
 import type { Guard, Provenance } from "./provenance";
 import type { Route } from "./routes";
 import type { Space } from "./space";
@@ -29,13 +44,34 @@ export function avoidancePanel(
   failed: Route,
   data: Provenance | undefined,
   apply: (route: Route, step?: number) => void,
-  expand?: () => void,
+  expand?: (candidate?: Route) => void,
+  selected?: Route,
 ) {
   const result = findAvoidance(space, failed, data);
   const panel = el("div", "", "avoid-panel");
   const target = space.edges[failed.edges.at(-1)!];
   const same = result.matches.length > 0;
   const routes = same ? result.matches : result.alternatives;
+  let active = 0;
+  if (
+    selected &&
+    same &&
+    sameAction(space, data, failed.edges.at(-1)!, selected.edges.at(-1)!)
+  ) {
+    active = routes.findIndex(
+      (r) =>
+        r.edges.length === selected.edges.length &&
+        r.edges.every((edge, i) => edge === selected.edges[i]),
+    );
+    if (active === -1) {
+      routes.unshift(selected);
+      routes.length = Math.min(routes.length, 3);
+      active = 0;
+    }
+  }
+  const futures = routes.map((route) =>
+    futureSafety(space, space.edges[route.edges.at(-1)!].to),
+  );
   const title = el("div", "", "avoid-summary");
   const label = el(
     "strong",
@@ -51,14 +87,20 @@ export function avoidancePanel(
     select.ariaLabel = "Passing path";
     routes.forEach((route, i) => {
       const edge = space.edges[route.edges.at(-1)!];
+      const status = futures[i].witness
+        ? "Later failure"
+        : futures[i].limited
+          ? "Partial"
+          : "No violation";
       select.add(
         new Option(
-          "Path " + (i + 1) + " · " + edge.label + " → S" + edge.to,
+          "Path " + (i + 1) + " · S" + edge.to + " · " + status,
           String(i),
         ),
       );
     });
-    select.onchange = () => preview(routes[Number(select.value)]);
+    select.selectedIndex = active;
+    select.onchange = () => preview(select.selectedIndex);
     title.append(select);
   }
   const detail = el("div", "", "avoid-preview");
@@ -82,7 +124,7 @@ export function avoidancePanel(
       ),
     );
   panel.append(detail);
-  if (result.frontier.length || result.limited) {
+  if (!same && (result.frontier.length || result.limited)) {
     const limit = el("div", "", "avoid-limit");
     limit.append(
       el(
@@ -94,16 +136,17 @@ export function avoidancePanel(
           : "Exploration limits leave some possibilities unchecked.",
       ),
     );
-    if (!same && expand && result.frontier.length) {
+    if (expand && result.frontier.length) {
       const more = el("button", "Search deeper");
       more.prepend(icon(Search));
       more.title = "Expand up to 32 passing states";
-      more.onclick = expand;
+      more.onclick = () => expand();
       limit.append(more);
     }
     panel.append(limit);
   }
-  function preview(route: Route) {
+  function preview(index: number) {
+    const route = routes[index];
     let fork = 0;
     while (
       fork < failed.edges.length &&
@@ -154,9 +197,26 @@ export function avoidancePanel(
       info.append(el("strong", "Suggested condition before " + target.label));
       if (condition) {
         const expression = el("div", "", "avoid-expression");
-        condition.terms.forEach(({ field, value }, index) => {
-          if (index) expression.append(el("small", "AND"));
-          expression.append(el("code", field + " = " + value));
+        const inputs = fields(space.nodes[passed.from].state);
+        condition.terms.forEach((term, index) => {
+          const { field, value, op } = term;
+          if (index) expression.append(el("small", condition.join ?? "AND"));
+          const label = el(
+            "code",
+            field +
+              " " +
+              (op === ">=" ? "≥" : op === "<=" ? "≤" : "=") +
+              " " +
+              value,
+          );
+          if (condition.join === "OR") {
+            const matches = termMatches(term, inputs.get(field));
+            label.dataset.matches = String(matches);
+            label.ariaLabel =
+              label.textContent + (matches ? ", matched" : ", not matched");
+            if (matches) label.prepend(icon(Check));
+          }
+          expression.append(label);
         });
         const { passing, failing } = condition;
         info.append(
@@ -176,9 +236,11 @@ export function avoidancePanel(
         info.append(
           el(
             "small",
-            "No distinguishing condition found among the first " +
+            "No distinguishing condition found. Checked up to " +
               maxConditionFields +
-              " changed scalar inputs, alone or in pairs.",
+              " inputs and " +
+              maxConditionValues +
+              " values each.",
           ),
         );
       }
@@ -187,6 +249,103 @@ export function avoidancePanel(
       inspect.onclick = () => apply(route, route.edges.length - 1);
       card.append(info, inspect);
       detail.append(card);
+    }
+    if (same) {
+      const { visited, limited, witness, frontier } = futures[index];
+      const future = el("div", "", "avoid-future");
+      future.dataset.status = witness ? "risk" : limited ? "partial" : "clear";
+      const info = el("div");
+      const heading = el(
+        "strong",
+        witness
+          ? "Violation in " +
+              witness.length +
+              (witness.length === 1 ? " step" : " steps")
+          : limited
+            ? "Future checks incomplete"
+            : "No reachable violation found",
+      );
+      heading.prepend(
+        icon(witness ? ShieldAlert : limited ? CircleDashed : ShieldCheck),
+      );
+      info.append(
+        heading,
+        el(
+          "small",
+          "From S" +
+            passed.to +
+            " · " +
+            visited +
+            (visited === 1 ? " state checked" : " states checked") +
+            (limited
+              ? " · " + limited + " incomplete"
+              : " · All branches explored"),
+        ),
+      );
+      future.append(info);
+      if (witness) {
+        const open = el("button", "Open later failure");
+        open.onclick = () =>
+          apply({ root: route.root, edges: route.edges.concat(witness) });
+        const chain = el("div", "", "future-chain");
+        chain.append(el("code", "S" + passed.to));
+        for (const id of witness) {
+          const edge = space.edges[id];
+          const step = el("span");
+          step.append(
+            icon(ArrowRight),
+            el("code", edge.label),
+            el("small", "S" + edge.to),
+          );
+          chain.append(step);
+        }
+        const failure = space.edges[witness[witness.length - 1]];
+        const prior = leaves(data?.byCheck?.[failure.from]);
+        const inputs = new Set(
+          leaves(data?.byCheck?.[failure.to])
+            .filter(
+              (test, i) =>
+                test.status === "failed" &&
+                prior[i]?.status === "passed" &&
+                prior[i].start === test.start &&
+                prior[i].expression === test.expression,
+            )
+            .flatMap((test) => test.fields ?? []),
+        );
+        const before = fields(space.nodes[failure.from].state);
+        const after = fields(space.nodes[failure.to].state);
+        for (const key of inputs) {
+          const left = show(before.get(key)),
+            right = show(after.get(key));
+          if (left !== right)
+            chain.append(
+              el("code", key + " " + left + " → " + right, "future-change"),
+            );
+        }
+        future.append(open, chain);
+      } else if (limited) {
+        if (frontier.length && expand) {
+          const more = el("button", "Explore future");
+          more.prepend(icon(Search));
+          more.onclick = () => expand(route);
+          future.append(more);
+          info.append(
+            el(
+              "small",
+              "Expand up to 32 states to look for a later violation.",
+            ),
+          );
+        } else
+          info.append(
+            el(
+              "small",
+              expand
+                ? "Exploration limits prevent further checks."
+                : "Re-run with source to explore more states.",
+            ),
+          );
+      }
+      detail.append(future);
     }
     const original = leaves(data?.byCheck?.[target.to]);
     const passing = leaves(data?.byCheck?.[passed.to]);
@@ -270,12 +429,14 @@ export function avoidancePanel(
           split +
           " through S" +
           passed.to +
-          ". Later steps may still fail.",
+          (same
+            ? ". Undo restores the original path."
+            : ". Later steps may still fail."),
       ),
       take,
     );
     detail.append(footer);
   }
-  if (routes.length) preview(routes[0]);
+  if (routes.length) preview(active);
   return panel;
 }

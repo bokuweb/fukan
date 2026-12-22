@@ -1,3 +1,4 @@
+import { futureSafety } from "./future";
 import { findAvoidance } from "./avoidance";
 import type { Route } from "./routes";
 import { flattenModules } from "@informalsystems/quint/dist/src/flattening/fullFlattener";
@@ -28,6 +29,7 @@ type Request =
       expansions?: number[][];
       strategy?: Strategy;
       avoid?: Route;
+      future?: Route;
       invariant?: string;
     };
 
@@ -217,14 +219,19 @@ function run(request: Request) {
       if ("avoid" in action) {
         const batches: number[][] = [];
         const { provenance: sourceData } = snapshot();
+        const nextState = () => {
+          if (action.future) {
+            const start = space.edges[action.future.edges.at(-1)!].to;
+            const result = futureSafety(space, start);
+            return result.witness ? undefined : result.frontier[0];
+          }
+          const result = findAvoidance(space, action.avoid, sourceData);
+          return result.matches.length ? undefined : result.frontier[0];
+        };
         for (let i = 0; i < 32; i++) {
-          const { frontier, matches } = findAvoidance(
-            space,
-            action.avoid,
-            sourceData,
-          );
-          if (!frontier.length || matches.length) break;
-          const batch = [frontier[0]];
+          const id = nextState();
+          if (id === undefined) break;
+          const batch = [id];
           expandFrontier(batch);
           batches.push(batch);
         }
@@ -233,7 +240,8 @@ function run(request: Request) {
       expandFrontier(action.expand);
       return snapshot();
     };
-    if (request.avoid) return resume({ avoid: request.avoid });
+    if (request.avoid)
+      return resume({ avoid: request.avoid, future: request.future });
     return request.strategy
       ? resume({ strategy: request.strategy })
       : snapshot();

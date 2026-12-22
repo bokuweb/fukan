@@ -91,3 +91,127 @@ test("can distinguish a pair using the last field in the search window", () => {
     { field: "v31", value: "true" },
   ]);
 });
+
+test("uses an observed integer boundary even when the selected pass is farther away", () => {
+  const space = samples(
+    [{ n: -3 }, 0],
+    [{ n: 4 }, 1],
+    [{ n: -2 }, 1],
+    [{ n: 0 }, 1],
+  );
+  assert.deepEqual(passingCondition(space, failed, passed), {
+    terms: [{ field: "n", op: ">=", value: "-2" }],
+    passing: 3,
+    failing: 1,
+  });
+});
+
+test("orders ITF integers exactly beyond the safe number range", () => {
+  const row = (n, to) => [{ n: { "#bigint": n } }, to];
+  const space = samples(
+    row("9007199254740993", 0),
+    row("9007199254740992", 1),
+    row("9007199254740991", 1),
+  );
+  assert.deepEqual(passingCondition(space, failed, passed), {
+    terms: [{ field: "n", op: "<=", value: "9007199254740992" }],
+    passing: 2,
+    failing: 1,
+  });
+});
+
+test("combines two bounds to explain an interval despite a safe equality", () => {
+  const space = samples(
+    [{ n: 1 }, 0],
+    [{ n: 2 }, 1],
+    [{ n: 3 }, 1],
+    [{ n: 5 }, 1],
+    [{ n: 6 }, 0],
+  );
+  assert.deepEqual(passingCondition(space, failed, passed), {
+    terms: [
+      { field: "n", op: ">=", value: "2" },
+      { field: "n", op: "<=", value: "5" },
+    ],
+    passing: 3,
+    failing: 2,
+  });
+});
+
+test("joins disjoint numeric ranges and rejects a conflicting selected pass", () => {
+  const space = samples(
+    [{ n: 3 }, 0],
+    [{ n: 1 }, 1],
+    [{ n: 2 }, 1],
+    [{ n: 8 }, 1],
+    [{ n: 9 }, 1],
+    [{ n: 5 }, 0],
+    [{ n: 7 }, 0],
+  );
+  assert.deepEqual(passingCondition(space, failed, passed), {
+    terms: [
+      { field: "n", op: "<=", value: "2" },
+      { field: "n", op: ">=", value: "8" },
+    ],
+    join: "OR",
+    passing: 4,
+    failing: 3,
+  });
+  space.edges.push({ from: 3, to: 0, label: "pay" });
+  assert.equal(passingCondition(space, failed, passed), undefined);
+});
+
+test("the second OR term can use a field unchanged on the selected route", () => {
+  const space = samples(
+    [{ enabled: false, override: false }, 0],
+    [{ enabled: true, override: false }, 1],
+    [{ enabled: false, override: true }, 1],
+    [{ enabled: true, override: true }, 1],
+  );
+  assert.deepEqual(passingCondition(space, failed, passed), {
+    terms: [
+      { field: "enabled", value: "true" },
+      { field: "override", value: "true" },
+    ],
+    join: "OR",
+    passing: 3,
+    failing: 1,
+  });
+});
+
+test("keeps safe bounds when the passing values exceed the search window", () => {
+  const space = samples(
+    [{ n: 10 }, 0],
+    [{ n: 0 }, 1],
+    ...Array.from({ length: 20 }, (_, n) => [{ n: n + 1 }, n === 9 ? 0 : 1]),
+  );
+  assert.deepEqual(passingCondition(space, failed, passed), {
+    terms: [
+      { field: "n", op: "<=", value: "9" },
+      { field: "n", op: ">=", value: "11" },
+    ],
+    join: "OR",
+    passing: 20,
+    failing: 2,
+  });
+});
+
+test("retains both sides of the selected interval among many passing values", () => {
+  const space = samples(
+    [{ n: 10 }, 0],
+    [{ n: 15 }, 1],
+    [{ n: 20 }, 0],
+    ...[6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24].map((n) => [
+      { n },
+      1,
+    ]),
+  );
+  assert.deepEqual(passingCondition(space, failed, passed), {
+    terms: [
+      { field: "n", op: ">=", value: "11" },
+      { field: "n", op: "<=", value: "19" },
+    ],
+    passing: 9,
+    failing: 2,
+  });
+});
