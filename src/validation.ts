@@ -73,6 +73,46 @@ export function canValidate(space: Space) {
   return validationFrontier(space) !== undefined;
 }
 
+export function counterexampleRoutes(space: Space, entry: ValidationEntry) {
+  const failed = new Set(space.check?.violations);
+  const outgoing = space.nodes.map(() => [] as number[]);
+  for (let id = 0; id < entry.edgeEnd; id++)
+    outgoing[space.edges[id].from].push(id);
+  const reached = new Set(space.roots);
+  const parents = new Map<number, number>();
+  for (const node of reached) {
+    for (const id of outgoing[node]) {
+      const next = space.edges[id].to;
+      if (reached.has(next)) continue;
+      reached.add(next);
+      parents.set(next, id);
+    }
+  }
+  const routes: Route[] = [];
+  for (const id of entry.eligible) {
+    const { from, to } = space.edges[id];
+    if (
+      !failed.has(to) ||
+      !conditionMatches(entry.condition, fields(space.nodes[from].state))
+    )
+      continue;
+    if (entry.witness?.edges.at(-1) === id) {
+      routes.push(entry.witness);
+      continue;
+    }
+    if (!reached.has(from)) continue;
+    const edges = [id];
+    let root = from;
+    while (parents.has(root)) {
+      const incoming = parents.get(root)!;
+      edges.push(incoming);
+      root = space.edges[incoming].from;
+    }
+    routes.push({ root, edges: edges.reverse() });
+  }
+  return routes;
+}
+
 export function validateCondition(
   space: Space,
   failed: Route,

@@ -25,7 +25,13 @@ import type { Guard, Provenance } from "./provenance";
 import type { Route } from "./routes";
 import type { Space } from "./space";
 import { fields, show } from "./trace";
-import { canValidate, validateCondition, type Validation } from "./validation";
+import {
+  canValidate,
+  counterexampleRoutes,
+  validateCondition,
+  type Validation,
+  type ValidationEntry,
+} from "./validation";
 import "./avoid-panel.css";
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -244,7 +250,7 @@ export function avoidancePanel(
 
   function validationCard(
     route: Route,
-    original: Validation,
+    original: Validation | ValidationEntry,
     {
       matched,
       missed,
@@ -277,7 +283,11 @@ export function avoidancePanel(
       el(
         "small",
         violations
-          ? "A newly explored failure satisfied the original condition."
+          ? violations === 1
+            ? "A newly explored failure satisfied the original condition."
+            : "The original condition admitted " +
+              violations +
+              " failures. Select one to see what changed."
           : matched
             ? "Only new transitions were tested. Other transitions may still fail."
             : "No new transition for this action satisfied the condition.",
@@ -295,37 +305,66 @@ export function avoidancePanel(
     card.append(info);
     const tools = el("div", "", "inference-tools");
     if (witness) {
-      const labels = witness.edges.map((id) => space.edges[id].label);
-      const path =
-        labels.length > 5 ? [labels[0], "…", ...labels.slice(-3)] : labels;
-      info.append(el("code", path.join(" → "), "validation-path"));
-      const before = (r: Route) =>
-        fields(space.nodes[space.edges[r.edges.at(-1)!].from].state);
-      const a = before(route),
-        b = before(witness);
-      const changes = [...new Set([...a.keys(), ...b.keys()])].filter(
-        (key) => show(a.get(key)) !== show(b.get(key)),
-      );
-      if (changes.length) {
-        const diff = el("details");
-        diff.open = changes.length <= 3;
-        diff.append(
-          el(
-            "summary",
-            "Inputs · passing path → counterexample (" + changes.length + ")",
-          ),
+      const evidence = el("div", "", "witness-evidence");
+      evidence.ariaLive = "polite";
+      const open = el("button", "Open counterexample");
+      function showWitness(witness: Route) {
+        evidence.replaceChildren();
+        const labels = witness.edges.map((id) => space.edges[id].label);
+        const path =
+          labels.length > 5 ? [labels[0], "…", ...labels.slice(-3)] : labels;
+        evidence.append(el("code", path.join(" → "), "validation-path"));
+        const before = (r: Route) =>
+          fields(space.nodes[space.edges[r.edges.at(-1)!].from].state);
+        const a = before(route),
+          b = before(witness);
+        const changes = [...new Set([...a.keys(), ...b.keys()])].filter(
+          (key) => show(a.get(key)) !== show(b.get(key)),
         );
-        for (const key of changes)
+        if (changes.length) {
+          const diff = el("details");
+          diff.open = changes.length <= 3;
           diff.append(
             el(
-              "code",
-              key + "  " + show(a.get(key)) + " → " + show(b.get(key)),
+              "summary",
+              "Inputs · passing path → counterexample (" + changes.length + ")",
             ),
           );
-        info.append(diff);
+          for (const key of changes)
+            diff.append(
+              el(
+                "code",
+                key + "  " + show(a.get(key)) + " → " + show(b.get(key)),
+              ),
+            );
+          evidence.append(diff);
+        }
+
+        open.onclick = () => apply(witness);
       }
-      const open = el("button", "Open counterexample");
-      open.onclick = () => apply(witness);
+      if (violations > 1 && "eligible" in original) {
+        const paths = counterexampleRoutes(space, original);
+        const picker = el("select");
+        picker.ariaLabel = "Counterexample";
+        paths.forEach((path, i) => {
+          const edge = space.edges[path.edges.at(-1)!];
+          const prior = path.edges.at(-2);
+          const action =
+            prior === undefined ? "" : space.edges[prior].label + " · ";
+          picker.add(
+            new Option(
+              `${i + 1} of ${paths.length} · ${action}S${edge.from} → S${edge.to}`,
+              String(i),
+            ),
+          );
+        });
+        picker.onchange = () => showWitness(paths[Number(picker.value)]);
+        const label = el("label", "Counterexample", "witness-select");
+        label.append(picker);
+        info.append(label);
+      }
+      showWitness(witness);
+      info.append(evidence);
       tools.append(open);
     }
     if (validateMore) {
