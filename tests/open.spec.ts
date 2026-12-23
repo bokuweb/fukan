@@ -100,6 +100,33 @@ test("show missing coverage when every history matched", async ({
   await expect(gaps).toContainText("1 of 2 transitions confirmed");
   await expect(gaps.getByText("Only in a reference trace")).toBeVisible();
 });
+test("follow a missing transition into its reference trace", async ({
+  page,
+  start,
+}) => {
+  await page.goto(
+    await start(
+      "--trace",
+      fixture("stock-first.itf.json"),
+      "--reference",
+      fixture("stock.itf.json"),
+      "--report",
+      fixture("stock-gap.tenkei.json"),
+    ),
+  );
+  await expect(page.locator("#history-summary")).toHaveText("0 of 1 diverged");
+  await expect(page.locator("#count")).toHaveText("2 states");
+  await page
+    .locator("#gaps")
+    .getByRole("button", { name: /Reference 1 · Step 2/ })
+    .click();
+  await expect(page.locator("#step")).toHaveText("Step 2");
+  await expect(page.locator("#file")).toHaveText("stock.itf.json");
+  await expect(page.locator("#history option:checked")).toHaveText(
+    "Reference 1. stock.itf.json · not run",
+  );
+  await expect(page.locator("#failure")).toBeEmpty();
+});
 test("jump to an unconfirmed transition and mark steps after a divergence", async ({
   page,
   start,

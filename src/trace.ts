@@ -182,7 +182,7 @@ export type Gap = {
   from: unknown;
   command: unknown;
   to: unknown;
-  /** Where a loaded history expects this transition. Absent for reference-only traces. */
+  /** Where a loaded trace expects this transition. Absent if that trace was not loaded. */
   at?: { history: number; step: number };
 };
 export type Coverage = {
