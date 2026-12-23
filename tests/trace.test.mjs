@@ -1,7 +1,15 @@
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { fields, trace, show, divergence, divergences } from "../src/trace.ts";
+import {
+  fields,
+  trace,
+  show,
+  divergence,
+  divergences,
+  coverage,
+  commandLabel,
+} from "../src/trace.ts";
 import order from "../examples/order.itf.json" with { type: "json" };
 import report from "../examples/order.tenkei.json" with { type: "json" };
 
@@ -80,4 +88,38 @@ test("keep the driver error from a run that stopped", async () => {
   report.divergences[0].driverError = "connection lost";
   const states = trace(await fixture("stock.itf.json"));
   assert.equal(divergence(report, states).driverError, "connection lost");
+});
+test("locate unconfirmed transitions in the loaded histories", async () => {
+  const first = trace(await fixture("stock-first.itf.json"));
+  const full = trace(await fixture("stock.itf.json"));
+  const diverged = coverage(await fixture("stock-two.tenkei.json"), [
+    first,
+    full,
+  ]);
+  assert.deepEqual(diverged.transitions, { matched: 1, total: 2 });
+  assert.deepEqual(
+    diverged.missing.map(({ command, at }) => ({ command, at })),
+    [{ command: "reserve", at: { history: 1, step: 2 } }],
+  );
+  const reference = coverage(await fixture("stock-gap.tenkei.json"), [first]);
+  assert.equal(reference.missing.length, 1);
+  assert.equal(reference.missing[0].at, undefined);
+});
+test("count reviewed items lost since the baseline", async () => {
+  const report = await fixture("stock-gap.tenkei.json");
+  report.coverageLoss = {
+    states: ["a"],
+    transitions: ["b", "c"],
+    histories: [],
+  };
+  assert.equal(coverage(report, []).lost, 3);
+});
+test("label tagged commands by name and argument", () => {
+  assert.equal(commandLabel("reserve"), "reserve");
+  assert.equal(commandLabel({ tag: "Start", value: { "#tup": [] } }), "Start");
+  assert.equal(
+    commandLabel({ tag: "Toggle", value: { "#bigint": "1" } }),
+    "Toggle(1)",
+  );
+  assert.equal(commandLabel({ tag: "Pay", id: 1 }), '{"id": 1, "tag": "Pay"}');
 });

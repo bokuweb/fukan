@@ -490,6 +490,8 @@ Your browser opens at step 2, where the implementation accepted a reservation fo
 
 If the run used several traces, repeat `--trace` in the same order. Fukan starts on the first history that diverged. Use **Histories** in the inspector to switch. Omit `--report` to inspect the traces alone.
 
+A run can fail without a divergence. The inspector counts the transitions Tenkei confirmed and lists the ones it did not. Select one to go to its step. A transition that appears only in a `--reference` trace shows its values without a link. Tenkei stops at the first divergence in a history, so later steps are marked **not compared**.
+
 The server listens on 127.0.0.1 and reads the files once at startup. Pass `--no-browser` to print the address only, or `--port` to fix the port.
 
 **Attach Tenkei report** accepts a single-history report with one divergence. Both routes check the step, command and expected value at the mismatch path against the loaded trace. Integers and tuples are compared in the form Tenkei reports them. These checks cannot establish full trace identity.

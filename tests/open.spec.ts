@@ -83,6 +83,47 @@ test("start on the failed history and switch between histories", async ({
     .setInputFiles("examples/order.itf.json");
   await expect(picker).toBeHidden();
 });
+test("show missing coverage when every history matched", async ({
+  page,
+  start,
+}) => {
+  await page.goto(
+    await start(
+      "--trace",
+      fixture("stock-first.itf.json"),
+      "--report",
+      fixture("stock-gap.tenkei.json"),
+    ),
+  );
+  await expect(page.locator("#history-summary")).toHaveText("0 of 1 diverged");
+  const gaps = page.locator("#gaps");
+  await expect(gaps).toContainText("1 of 2 transitions confirmed");
+  await expect(gaps.getByText("Only in a reference trace")).toBeVisible();
+});
+test("jump to an unconfirmed transition and mark steps after a divergence", async ({
+  page,
+  start,
+}) => {
+  await page.goto(
+    await start(
+      "--trace",
+      fixture("todo.itf.json"),
+      "--report",
+      fixture("todo.tenkei.json"),
+    ),
+  );
+  await expect(
+    page.getByRole("button", { name: /STEP 01 · not compared/ }),
+  ).toBeVisible();
+  await expect(page.locator(".bad")).not.toContainText("not compared");
+  await page.locator("#gaps summary").click();
+  await page
+    .locator("#gaps")
+    .getByRole("button", { name: /Step 2/ })
+    .click();
+  await expect(page.locator("#step")).toHaveText("Step 2");
+  await expect(page.locator("#failure")).toContainText('Actual "WRONG"');
+});
 test("explain a report from another run", async ({ page, start }) => {
   await page.goto(
     await start(

@@ -45,7 +45,9 @@ export function drawGraph(
     const button = document.createElement("button");
     button.dataset.i = String(i);
     if (i === failedStep) button.className = "bad";
-    button.innerHTML = `<small>STEP ${String(i).padStart(2, "0")}</small>
+    const unchecked = failedStep !== undefined && i > failedStep;
+    if (unchecked) button.className = "unchecked";
+    button.innerHTML = `<small>STEP ${String(i).padStart(2, "0")}${unchecked ? " · not compared" : ""}</small>
       <svg aria-hidden="true" viewBox="0 0 24 24">${stateIcon(i, states.length - 1, current, i === failedStep)}</svg>
       <b></b>`;
     const name = button.querySelector("b")!;
