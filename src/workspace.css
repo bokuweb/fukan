@@ -517,6 +517,19 @@ aside nav {
 #report {
   padding: 15px 20px;
 }
+#histories {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+#histories[hidden] {
+  display: none;
+}
+#histories select {
+  width: 100%;
+  min-height: 34px;
+  margin-top: 6px;
+}
 #report #attach {
   min-height: 34px;
   font-size: 12px;

@@ -1,6 +1,7 @@
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { fields, trace, show, divergence } from "../src/trace.ts";
+import { fields, trace, show, divergence, divergences } from "../src/trace.ts";
 import order from "../examples/order.itf.json" with { type: "json" };
 import report from "../examples/order.tenkei.json" with { type: "json" };
 
@@ -34,4 +35,49 @@ test("reject a different observation even when the command matches", () => {
   const states = structuredClone(trace(order));
   states[4].observation.shipped = false;
   assert.throws(() => divergence(report, states), /Expected value/);
+});
+
+async function fixture(name) {
+  return JSON.parse(
+    await readFile(new URL(`fixtures/${name}`, import.meta.url), "utf8"),
+  );
+}
+test("match a tagged command that Tenkei decoded from an ITF tuple", async () => {
+  const found = divergence(
+    await fixture("todo.tenkei.json"),
+    trace(await fixture("todo.itf.json")),
+  );
+  assert.equal(found.step, 0);
+  assert.equal(found.path, "/status");
+});
+test("tie each divergence to its history", async () => {
+  const report = await fixture("stock-two.tenkei.json");
+  const short = trace(await fixture("stock-first.itf.json"));
+  const long = trace(await fixture("stock.itf.json"));
+  const found = divergences(report, [short, long]);
+  assert.deepEqual(
+    found.map(({ history, step, path }) => ({ history, step, path })),
+    [{ history: 1, step: 2, path: "/accepted" }],
+  );
+  assert.throws(() => divergences(report, [long, short]), /does not match/);
+  assert.throws(() => divergences(report, [long]), /covers 2 histories/);
+  assert.deepEqual(
+    divergences({ ...report, divergences: [] }, [short, long]),
+    [],
+  );
+});
+test("a decoded integer still differs from the string with the same digits", async () => {
+  const report = await fixture("stock.tenkei.json");
+  const states = trace(await fixture("stock.itf.json"));
+  report.divergences[0].mismatch.path = "/remaining";
+  report.divergences[0].mismatch.expected = 0;
+  assert.equal(divergence(report, states).expected, 0);
+  report.divergences[0].mismatch.expected = "0";
+  assert.throws(() => divergence(report, states), /Expected value/);
+});
+test("keep the driver error from a run that stopped", async () => {
+  const report = await fixture("stock.tenkei.json");
+  report.divergences[0].driverError = "connection lost";
+  const states = trace(await fixture("stock.itf.json"));
+  assert.equal(divergence(report, states).driverError, "connection lost");
 });
