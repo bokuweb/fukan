@@ -49,6 +49,8 @@ import example from "../examples/order.itf.json";
 import {
   action,
   divergence,
+  divergences,
+  type Divergence,
   fields,
   show,
   trace,
@@ -109,7 +111,13 @@ const escape = (v: string) =>
 let states = trace(example),
   index = 2,
   timer: number | undefined;
-let issue: ReturnType<typeof divergence> | undefined;
+let issue: Divergence | undefined;
+type Batch = {
+  traces: { name: string; data: unknown }[];
+  issues?: Divergence[];
+};
+let batch: Batch | undefined;
+const historyPicker = document.querySelector<HTMLSelectElement>("#history")!;
 let name = "order.itf.json";
 let raw: unknown = example;
 const rail = document.querySelector<HTMLInputElement>("#rail input")!;
@@ -325,8 +333,10 @@ function draw() {
           .join("")
       : "";
   el("failure").innerHTML = issue
-    ? `<button data-i="${issue.step}">↗ Step ${issue.step} · ${escape(issue.law)}</button><p>${escape(issue.path || "/")}</p>Expected <code>${escape(show(issue.expected))}</code><br>Actual <code>${escape(show(issue.actual))}</code>`
+    ? `<button data-i="${issue.step}">↗ Step ${issue.step} · ${escape(issue.law)}</button><p>${escape(issue.path || "/")}</p>Expected <code>${escape(show(issue.expected))}</code><br>${issue.driverError === undefined ? `Actual <code>${escape(show(issue.actual))}</code>` : `Driver error <code>${escape(issue.driverError)}</code>`}`
     : "";
+  el("histories").hidden = !batch;
+  el("attach").hidden = !!batch?.issues;
   el("attach").textContent = issue ? "Remove report" : "Attach Tenkei report";
   if (!issue) el("attach").prepend(glyph(Paperclip));
   select(index);
@@ -730,10 +740,57 @@ function load(
   states = parsed;
   name = filename;
   issue = undefined;
+  batch = undefined;
   index = cursor ?? 0;
   showWatch(cursor === undefined ? undefined : watched);
   el("error").hidden = true;
   draw();
+}
+function showHistory(opened: Batch, history: number) {
+  const { name, data } = opened.traces[history];
+  load(data, name);
+  batch = opened;
+  issue = opened.issues?.find((d) => d.history === history);
+  index = issue?.step ?? 0;
+  historyPicker.value = String(history);
+  draw();
+}
+/** Show the traces and report passed to `fukan open`. */
+async function openCommand() {
+  try {
+    const response = await fetch("/input.json");
+    if (!response.ok)
+      throw Error("Start Fukan with `fukan open` to use this address.");
+    const { traces, report } = (await response.json()) as {
+      traces: Batch["traces"];
+      report?: unknown;
+    };
+    const opened: Batch = { traces };
+    const histories = traces.map(({ data }) => trace(data));
+    if (report !== undefined) opened.issues = divergences(report, histories);
+    const failed = new Set(opened.issues?.map((d) => d.history));
+    historyPicker.replaceChildren(
+      ...traces.map(({ name }, i) => {
+        const result = !opened.issues
+          ? ""
+          : failed.has(i)
+            ? " · diverged"
+            : " · matched";
+        return new Option(`${i + 1}. ${name}${result}`, String(i));
+      }),
+    );
+    el("history-summary").textContent = opened.issues
+      ? `${failed.size} of ${traces.length} diverged`
+      : `${traces.length} loaded`;
+    historyPicker.onchange = () => {
+      stop();
+      showHistory(opened, Number(historyPicker.value));
+    };
+    showHistory(opened, opened.issues?.[0]?.history ?? 0);
+  } catch (error) {
+    el("error").hidden = false;
+    el("error").textContent = String(error);
+  }
 }
 const exampleModels = [
   checkout,
@@ -1710,7 +1767,9 @@ function projectDemo(mode: string) {
     },
   });
 }
-if (["?flow", "?instances", "?nested"].includes(location.search)) {
+if (location.search === "?open") {
+  openCommand();
+} else if (["?flow", "?instances", "?nested"].includes(location.search)) {
   local.startDemo();
   projectDemo(location.search);
 } else if (location.search === "?project") {

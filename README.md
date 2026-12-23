@@ -478,7 +478,21 @@ npx quint run examples/order.qnt --backend=typescript --max-samples=1 --max-step
 
 Each card represents one recorded step. Repeated states appear separately. Edges use the destination state's `command` or `action` when available. Fukan does not infer unvisited branches. The inspector compares adjacent model states.
 
-The optional Tenkei overlay accepts a single-history report with one divergence. It checks the step, command and expected value at the mismatch path against the loaded trace. These checks cannot establish full trace identity. Use a report from the same run with JSON-compatible commands and observations.
+### Open a Tenkei report from the terminal
+
+Run `npm run build` once in the Fukan checkout. Then pass the trace and report from the same Tenkei run.
+
+```sh
+node bin/fukan.mjs open --trace tests/fixtures/stock.itf.json --report tests/fixtures/stock.tenkei.json
+```
+
+Your browser opens at step 2, where the implementation accepted a reservation for a sold-out item. Press **Ctrl+C** in the terminal to stop.
+
+If the run used several traces, repeat `--trace` in the same order. Fukan starts on the first history that diverged. Use **Histories** in the inspector to switch. Omit `--report` to inspect the traces alone.
+
+The server listens on 127.0.0.1 and reads the files once at startup. Pass `--no-browser` to print the address only, or `--port` to fix the port.
+
+**Attach Tenkei report** accepts a single-history report with one divergence. Both routes check the step, command and expected value at the mismatch path against the loaded trace. Integers and tuples are compared in the form Tenkei reports them. These checks cannot establish full trace identity.
 
 ## Development
 
