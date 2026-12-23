@@ -1,3 +1,4 @@
+import { diskSearch } from "./disk-search";
 import { searchProgress } from "./search-progress";
 import { autoValidate } from "./auto-validation";
 import { validationFrontier, type Validation } from "./validation";
@@ -41,6 +42,7 @@ type Request =
       expansions?: number[][];
       batchCaps?: BatchCaps;
       strategy?: Strategy;
+      disk?: FileSystemFileHandle;
       avoid?: Route;
       future?: Route;
       validation?: Validation;
@@ -200,7 +202,7 @@ function run(request: Request) {
       .map((d) => sites.get(d.id)!.name);
     const predicate =
       def?.kind === "def" && name ? { name, expr: def.expr } : undefined;
-    const { space, provenance, expandFrontier } = explore({
+    const model = {
       source,
       sourceMap: parsed.sourceMap,
       evaluator,
@@ -214,7 +216,10 @@ function run(request: Request) {
       maxSteps,
       check,
       invariant: predicate,
-    });
+    };
+    if (request.disk && request.strategy)
+      return diskSearch(model, request.strategy, request.disk, report);
+    const { space, provenance, expandFrontier } = explore(model);
     const snapshot = () => ({
       space,
       provenance: {

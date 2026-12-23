@@ -183,3 +183,51 @@ test("live search separates incoming and returning edges on a cycle", async ({
   await page.keyboard.press("Escape");
   await expect(page.locator("#summary")).toHaveText("3 states · 3 transitions");
 });
+
+test.describe("live graph controls", () => {
+  test.use({
+    hasTouch: true,
+    viewport: { width: 375, height: 812 },
+    colorScheme: "dark",
+  });
+  test("inspect, zoom and pan while the search grows, then cancel and start fresh", async ({
+    page,
+  }) => {
+    await page.goto("/?million");
+    await page.locator("#run-search").click();
+    const figure = page.locator("#live-search");
+    const graph = figure.locator("svg");
+    await expect(graph).toBeVisible();
+    const box = (await graph.boundingBox())!;
+    await graph.tap({ position: { x: 12, y: box.height / 2 } });
+    const detail = figure.locator(".live-controls span");
+    await expect(detail).toHaveText("Depth 0 · 1 state · 0 violations");
+    const previous = await figure.locator("strong").innerText();
+    await graph.press("ArrowRight");
+    await expect(detail).toContainText("Depth 1 · 1 state");
+    await expect(figure.locator("strong")).not.toHaveText(previous);
+    const reset = figure.getByRole("button", { name: "Reset live graph" });
+    await figure.getByRole("button", { name: "Zoom into live graph" }).tap();
+    await expect(reset).toHaveText("200%");
+    const prior = await graph.getAttribute("viewBox");
+    await page.mouse.move(box.x + 100, box.y + 80);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 40, box.y + 90, { steps: 4 });
+    await page.mouse.up();
+    await expect(graph).not.toHaveAttribute("viewBox", prior!);
+    await reset.tap();
+    await expect(detail).toHaveText("Select a dot to inspect");
+    await graph.press("+");
+    await expect(reset).toHaveText("200%");
+    await page.locator("#recheck").getByText("Cancel").tap();
+    await expect(page.locator("#summary")).toHaveText(
+      "7 states · 6 transitions",
+    );
+    await page.locator("#target").click();
+    await page.locator("#target-value").fill("1000000");
+    await page.locator("#target-budget").fill("500000");
+    await page.locator("#run-search").click();
+    await expect(reset).toHaveText("100%");
+    await page.keyboard.press("Escape");
+  });
+});

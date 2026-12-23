@@ -15,8 +15,11 @@ const dialog = document.querySelector<HTMLDialogElement>("#target-dialog")!;
 const form = dialog.querySelector("form")!;
 const budget = form.querySelector<HTMLInputElement>("#target-budget")!;
 const pauseFirst = form.querySelector<HTMLInputElement>("#pause-first")!;
+const disk = form.querySelector<HTMLInputElement>("#use-disk")!;
+const memoryMax = budget.max;
 function updatePause() {
-  pauseFirst.parentElement!.hidden = !(budget.valueAsNumber > 16);
+  pauseFirst.parentElement!.hidden =
+    disk.checked || !(budget.valueAsNumber > 16);
 }
 budget.oninput = updatePause;
 const rules = form.querySelector<HTMLElement>(".target-rules")!;
@@ -99,7 +102,7 @@ export function openTarget(
   space: Space,
   id: number,
   watched: string | undefined,
-  run: (s: Strategy, pause?: boolean) => void,
+  run: (s: Strategy, pause?: boolean, disk?: boolean) => void,
   seed?: string | Strategy["goal"],
 ) {
   const current = fields(space.nodes[id].state);
@@ -108,11 +111,23 @@ export function openTarget(
     for (const [key, sample] of fields(state))
       if (!options.has(key)) options.set(key, sample);
   const keys = [...options.keys()];
-  document.getElementById("target-scope")!.textContent =
+  const scope =
     "Check all " +
     space.nodes.length +
     " known states, then expand until the first match.";
 
+  disk.checked = false;
+  function storageMode() {
+    budget.max = disk.checked ? "2147483647" : memoryMax;
+    if (budget.valueAsNumber > Number(budget.max)) budget.value = budget.max;
+    form.querySelector("fieldset")!.hidden = disk.checked;
+    document.getElementById("target-scope")!.textContent = disk.checked
+      ? "Use temporary browser storage. The current map stays unchanged."
+      : scope;
+    updatePause();
+  }
+  disk.onchange = storageMode;
+  storageMode();
   function append(rows: Element, condition?: Condition) {
     const row = template.content.firstElementChild!.cloneNode(
       true,
@@ -247,6 +262,7 @@ export function openTarget(
     run(
       {
         order:
+          disk.checked ||
           form.querySelector<HTMLInputElement>("input[name=order]:checked")!
             .value === "breadth"
             ? "breadth"
@@ -259,7 +275,8 @@ export function openTarget(
             ? goal.conditions[0]
             : goal,
       },
-      pauseFirst.checked && budget.valueAsNumber > 16,
+      !disk.checked && pauseFirst.checked && budget.valueAsNumber > 16,
+      disk.checked,
     );
   };
   updatePause();

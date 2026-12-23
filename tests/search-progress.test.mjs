@@ -49,10 +49,15 @@ test("coalescing a layer preserves back edges, loops and previous violations", (
   space.edges.push({ from: rows, to: 0 }, { from: rows, to: rows });
   const first = report(16, false).graph;
   add();
+  space.check.violations.push(rows - 1);
   const next = report(32, false).graph;
   const last = rows + rows / 2 - 1;
   assert.deepEqual(first.failures, [2 * rows - 1]);
   assert.deepEqual(next.failures, [last]);
+  assert.deepEqual(first.failureCounts, [1]);
+  assert.deepEqual(next.failureCounts, [2]);
+  assert.deepEqual(first.widths, [1, 1]);
+  assert.deepEqual(next.widths, [1, 2]);
   assert.ok(next.links.includes(last * slots));
   assert.ok(next.links.includes(last * slots + last));
   assert.deepEqual(next.path, [0, last + 1]);

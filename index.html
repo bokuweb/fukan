@@ -278,6 +278,14 @@
             <b>Depth first</b><small>Deepest states first</small></label
           >
         </fieldset>
+        <label class="disk-choice">
+          <input type="checkbox" id="use-disk" />
+          <span
+            >Search on disk<small
+              >Start from init · Breadth first · Return a trace only</small
+            ></span
+          >
+        </label>
         <label class="pause-first"
           ><input type="checkbox" id="pause-first" />Pause after the first 16
           expansions</label
@@ -580,6 +588,36 @@
         </div>
       </aside>
     </main>
+    <dialog id="disk-search" aria-labelledby="disk-title">
+      <h2 id="disk-title"></h2>
+      <p class="disk-goal"></p>
+      <dl>
+        <div>
+          <dt>States</dt>
+          <dd></dd>
+        </div>
+        <div>
+          <dt>Depth</dt>
+          <dd></dd>
+        </div>
+        <div>
+          <dt>Queue log</dt>
+          <dd></dd>
+        </div>
+      </dl>
+      <progress aria-label="Disk expansion budget"></progress>
+      <p role="status"></p>
+      <label hidden
+        ><output></output><input aria-label="Trace step" type="range" min="0"
+      /></label>
+      <pre hidden></pre>
+      <div class="disk-actions">
+        <button id="disk-dismiss">Cancel</button>
+        <button id="disk-download" class="primary" hidden>
+          Save ITF trace
+        </button>
+      </div>
+    </dialog>
     <dialog id="recheck" aria-labelledby="recheck-title">
       <h2 id="recheck-title">Checking saved states…</h2>
       <p role="status"></p>

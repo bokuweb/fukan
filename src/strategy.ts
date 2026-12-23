@@ -70,6 +70,44 @@ function matchesField(actual: unknown, { op, value }: FieldGoal) {
   }
 }
 
+export function goalEvaluator(goal: Goal, checkedInvariant: boolean) {
+  function validate(condition: Goal) {
+    if ("conditions" in condition) {
+      if (!condition.conditions.length)
+        throw Error("Choose at least one condition.");
+      condition.conditions.forEach(validate);
+      return;
+    }
+    if (condition.kind === "violation" && !checkedInvariant)
+      throw Error("Explore with an invariant before looking for a violation.");
+    if (
+      condition.kind === "field" &&
+      condition.op !== "=" &&
+      condition.op !== "!=" &&
+      !/^-?\d+$/.test(condition.value)
+    )
+      throw Error("Use an integer for this comparison.");
+  }
+  validate(goal);
+  return (state: Space["nodes"][number]["state"], violation: boolean) => {
+    const values = goal.kind === "violation" ? undefined : fields(state);
+    function visit(condition: Goal): Outcome {
+      if ("conditions" in condition) {
+        const children = condition.conditions.map(visit);
+        return {
+          met:
+            condition.kind === "any" ? children.some(met) : children.every(met),
+          children,
+        };
+      }
+      return condition.kind === "violation"
+        ? violation
+        : matchesField(values?.get(condition.field), condition);
+    }
+    return visit(goal);
+  };
+}
+
 export function search(
   space: Space,
   strategy: Strategy,
@@ -88,45 +126,9 @@ export function* searchSteps(
 ): Generator<number[][], SearchResult> {
   if (!Number.isInteger(budget) || budget < 1 || budget > maxStates)
     throw Error(`Choose a budget between 1 and ${maxStates} states.`);
-  function validate(condition: Goal) {
-    if ("conditions" in condition) {
-      if (!condition.conditions.length)
-        throw Error("Choose at least one condition.");
-      condition.conditions.forEach(validate);
-      return;
-    }
-    if (condition.kind === "violation" && !space.check)
-      throw Error("Explore with an invariant before looking for a violation.");
-    if (
-      condition.kind === "field" &&
-      condition.op !== "=" &&
-      condition.op !== "!=" &&
-      !/^-?\d+$/.test(condition.value)
-    )
-      throw Error("Use an integer for this comparison.");
-  }
-  validate(goal);
+  const evaluate = goalEvaluator(goal, !!space.check);
   const failures = new Set<number>();
   let indexed = 0;
-  function evaluate(id: number) {
-    const values =
-      goal.kind === "violation" ? undefined : fields(space.nodes[id].state);
-    function visit(condition: Goal): Outcome {
-      if ("conditions" in condition) {
-        const children = condition.conditions.map(visit);
-        return {
-          met:
-            condition.kind === "any" ? children.some(met) : children.every(met),
-          children,
-        };
-      }
-      return condition.kind === "violation"
-        ? failures.has(id)
-        : matchesField(values?.get(condition.field), condition);
-    }
-    return visit(goal);
-  }
-
   const batches: number[][] = [];
   const { nodes } = space;
   type Queue = { ids: number[]; head: number };
@@ -142,7 +144,7 @@ export function* searchSteps(
     let match: number | undefined;
     let satisfied: Outcome[] | undefined;
     for (; checked < nodes.length; checked++) {
-      const outcome = evaluate(checked);
+      const outcome = evaluate(nodes[checked].state, failures.has(checked));
       if (
         met(outcome) &&
         (match === undefined || nodes[checked].depth < nodes[match].depth)

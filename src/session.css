@@ -359,3 +359,43 @@
     padding: 8px;
   }
 }
+.live-graph {
+  touch-action: none;
+  cursor: crosshair;
+  border-radius: 6px;
+  &:active {
+    cursor: grabbing;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .selection {
+    fill: none;
+    stroke: var(--text);
+    vector-effect: non-scaling-stroke;
+    stroke-width: 2;
+  }
+}
+#live-search .live-controls {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+  gap: 4px;
+  font-size: 12px;
+  > span {
+    flex: 1;
+    color: var(--text);
+  }
+  button {
+    margin: 0;
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    justify-content: center;
+    font-size: 17px;
+  }
+  button:nth-of-type(2) {
+    width: 54px;
+    font-size: 12px;
+  }
+}
