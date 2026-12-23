@@ -6,7 +6,8 @@ import { basename, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const usage = `Usage: fukan open --trace <trace.itf.json>... [--report <tenkei.json>] [--port <n>] [--no-browser]
+const usage = `Usage: fukan open --trace <trace.itf.json>... [--reference <trace.itf.json>...]
+                  [--report <tenkei.json>] [--port <n>] [--no-browser]
 
 Repeat --trace in the order used by the Tenkei run.`;
 const root = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -33,6 +34,7 @@ function options(args) {
     allowPositionals: true,
     options: {
       trace: { type: "string", multiple: true },
+      reference: { type: "string", multiple: true, default: [] },
       report: { type: "string" },
       port: { type: "string", default: "0" },
       "no-browser": { type: "boolean" },
@@ -66,13 +68,16 @@ function openBrowser(url) {
 async function main() {
   const selected = options(process.argv.slice(2));
   if (!selected) return console.log(usage);
-  const input = JSON.stringify({
-    traces: await Promise.all(
-      selected.trace.map(async (path) => ({
+  const load = (paths) =>
+    Promise.all(
+      paths.map(async (path) => ({
         name: basename(path),
         data: await readJson(path),
       })),
-    ),
+    );
+  const input = JSON.stringify({
+    traces: await load(selected.trace),
+    references: await load(selected.reference),
     report: selected.report && (await readJson(selected.report)),
   });
   await readFile(join(root, "index.html")).catch(() => {

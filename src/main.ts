@@ -116,7 +116,9 @@ let states = trace(example),
   timer: number | undefined;
 let issue: Divergence | undefined;
 type Batch = {
+  /** Executed histories in run order, followed by reference traces. */
   traces: { name: string; data: unknown }[];
+  executed: number;
   issues?: Divergence[];
   coverage?: Coverage;
 };
@@ -751,6 +753,11 @@ function load(
   el("error").hidden = true;
   draw();
 }
+function historyName({ executed }: Batch, history: number) {
+  return history < executed
+    ? `History ${history + 1}`
+    : `Reference ${history - executed + 1}`;
+}
 const shownGaps = 50;
 function drawGaps(opened: Batch) {
   const panel = el("gaps") as HTMLDetailsElement;
@@ -779,7 +786,7 @@ function drawGaps(opened: Batch) {
       heading.textContent = commandLabel(command);
       const place = document.createElement("small");
       place.textContent = at
-        ? `History ${at.history + 1} · Step ${at.step}`
+        ? `${historyName(opened, at.history)} · Step ${at.step}`
         : "Only in a reference trace";
       const values = document.createElement("code");
       values.textContent = `${show(from)} → ${show(to)}`;
@@ -809,14 +816,18 @@ async function openCommand() {
     const response = await fetch("/input.json");
     if (!response.ok)
       throw Error("Start Fukan with `fukan open` to use this address.");
-    const { traces, report } = (await response.json()) as {
+    const input = (await response.json()) as {
       traces: Batch["traces"];
+      references: Batch["traces"];
       report?: unknown;
     };
-    const opened: Batch = { traces };
+    const { report } = input;
+    const executed = input.traces.length;
+    const traces = [...input.traces, ...input.references];
+    const opened: Batch = { traces, executed };
     const histories = traces.map(({ data }) => trace(data));
     if (report !== undefined) {
-      opened.issues = divergences(report, histories);
+      opened.issues = divergences(report, histories.slice(0, executed));
       opened.coverage = coverage(report, histories);
     }
     drawGaps(opened);
@@ -828,12 +839,16 @@ async function openCommand() {
           : failed.has(i)
             ? " · diverged"
             : " · matched";
-        return new Option(`${i + 1}. ${name}${result}`, String(i));
+        const label =
+          i < executed
+            ? `${i + 1}. ${name}${result}`
+            : `${historyName(opened, i)}. ${name} · not run`;
+        return new Option(label, String(i));
       }),
     );
     el("history-summary").textContent = opened.issues
-      ? `${failed.size} of ${traces.length} diverged`
-      : `${traces.length} loaded`;
+      ? `${failed.size} of ${executed} diverged`
+      : `${executed} loaded`;
     historyPicker.onchange = () => {
       stop();
       showHistory(opened, Number(historyPicker.value));
