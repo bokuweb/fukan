@@ -75,6 +75,47 @@ export function title(state: State, index: number) {
   const value = obs.status ?? obs.phase ?? obs.mode ?? obs.state;
   return typeof value === "string" ? value : "State " + index;
 }
+/** Decode ITF integers and tuples the way Tenkei does before it compares values. */
+function plain(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(plain);
+  if (!record(value)) return value;
+  if (Object.keys(value).length === 1) {
+    if (Array.isArray(value["#tup"])) return value["#tup"].map(plain);
+    const integer = Number(value["#bigint"]);
+    if (Number.isSafeInteger(integer) && String(integer) === value["#bigint"])
+      return integer;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, plain(item)]),
+  );
+}
+export type Divergence = {
+  history: number;
+  law: string;
+  step: number;
+  path: string;
+  expected: unknown;
+  actual: unknown;
+  driverError?: string;
+};
+/** Match each divergence in a Tenkei report to the history it came from. */
+export function divergences(data: unknown, histories: State[][]): Divergence[] {
+  if (
+    !record(data) ||
+    typeof data.law !== "string" ||
+    !Array.isArray(data.divergences)
+  )
+    throw Error("Expected a Tenkei conformance report.");
+  if (data.histories !== histories.length)
+    throw Error(
+      `The report covers ${data.histories} histories, but ${histories.length} loaded.`,
+    );
+  const { law } = data;
+  const found = data.divergences.map((d) => locate(d, law, histories));
+  if (new Set(found.map((d) => d.history)).size !== found.length)
+    throw Error("The report lists a history more than once.");
+  return found;
+}
 export function divergence(data: unknown, states: State[]) {
   if (
     !record(data) ||
@@ -83,23 +124,30 @@ export function divergence(data: unknown, states: State[]) {
     data.divergences.length !== 1
   )
     throw Error("Choose a single-history Tenkei report with one divergence.");
-  const d = data.divergences[0];
-  const m = d?.mismatch;
-  const state = states[m?.step];
+  return divergences(data, [states])[0];
+}
+function locate(d: unknown, law: string, histories: State[][]): Divergence {
+  const m = record(d) ? d.mismatch : undefined;
+  const state =
+    record(d) &&
+    record(m) &&
+    Number.isInteger(d.history) &&
+    Number.isInteger(m.step)
+      ? histories[d.history as number]?.[m.step as number]
+      : undefined;
   if (
-    d?.history !== 0 ||
-    !Number.isInteger(m?.step) ||
+    !record(d) ||
+    !record(m) ||
     !state ||
     typeof m.path !== "string" ||
-    typeof data.law !== "string" ||
     !("command" in state) ||
     !("observation" in state) ||
-    m.law !== data.law ||
+    m.law !== law ||
     (m.path !== "" && !m.path.startsWith("/")) ||
-    show(state.command) !== show(d.command)
+    show(plain(state.command)) !== show(plain(d.command))
   )
     throw Error("Report step or command does not match this trace.");
-  let value: unknown = state.observation;
+  let value = plain(state.observation);
   for (const segment of m.path.split("/").slice(1)) {
     const key = segment.replaceAll("~1", "/").replaceAll("~0", "~");
     value =
@@ -109,14 +157,16 @@ export function divergence(data: unknown, states: State[]) {
           : undefined
         : undefined;
   }
-  if (show(value) !== show(m.expected))
+  if (show(value) !== show(plain(m.expected)))
     throw Error("Expected value does not match the recorded observation.");
   show(m.actual);
   return {
-    law: data.law,
+    history: d.history as number,
+    law,
     step: m.step as number,
-    path: m.path as string,
+    path: m.path,
     expected: m.expected,
     actual: m.actual,
+    ...(typeof d.driverError === "string" && { driverError: d.driverError }),
   };
 }
