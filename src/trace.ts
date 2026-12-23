@@ -60,15 +60,22 @@ export function fields(state: State) {
     add(value, key.match(/^\w+$/) ? key : JSON.stringify(key));
   return values;
 }
+/** Write a Quint variant such as `Toggle(1)` instead of its tag and value. */
+export function commandLabel(command: unknown): string {
+  if (typeof command === "string") return command;
+  if (
+    !record(command) ||
+    typeof command.tag !== "string" ||
+    Object.keys(command).sort().join() !== "tag,value"
+  )
+    return show(command);
+  const value = show(plain(command.value));
+  return value === "[]" ? command.tag : `${command.tag}(${value})`;
+}
 export function action(state: State, index: number) {
   const cmd = state.command ?? state.action;
-  return typeof cmd === "string"
-    ? cmd
-    : cmd != null
-      ? show(cmd)
-      : index
-        ? "step " + index
-        : "init";
+  if (cmd != null) return commandLabel(cmd);
+  return index ? "step " + index : "init";
 }
 export function title(state: State, index: number) {
   const obs = record(state.observation) ? state.observation : state;
@@ -168,5 +175,63 @@ function locate(d: unknown, law: string, histories: State[][]): Divergence {
     expected: m.expected,
     actual: m.actual,
     ...(typeof d.driverError === "string" && { driverError: d.driverError }),
+  };
+}
+
+export type Gap = {
+  from: unknown;
+  command: unknown;
+  to: unknown;
+  /** Where a loaded history expects this transition. Absent for reference-only traces. */
+  at?: { history: number; step: number };
+};
+export type Coverage = {
+  states: { matched: number; total: number };
+  transitions: { matched: number; total: number };
+  missing: Gap[];
+  /** Reviewed states, transitions and histories that the run no longer covers. */
+  lost: number;
+};
+/** Read which required transitions a Tenkei run did not confirm. */
+export function coverage(data: unknown, histories: State[][]): Coverage {
+  const totals = (value: unknown) => {
+    if (
+      !record(value) ||
+      !Number.isInteger(value.matched) ||
+      !Number.isInteger(value.total) ||
+      !Array.isArray(value.missing)
+    )
+      throw Error("Expected coverage in the Tenkei report.");
+    return {
+      matched: value.matched as number,
+      total: value.total as number,
+      missing: value.missing as unknown[],
+    };
+  };
+  if (!record(data)) throw Error("Expected a Tenkei conformance report.");
+  const states = totals(data.states);
+  const transitions = totals(data.transitions);
+  const key = (from: unknown, command: unknown, to: unknown) =>
+    show([from, command, to].map(plain));
+  const places = new Map<string, { history: number; step: number }>();
+  histories.forEach((steps, history) =>
+    steps.slice(1).forEach((state, i) => {
+      const id = key(steps[i].observation, state.command, state.observation);
+      if (!places.has(id)) places.set(id, { history, step: i + 1 });
+    }),
+  );
+  const loss = record(data.coverageLoss) ? data.coverageLoss : {};
+  return {
+    states: { matched: states.matched, total: states.total },
+    transitions: { matched: transitions.matched, total: transitions.total },
+    missing: transitions.missing.map((gap) => {
+      if (!record(gap)) throw Error("Expected a transition in the report.");
+      const { from, command, to } = gap;
+      return { from, command, to, at: places.get(key(from, command, to)) };
+    }),
+    lost: Object.values(loss).reduce<number>(
+      (sum, ids) => sum + (Array.isArray(ids) ? ids.length : 0),
+      0,
+    ),
   };
 }

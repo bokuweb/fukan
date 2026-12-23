@@ -50,6 +50,9 @@ import {
   action,
   divergence,
   divergences,
+  commandLabel,
+  coverage,
+  type Coverage,
   type Divergence,
   fields,
   show,
@@ -115,6 +118,7 @@ let issue: Divergence | undefined;
 type Batch = {
   traces: { name: string; data: unknown }[];
   issues?: Divergence[];
+  coverage?: Coverage;
 };
 let batch: Batch | undefined;
 const historyPicker = document.querySelector<HTMLSelectElement>("#history")!;
@@ -336,6 +340,7 @@ function draw() {
     ? `<button data-i="${issue.step}">↗ Step ${issue.step} · ${escape(issue.law)}</button><p>${escape(issue.path || "/")}</p>Expected <code>${escape(show(issue.expected))}</code><br>${issue.driverError === undefined ? `Actual <code>${escape(show(issue.actual))}</code>` : `Driver error <code>${escape(issue.driverError)}</code>`}`
     : "";
   el("histories").hidden = !batch;
+  el("gaps").hidden = !batch?.coverage;
   el("attach").hidden = !!batch?.issues;
   el("attach").textContent = issue ? "Remove report" : "Attach Tenkei report";
   if (!issue) el("attach").prepend(glyph(Paperclip));
@@ -746,12 +751,55 @@ function load(
   el("error").hidden = true;
   draw();
 }
-function showHistory(opened: Batch, history: number) {
+const shownGaps = 50;
+function drawGaps(opened: Batch) {
+  const panel = el("gaps") as HTMLDetailsElement;
+  panel.hidden = !opened.coverage;
+  if (!opened.coverage) return;
+  const { states, transitions, missing, lost } = opened.coverage;
+  const complete =
+    states.matched === states.total &&
+    transitions.matched === transitions.total &&
+    !lost;
+  panel.classList.toggle("incomplete", !complete);
+  panel.open = !complete && !opened.issues?.length;
+  panel.querySelector("summary")!.textContent =
+    `${transitions.matched} of ${transitions.total} transitions confirmed`;
+  const notes = [`${states.matched} of ${states.total} states confirmed.`];
+  if (lost)
+    notes.push(`${lost} reviewed items are no longer covered by this run.`);
+  if (missing.length > shownGaps)
+    notes.push(`Showing the first ${shownGaps} of ${missing.length}.`);
+  panel.querySelector("p")!.textContent = notes.join(" ");
+  panel.querySelector("ul")!.replaceChildren(
+    ...missing.slice(0, shownGaps).map(({ from, command, to, at }) => {
+      const item = document.createElement("li");
+      const row = document.createElement(at ? "button" : "div");
+      const heading = document.createElement("b");
+      heading.textContent = commandLabel(command);
+      const place = document.createElement("small");
+      place.textContent = at
+        ? `History ${at.history + 1} · Step ${at.step}`
+        : "Only in a reference trace";
+      const values = document.createElement("code");
+      values.textContent = `${show(from)} → ${show(to)}`;
+      row.append(heading, place, values);
+      if (at)
+        row.onclick = () => {
+          stop();
+          showHistory(opened, at.history, at.step);
+        };
+      item.append(row);
+      return item;
+    }),
+  );
+}
+function showHistory(opened: Batch, history: number, step?: number) {
   const { name, data } = opened.traces[history];
   load(data, name);
   batch = opened;
   issue = opened.issues?.find((d) => d.history === history);
-  index = issue?.step ?? 0;
+  index = step ?? issue?.step ?? 0;
   historyPicker.value = String(history);
   draw();
 }
@@ -767,7 +815,11 @@ async function openCommand() {
     };
     const opened: Batch = { traces };
     const histories = traces.map(({ data }) => trace(data));
-    if (report !== undefined) opened.issues = divergences(report, histories);
+    if (report !== undefined) {
+      opened.issues = divergences(report, histories);
+      opened.coverage = coverage(report, histories);
+    }
+    drawGaps(opened);
     const failed = new Set(opened.issues?.map((d) => d.history));
     historyPicker.replaceChildren(
       ...traces.map(({ name }, i) => {
